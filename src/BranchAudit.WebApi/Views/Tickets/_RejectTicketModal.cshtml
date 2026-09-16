@@ -1,0 +1,40 @@
+@* Shared "رفض الحل وإعادة الفتح" popup (Validator action, QualityManager only) — used by
+   Tickets/Index.cshtml (openRejectTicketModal(ticketId) sets the hidden ticketId field per
+   row) and Tickets/Details.cshtml. Posts to TicketsController.Reopen, which requires a
+   rejection reason server-side so the Handler (BranchManager) knows what to fix. 2026-09-15,
+   part of the resolve/validate split (see _CloseTicketModal.cshtml for the Handler's "حل
+   التذكرة" popup and the "اعتماد الإغلاق" button for the Validator's Approve action). *@
+<div id="reject-ticket-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeRejectTicketModal()">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i> رفض الحل وإعادة فتح التذكرة
+            </h3>
+            <button type="button" onclick="closeRejectTicketModal()" class="text-slate-500 hover:text-white transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <form id="reject-ticket-form" asp-controller="Tickets" asp-action="Reopen" method="post" class="space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" id="reject-ticket-id-input" name="ticketId" value="" />
+
+            <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1.5">سبب رفض الحل <span class="text-red-400">*</span></label>
+                <textarea name="rejectionReason" required rows="4" placeholder="اشرح ليه الحل مش كافي أو محتاج تعديل..."
+                          class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+            </div>
+
+            <p class="text-[11px] text-slate-500">التذكرة هترجع لمدير الفرع بحالة "أعيد فتحها" مع سبب الرفض ده.</p>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeRejectTicketModal()"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition">إلغاء</button>
+                <button type="submit"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white transition flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> تأكيد الرفض
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

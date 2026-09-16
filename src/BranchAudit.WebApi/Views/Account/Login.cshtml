@@ -1,0 +1,36 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "تسجيل الدخول";
+}
+
+<div class="max-w-md mx-auto mt-6">
+    <div class="bg-slate-900/70 backdrop-blur border border-slate-800 rounded-2xl p-6 space-y-5">
+        <div class="text-center space-y-1">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 mb-1">
+                <i data-lucide="log-in" class="w-6 h-6"></i>
+            </div>
+            <h2 class="text-xl font-black text-white">تسجيل الدخول</h2>
+        </div>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3">
+                @Html.ValidationSummary()
+            </div>
+        }
+
+        <form asp-controller="Account" asp-action="Login" method="post" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1.5">البريد الإلكتروني</label>
+                <input asp-for="Email" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1.5">كلمة المرور</label>
+                <input asp-for="Password" type="password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
+            </div>
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold py-2.5 rounded-xl transition">
+                دخول
+            </button>
+        </form>
+    </div>
+</div>

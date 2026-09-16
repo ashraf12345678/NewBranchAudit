@@ -1,0 +1,225 @@
+@model TicketDetailsViewModel
+@{
+    ViewData["Title"] = "تفاصيل التذكرة";
+    // 2026-09-15: resolve/validate split — see Tickets/Index.cshtml for the same flags.
+    var canResolve = User.IsInRole("BranchManager");
+    var canValidate = User.IsInRole("QualityManager");
+}
+@functions {
+    string SeverityBadgeClass(string severity) => severity switch
+    {
+        "High" => "badge-high",
+        "Medium" => "badge-medium",
+        _ => "badge-low"
+    };
+
+    string SeverityLabel(string severity) => severity switch
+    {
+        "High" => "عالية",
+        "Medium" => "متوسطة",
+        _ => "منخفضة"
+    };
+
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Open" => "status-open",
+        "InProgress" => "status-inprogress",
+        "Resolved" => "status-resolved",
+        "Reopened" => "status-reopened",
+        "Closed" => "status-closed",
+        _ => "status-rejected"
+    };
+
+    string StatusLabel(string status) => status switch
+    {
+        "Open" => "مفتوحة",
+        "InProgress" => "قيد المعالجة",
+        "Resolved" => "تم الحل",
+        "Reopened" => "أعيد فتحها",
+        "Closed" => "مغلقة",
+        _ => "مرفوضة"
+    };
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Tickets" asp-action="Index" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> التذاكر
+    </a>
+    <span class="text-slate-600">/</span>
+    <span class="text-slate-300 font-semibold">تذكرة #@Model.Id</span>
+</div>
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-black text-white">@Model.TicketTypeName</h2>
+        <div class="flex items-center gap-2">
+            <span class="badge-severity @SeverityBadgeClass(Model.Severity)">@SeverityLabel(Model.Severity)</span>
+            <span class="badge-status @StatusBadgeClass(Model.Status)">@StatusLabel(Model.Status)</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div>
+            <div class="text-slate-500 font-bold mb-1">الوصف</div>
+            <div class="text-slate-200">@(Model.Description ?? "-")</div>
+        </div>
+        <div>
+            <div class="text-slate-500 font-bold mb-1">الفرع</div>
+            <div class="text-slate-200">@Model.BranchName</div>
+        </div>
+        <div>
+            <div class="text-slate-500 font-bold mb-1">تم الإنشاء بواسطة</div>
+            <div class="text-slate-200">@Model.CreatedByName @(Model.CreatedManually ? "(يدويًا)" : "(تلقائي من زيارة تدقيق)")</div>
+        </div>
+        <div>
+            <div class="text-slate-500 font-bold mb-1">تاريخ الفتح</div>
+            <div class="text-slate-200 font-mono">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</div>
+        </div>
+        <div>
+            <div class="text-slate-500 font-bold mb-1">المسؤول عن الحل</div>
+            @if (!string.IsNullOrWhiteSpace(Model.AssignedToName))
+            {
+                <div class="text-slate-200">@Model.AssignedToName</div>
+                @if (!string.IsNullOrWhiteSpace(Model.AssignedToEmail))
+                {
+                    <div class="text-slate-500 text-[11px]" dir="ltr">@Model.AssignedToEmail</div>
+                }
+            }
+            else
+            {
+                <div class="text-slate-500">غير محدد — لا يوجد مدير فرع مُعيّن لهذا الفرع</div>
+            }
+        </div>
+        @if (Model.ClosedAt.HasValue)
+        {
+            <div>
+                <div class="text-slate-500 font-bold mb-1">تم الإغلاق بواسطة</div>
+                <div class="text-slate-200">@(Model.ClosedByName ?? "-")</div>
+            </div>
+            <div>
+                <div class="text-slate-500 font-bold mb-1">تاريخ الإغلاق</div>
+                <div class="text-slate-200 font-mono">@Model.ClosedAt.Value.ToString("yyyy-MM-dd HH:mm")</div>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.ResolutionNotes))
+        {
+            <div class="md:col-span-2">
+                <div class="text-slate-500 font-bold mb-1">ملاحظات الحل</div>
+                <div class="text-slate-200">@Model.ResolutionNotes</div>
+            </div>
+        }
+        @if (Model.AttachmentUrls.Any())
+        {
+            <div class="md:col-span-2">
+                <div class="text-slate-500 font-bold mb-2">صور توثيق الحل</div>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (var url in Model.AttachmentUrls)
+                    {
+                        <a href="@url" target="_blank" rel="noopener" class="block w-20 h-20 rounded-lg overflow-hidden border border-slate-800 hover:border-emerald-500/50 transition shrink-0">
+                            <img src="@url" alt="صورة توثيق الحل" class="w-full h-full object-cover" />
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+        @if (canResolve && (Model.Status == "Open" || Model.Status == "Reopened"))
+        {
+            <button type="button" onclick="openResolveTicketModal(@Model.Id)"
+                    class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 px-4 py-2 rounded-lg border border-emerald-800/60 transition">
+                حل التذكرة
+            </button>
+        }
+        @if (canValidate && Model.Status == "Resolved")
+        {
+            <form asp-controller="Tickets" asp-action="Approve" method="post"
+                  onsubmit="return confirm('تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟');" class="inline">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ticketId" value="@Model.Id" />
+                <button type="submit"
+                        class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 px-4 py-2 rounded-lg border border-emerald-800/60 transition">
+                    اعتماد الإغلاق
+                </button>
+            </form>
+            <button type="button" onclick="openRejectTicketModal(@Model.Id)"
+                    class="text-xs bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 px-4 py-2 rounded-lg border border-amber-800/60 transition">
+                رفض وإعادة الفتح
+            </button>
+        }
+    </div>
+</div>
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-800">
+        <h2 class="text-sm font-bold text-white">سجل الحالة</h2>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-slate-300">
+            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">الحالة</th>
+                    <th class="p-3.5 text-start">التاريخ</th>
+                    <th class="p-3.5 text-start">بواسطة</th>
+                    <th class="p-3.5 text-start">ملاحظات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+                @foreach (var log in Model.StatusLogs)
+                {
+                    <tr class="hover:bg-slate-900/50 transition">
+                        <td class="p-3.5"><span class="badge-status @StatusBadgeClass(log.Status)">@StatusLabel(log.Status)</span></td>
+                        <td class="p-3.5 text-slate-400 font-mono">@log.ChangedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="p-3.5 text-slate-300">@(log.ChangedByName ?? "-")</td>
+                        <td class="p-3.5 text-slate-400 max-w-xs truncate">@(log.Notes ?? "-")</td>
+                    </tr>
+                }
+                @if (!Model.StatusLogs.Any())
+                {
+                    <tr><td colspan="4" class="p-6 text-center text-slate-500">لا يوجد سجل حالة لهذه التذكرة.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (canResolve)
+{
+    @await Html.PartialAsync("_CloseTicketModal")
+}
+@if (canValidate)
+{
+    @await Html.PartialAsync("_RejectTicketModal")
+}
+
+@section Scripts {
+    <script>
+        function openResolveTicketModal(ticketId) {
+            var form = document.getElementById('resolve-ticket-form');
+            if (form) form.reset();
+            document.getElementById('resolve-ticket-id-input').value = ticketId;
+            var overlay = document.getElementById('resolve-ticket-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+        function closeResolveTicketModal() {
+            var overlay = document.getElementById('resolve-ticket-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+        function openRejectTicketModal(ticketId) {
+            var form = document.getElementById('reject-ticket-form');
+            if (form) form.reset();
+            document.getElementById('reject-ticket-id-input').value = ticketId;
+            var overlay = document.getElementById('reject-ticket-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+        function closeRejectTicketModal() {
+            var overlay = document.getElementById('reject-ticket-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    </script>
+}

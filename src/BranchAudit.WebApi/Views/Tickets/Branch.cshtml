@@ -1,0 +1,92 @@
+@model BranchTicketsViewModel
+@{
+    ViewData["Title"] = "تذاكر الفرع";
+}
+@functions {
+    string SeverityBadgeClass(string severity) => severity switch
+    {
+        "High" => "badge-high",
+        "Medium" => "badge-medium",
+        _ => "badge-low"
+    };
+
+    string SeverityLabel(string severity) => severity switch
+    {
+        "High" => "عالية",
+        "Medium" => "متوسطة",
+        _ => "منخفضة"
+    };
+
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Open" => "status-open",
+        "InProgress" => "status-inprogress",
+        "Resolved" => "status-resolved",
+        "Reopened" => "status-reopened",
+        "Closed" => "status-closed",
+        _ => "status-rejected"
+    };
+
+    string StatusLabel(string status) => status switch
+    {
+        "Open" => "مفتوحة",
+        "InProgress" => "قيد المعالجة",
+        "Resolved" => "تم الحل",
+        "Reopened" => "أعيد فتحها",
+        "Closed" => "مغلقة",
+        _ => "مرفوضة"
+    };
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Index" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> الرئيسية
+    </a>
+    <span class="text-slate-600">/</span>
+    <span class="text-slate-300 font-semibold">تذاكر @Model.BranchName</span>
+</div>
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">التذاكر المفتوحة — @Model.BranchName</h2>
+        <span class="text-xs text-slate-400">@Model.Tickets.Count تذكرة</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-slate-300">
+            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">النوع</th>
+                    <th class="p-3.5 text-start">الخطورة</th>
+                    <th class="p-3.5 text-start">الحالة</th>
+                    <th class="p-3.5 text-start">الوصف</th>
+                    <th class="p-3.5 text-start">المسؤول</th>
+                    <th class="p-3.5 text-start">تاريخ الفتح</th>
+                    <th class="p-3.5 text-start">التفاصيل</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+                @foreach (var t in Model.Tickets)
+                {
+                    <tr class="hover:bg-slate-900/50 transition">
+                        <td class="p-3.5 font-semibold text-white">@t.TicketTypeName</td>
+                        <td class="p-3.5"><span class="badge-severity @SeverityBadgeClass(t.Severity)">@SeverityLabel(t.Severity)</span></td>
+                        <td class="p-3.5"><span class="badge-status @StatusBadgeClass(t.Status)">@StatusLabel(t.Status)</span></td>
+                        <td class="p-3.5 text-slate-400 max-w-xs truncate">@t.Description</td>
+                        <td class="p-3.5 text-slate-300">@(t.AssignedToName ?? "غير محدد")</td>
+                        <td class="p-3.5 text-slate-400 font-mono">@t.CreatedAt.ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5">
+                            <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
+                               class="text-emerald-400 hover:text-emerald-300 no-underline hover:underline inline-flex items-center gap-1">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> عرض
+                            </a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Tickets.Any())
+                {
+                    <tr><td colspan="7" class="p-6 text-center text-slate-500">لا توجد تذاكر مفتوحة حاليًا لهذا الفرع.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

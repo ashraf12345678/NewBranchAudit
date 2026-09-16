@@ -1,0 +1,72 @@
+@model AdminViewModel
+@{
+    ViewData["Title"] = "لوحة الإدارة";
+}
+
+<div class="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/20 border border-emerald-900/40 rounded-2xl p-6 flex items-center gap-4">
+    <div class="w-12 h-12 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+        <i data-lucide="settings" class="w-6 h-6"></i>
+    </div>
+    <div>
+        <h1 class="text-xl font-black text-white">لوحة الإدارة</h1>
+        <p class="text-xs text-slate-400 mt-0.5">إدارة الفروع، الموظفين، المشرفين، وقوالب الأسئلة الخاصة بالنظام</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+    <a asp-controller="Branches" asp-action="Index"
+       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="store" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-white">@Model.TotalBranches</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">إدارة الفروع</h3>
+            <p class="text-xs text-slate-400 mt-1">إضافة فروع جديدة وتعيين مدير فرع لكل فرع</p>
+        </div>
+    </a>
+
+    <a asp-controller="Employees" asp-action="Index"
+       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="user-cog" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-white">@Model.TotalEmployees</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">الموظفون</h3>
+            <p class="text-xs text-slate-400 mt-1">عرض جميع المستخدمين وإضافة موظف جديد بأي دور</p>
+        </div>
+    </a>
+
+    <a asp-controller="Supervisors" asp-action="Index"
+       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="users" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-white">@Model.TotalSupervisors</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">المشرفون</h3>
+            <p class="text-xs text-slate-400 mt-1">إضافة مشرفين جدد وربط كل مشرف بالفروع التي يزورها</p>
+        </div>
+    </a>
+
+    <a asp-controller="Questions" asp-action="Index"
+       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                <i data-lucide="list-checks" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-white">@Model.TotalTemplates</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">الأسئلة والقوالب</h3>
+            <p class="text-xs text-slate-400 mt-1">إدارة قوالب الزيارات وأقسامها وأسئلتها وأنواع التذاكر</p>
+        </div>
+    </a>
+</div>

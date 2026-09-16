@@ -1,0 +1,56 @@
+@model SupervisorBranchesViewModel
+@{
+    ViewData["Title"] = "فروع المشرف";
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> لوحة الإدارة
+    </a>
+    <span class="text-slate-600">/</span>
+    <a asp-controller="Supervisors" asp-action="Index" class="text-slate-400 hover:text-emerald-400 no-underline">المشرفون</a>
+    <span class="text-slate-600">/</span>
+    <span class="text-slate-300 font-semibold">فروع @Model.SupervisorFullName</span>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <div>
+        <h2 class="text-sm font-bold text-white">فروع المشرف: @Model.SupervisorFullName</h2>
+        <p class="text-xs text-slate-400 mt-1">حدد الفروع التي يزورها هذا المشرف — يمكن اختيار أكثر من فرع (علاقة مشرف واحد لعدة فروع).</p>
+    </div>
+
+    <form asp-controller="Supervisors" asp-action="UpdateBranches" method="post" class="space-y-4">
+        <input type="hidden" name="supervisorId" value="@Model.SupervisorId" />
+
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-2 bg-slate-950/60 border border-slate-800 rounded-xl p-3 max-h-72 overflow-y-auto">
+            @foreach (var branch in Model.Branches)
+            {
+                <label class="flex items-center gap-2 text-xs text-slate-300 px-2 py-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer">
+                    <input type="checkbox" name="branchIds" value="@branch.BranchId" checked="@branch.IsAssigned"
+                           class="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-emerald-500" />
+                    <span>@branch.BranchName@(string.IsNullOrWhiteSpace(branch.BranchCode) ? "" : $" ({branch.BranchCode})")</span>
+                </label>
+            }
+            @if (!Model.Branches.Any())
+            {
+                <span class="text-slate-500 text-xs col-span-full">لا توجد فروع بعد.</span>
+            }
+        </div>
+
+        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i> حفظ التعديلات
+        </button>
+    </form>
+</div>

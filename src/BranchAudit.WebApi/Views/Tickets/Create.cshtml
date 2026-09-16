@@ -1,0 +1,67 @@
+@model TicketCreateViewModel
+@{
+    ViewData["Title"] = "قضية جديدة";
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="BranchHome" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> الرئيسية
+    </a>
+    <span class="text-slate-600">/</span>
+    <span class="text-slate-300 font-semibold">قضية جديدة</span>
+</div>
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 max-w-xl space-y-4">
+    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i> إنشاء قضية جديدة
+    </h2>
+    <p class="text-[11px] text-slate-500">لقضية خارج نطاق قوائم الفحص المعتادة — هتتسجل كقضية "يدوية" على فرعك، وتتابعها زي أي قضية تانية.</p>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+    {
+        <div class="bg-red-500/10 border border-red-800/40 text-red-400 text-xs rounded-xl px-3.5 py-2.5">
+            @Model.ErrorMessage
+        </div>
+    }
+
+    <form asp-controller="Tickets" asp-action="Create" method="post" class="space-y-4">
+        @Html.AntiForgeryToken()
+
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">نوع القضية <span class="text-red-400">*</span></label>
+            <select name="ticketTypeId" required
+                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="" disabled selected>اختر نوع القضية...</option>
+                @foreach (var type in Model.TicketTypes)
+                {
+                    <option value="@type.Id">@type.Name</option>
+                }
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">الخطورة <span class="text-red-400">*</span></label>
+            <select name="severity" required
+                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="Low">منخفضة</option>
+                <option value="Medium" selected>متوسطة</option>
+                <option value="High">عالية</option>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">وصف القضية <span class="text-red-400">*</span></label>
+            <textarea name="description" required rows="4" placeholder="اشرح المشكلة بالتفصيل..."
+                      class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+            <a asp-controller="Dashboard" asp-action="BranchHome"
+               class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition no-underline">إلغاء</a>
+            <button type="submit"
+                    class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> إنشاء القضية
+            </button>
+        </div>
+    </form>
+</div>

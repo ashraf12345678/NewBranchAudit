@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>BranchAudit.WebApi</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- JWT لسه موجود عشان لو حبينا API منفصل لاحقًا لـ Angular، مش مستخدم دلوقتي مع Razor Pages -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.8" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BranchAudit.Application\BranchAudit.Application.csproj" />
+    <ProjectReference Include="..\BranchAudit.Infrastructure\BranchAudit.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

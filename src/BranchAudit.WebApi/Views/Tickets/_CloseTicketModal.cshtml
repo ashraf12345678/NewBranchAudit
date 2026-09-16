@@ -1,0 +1,49 @@
+@* Shared "حل التذكرة" popup (Handler action) — used by Tickets/Index.cshtml
+   (openResolveTicketModal(ticketId) sets the hidden ticketId field per row) and
+   Tickets/Details.cshtml (ticketId is pre-set, page has only one ticket). Posts
+   multipart/form-data to TicketsController.Resolve, which requires both fields
+   server-side. 2026-09-15: this used to close the ticket directly (file kept its original
+   name); as of the resolve/validate split it only marks the ticket "Resolved" — only
+   QualityManager can actually close it afterwards (see _RejectTicketModal.cshtml and the
+   "اعتماد الإغلاق" button next to it). *@
+<div id="resolve-ticket-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeResolveTicketModal()">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i> حل التذكرة
+            </h3>
+            <button type="button" onclick="closeResolveTicketModal()" class="text-slate-500 hover:text-white transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <form id="resolve-ticket-form" asp-controller="Tickets" asp-action="Resolve" method="post" enctype="multipart/form-data" class="space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" id="resolve-ticket-id-input" name="ticketId" value="" />
+
+            <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1.5">وصف طريقة الحل <span class="text-red-400">*</span></label>
+                <textarea name="resolutionNotes" required rows="4" placeholder="اشرح كيف تم حل المشكلة..."
+                          class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-400 mb-1.5">صورة توثّق الحل <span class="text-red-400">*</span></label>
+                <input type="file" name="evidenceImages" accept="image/*" multiple required
+                       class="w-full text-xs text-slate-300 file:me-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600/20 file:text-emerald-400 file:text-xs file:font-bold hover:file:bg-emerald-600/30 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5" />
+                <p class="text-[11px] text-slate-500 mt-1">يمكن اختيار أكثر من صورة.</p>
+            </div>
+
+            <p class="text-[11px] text-slate-500">بعد الحفظ، التذكرة هتتحول لحالة "تم الحل" وتنتظر اعتماد مدير الجودة قبل ما تتقفل نهائيًا.</p>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeResolveTicketModal()"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition">إلغاء</button>
+                <button type="submit"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> تأكيد الحل
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,124 @@
+@model BranchesViewModel
+@{
+    ViewData["Title"] = "إدارة الفروع";
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> لوحة الإدارة
+    </a>
+    <span class="text-slate-600">/</span>
+    <span class="text-slate-300 font-semibold">الفروع</span>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+    <h2 class="text-sm font-bold text-white">إضافة فرع جديد</h2>
+    <form asp-controller="Branches" asp-action="Create" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">اسم الفرع</label>
+            <input type="text" name="name" required placeholder="مثال: فرع المعادي"
+                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">كود الفرع</label>
+            <input type="text" name="code" placeholder="اختياري"
+                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">المدينة</label>
+            <input type="text" name="city" placeholder="اختياري"
+                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">العنوان</label>
+            <input type="text" name="address" placeholder="اختياري"
+                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-400 mb-1.5">مدير الفرع</label>
+            <select name="managerUserId"
+                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="">-- بدون مدير --</option>
+                @foreach (var manager in Model.AvailableManagers)
+                {
+                    <option value="@manager.Id">@manager.FullName</option>
+                }
+            </select>
+            @if (!Model.AvailableManagers.Any())
+            {
+                <p class="text-[11px] text-slate-500 mt-1">لا يوجد مديرو فروع غير مرتبطين بفرع حاليًا — أضف موظفًا بدور "مدير فرع" من صفحة الموظفين أولًا.</p>
+            }
+        </div>
+        <div class="md:col-span-2">
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="plus" class="w-4 h-4"></i> إضافة الفرع
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">قائمة الفروع</h2>
+        <span class="text-xs text-slate-400">@Model.Branches.Count فرع</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-slate-300">
+            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">الاسم</th>
+                    <th class="p-3.5 text-start">الكود</th>
+                    <th class="p-3.5 text-start">المدينة</th>
+                    <th class="p-3.5 text-start">العنوان</th>
+                    <th class="p-3.5 text-start">مدير الفرع</th>
+                    <th class="p-3.5 text-start">الحالة</th>
+                    <th class="p-3.5 text-start">الإجراءات</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+                @foreach (var b in Model.Branches)
+                {
+                    <tr class="hover:bg-slate-900/50 transition">
+                        <td class="p-3.5 font-bold text-white">@b.Name</td>
+                        <td class="p-3.5 text-slate-400 font-mono">@(b.Code ?? "-")</td>
+                        <td class="p-3.5 text-slate-400">@(b.City ?? "-")</td>
+                        <td class="p-3.5 text-slate-400">@(b.Address ?? "-")</td>
+                        <td class="p-3.5 text-slate-400">@(b.ManagerName ?? "-")</td>
+                        <td class="p-3.5">
+                            @if (b.IsActive)
+                            {
+                                <span class="badge-status status-open">نشط</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status status-closed">غير نشط</span>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            <a asp-controller="Branches" asp-action="Edit" asp-route-id="@b.Id"
+                               class="text-emerald-400 hover:text-emerald-300 no-underline flex items-center gap-1 w-fit">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
+                            </a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Branches.Any())
+                {
+                    <tr><td colspan="7" class="p-6 text-center text-slate-500">لا توجد فروع بعد.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,22 @@
+@{
+    ViewData["Title"] = "الرئيسية";
+}
+
+<div class="rounded-2xl border border-emerald-900/40 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/20 p-8 text-center space-y-4">
+    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 mx-auto">
+        <i data-lucide="shield-check" class="w-8 h-8"></i>
+    </div>
+    <h1 class="text-2xl font-black text-white">نظام زيارات الفروع وضمان الجودة</h1>
+
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <p class="text-sm text-slate-400">أهلاً <span class="text-emerald-400 font-bold">@User.Identity!.Name</span>، اختار من القائمة الجانبية حسب دورك.</p>
+    }
+    else
+    {
+        <p class="text-sm text-slate-400">سجّل دخولك للمتابعة.</p>
+        <a asp-controller="Account" asp-action="Login" class="inline-block bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition no-underline">
+            تسجيل الدخول
+        </a>
+    }
+</div>

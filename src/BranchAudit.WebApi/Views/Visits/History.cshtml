@@ -1,0 +1,41 @@
+@model HistoryViewModel
+@{
+    ViewData["Title"] = "زياراتي السابقة";
+}
+
+<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-sm font-bold text-white">زياراتي السابقة</h2>
+        <span class="text-xs text-slate-400">@Model.Visits.Count زيارة</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-slate-300">
+            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">الفرع</th>
+                    <th class="p-3.5 text-start">التاريخ</th>
+                    <th class="p-3.5 text-start">السكور</th>
+                    <th class="p-3.5 text-start"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800">
+                @foreach (var v in Model.Visits)
+                {
+                    <tr class="hover:bg-slate-900/50 transition">
+                        <td class="p-3.5 font-bold text-white">@v.BranchName</td>
+                        <td class="p-3.5 text-slate-400 font-mono">@v.VisitDate.ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5 font-mono font-bold text-emerald-400">@v.TotalScore%</td>
+                        <td class="p-3.5">
+                            <a asp-controller="Visits" asp-action="Report" asp-route-auditId="@v.AuditId"
+                               class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition no-underline">عرض التقرير</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Visits.Any())
+                {
+                    <tr><td colspan="4" class="p-6 text-center text-slate-500">لا توجد زيارات بعد.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
