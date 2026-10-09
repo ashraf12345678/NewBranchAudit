@@ -1,0 +1,270 @@
+@model AssessmentQuestionEditorViewModel
+@using System.Text.Json
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-02 (v2): «تعديل سؤال» (docs/design/assessments/question-types/8-editor-composite.png). A question =
+    stem («الموقف» / «نص السؤال») + parts. The parts editor is wwwroot/js/assessment-editor.js: it renders the
+    parts from the JSON below, and on submit writes them back into PartsJson. AssessmentQuestionsController.Save
+    validates everything again (types, points step 0.5, correct answers, rubric = part points).
+    «معاينة» posts the same form to Preview (new tab): the question exactly as the taker sees it.
+*@
+@{
+    var isEdit = Model.Id.HasValue;
+    ViewData["Title"] = isEdit ? L["تعديل سؤال"].Value : L["سؤال جديد"].Value;
+    var category = Model.Categories.FirstOrDefault(c => c.Id == Model.CategoryId);
+    var back = Model.ReturnUrl ?? Url.Action("Index", new { categoryId = Model.CategoryId })!;
+    var partsJson = JsonSerializer.Serialize(Model.Parts, AssessmentLabels.Json);
+    var skills = new[] { AssessmentSkillType.Concept, AssessmentSkillType.Calculation, AssessmentSkillType.FieldScenario };
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <span class="text-[rgb(var(--rgb-text-muted))]">@L["التقييمات"]</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <a href="@back" class="text-[rgb(var(--rgb-text-secondary))] font-semibold hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["بنك الأسئلة"]</a>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">
+            @if (isEdit)
+            {
+                @L["تعديل سؤال"] <span class="text-[rgb(var(--rgb-text-muted))]">·</span> <span dir="ltr" class="inline-block">@Model.Reference</span>
+            }
+            else
+            {
+                @L["سؤال جديد"]
+            }
+        </h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">
+            @L["بنك الأسئلة"]@if (category is not null) { <text> · @category.DisplayName</text> }
+            @if (!Model.IsActive) { <span class="as-badge ms-2" style="--tone: var(--rgb-text-faint)">@L["موقوف"]</span> }
+        </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="submit" form="as-ed-form" formaction="@Url.Action("Preview")" formtarget="_blank" class="bh-btn bh-btn-ghost py-2.5">
+            <i data-lucide="eye" class="w-4 h-4"></i> @L["معاينة"]
+        </button>
+        <button type="submit" form="as-ed-form" class="bh-btn bh-btn-primary py-2.5 px-5">
+            <i data-lucide="save" class="w-4 h-4"></i> @L["حفظ"]
+        </button>
+    </div>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages) { <li>@err</li> }
+        </ul>
+    </div>
+}
+@if (Model.AttemptCount > 0)
+{
+    <div class="alert-box alert-info flex items-start gap-2">
+        <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        @L["السؤال ده اتسحب في {0} محاولة. التعديل بيأثر على المحاولات الجديدة بس — النتايج القديمة محفوظة بنسختها وقت الامتحان.", Model.AttemptCount]
+    </div>
+}
+
+@if (!Model.Categories.Any(c => c.IsActive))
+{
+    <div class="bh-card bh-empty">@L["أضف تصنيف الأول عشان تقدر تضيف أسئلة."]</div>
+}
+else
+{
+<form asp-action="Save" method="post" enctype="multipart/form-data" id="as-ed-form" class="as-ed">
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
+    <input type="hidden" name="PartsJson" value="" data-parts-json />
+
+    <div class="as-ed-main space-y-5">
+        <section class="bh-card space-y-5" aria-label="@L["السؤال"]">
+            <fieldset>
+                <legend class="as-label">@L["نوع السؤال"]</legend>
+                <div class="as-ed-types" role="radiogroup">
+                    @{
+                        var tiles = new[]
+                        {
+                            ("choice", "list", L["اختيار من متعدد"].Value),
+                            ("tf", "check", L["صح / خطأ"].Value),
+                            ("numeric", "calculator", L["رقمي"].Value),
+                            ("written", "pen-line", L["مكتوب"].Value),
+                            ("composite", "layers", L["مركّب"].Value)
+                        };
+                    }
+                    @foreach (var (mode, icon, label) in tiles)
+                    {
+                        <button type="button" class="as-ed-type" data-mode="@mode" role="radio" aria-checked="false">
+                            <i data-lucide="@icon" class="w-5 h-5"></i><span>@label</span>
+                        </button>
+                    }
+                    <button type="button" class="as-ed-type" data-image-tile aria-pressed="@(Model.ImagePath is null ? "false" : "true")">
+                        <i data-lucide="image" class="w-5 h-5"></i><span>@L["بصورة"]</span>
+                    </button>
+                </div>
+            </fieldset>
+
+            <div>
+                <label for="as-ed-stem" class="as-label" data-stem-label
+                       data-single="@L["نص السؤال"]" data-shared="@L["الموقف (نص مشترك لكل الأجزاء)"]" data-tf="@L["التعليمات (مثال: حدّد صح أو خطأ لكل عبارة)"]">@L["نص السؤال"]</label>
+                <textarea id="as-ed-stem" name="Stem" rows="3" required maxlength="4000" class="as-input leading-relaxed">@Model.Stem</textarea>
+                <input type="text" name="StemEn" value="@Model.StemEn" dir="ltr" maxlength="4000" placeholder="@L["النص بالإنجليزية (اختياري)"]" class="as-input mt-2 text-xs" />
+            </div>
+
+            <div data-image-block class="@(Model.ImagePath is null ? "hidden" : null)">
+                <div class="as-label">@L["صورة (اختياري)"]</div>
+                @if (Model.ImagePath is not null)
+                {
+                    <div class="flex items-center gap-3 mb-2">
+                        <img src="@Model.ImagePath" alt="@L["صورة السؤال"]" data-lightbox tabindex="0" role="button" class="w-28 h-20 object-cover rounded-lg border border-[rgb(var(--rgb-border))]" />
+                        <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                            <input type="checkbox" name="RemoveImage" value="true" class="accent-emerald-500 w-4 h-4" /> @L["شيل الصورة"]
+                        </label>
+                    </div>
+                }
+                <label class="as-drop">
+                    <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" class="sr-only" data-image-input />
+                    <i data-lucide="upload" class="w-5 h-5"></i>
+                    <span data-image-label>@L["اسحب صورة هنا أو اضغط للرفع"]</span>
+                    <img data-image-preview alt="" class="hidden max-h-32 rounded-lg" />
+                </label>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="as-label !mb-0" data-parts-title data-parts="@L["الأجزاء"]" data-statements="@L["العبارات"]" data-answer="@L["الإجابة"]">@L["الأجزاء"]</div>
+                </div>
+                <ol class="space-y-3" data-parts aria-live="polite"></ol>
+                <button type="button" data-part-add class="mt-3 text-sm font-bold text-[rgb(var(--rgb-accent-text))] inline-flex items-center gap-1 hidden">
+                    <i data-lucide="plus" class="w-4 h-4"></i> <span data-part-add-text></span>
+                </button>
+            </div>
+
+            <div>
+                <label for="as-ed-exp" class="as-label">@L["شرح الإجابة (يظهر بعد التسليم لو الامتحان بيعرض الإجابات)"]</label>
+                <textarea id="as-ed-exp" name="Explanation" rows="2" maxlength="2000" class="as-input">@Model.Explanation</textarea>
+                <input type="text" name="ExplanationEn" value="@Model.ExplanationEn" dir="ltr" maxlength="2000" placeholder="@L["الشرح بالإنجليزية (اختياري)"]" class="as-input mt-2 text-xs" />
+            </div>
+        </section>
+    </div>
+
+    <aside class="as-ed-side space-y-5">
+        <section class="bh-card space-y-4" aria-labelledby="as-ed-score">
+            <div class="flex items-center justify-between">
+                <h2 id="as-ed-score" class="bh-card-title"><i data-lucide="calculator" class="w-4 h-4"></i> @L["الدرجة"]</h2>
+                <b class="text-3xl font-black text-[rgb(var(--rgb-text-heading))]" dir="ltr" data-total>0</b>
+            </div>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] -mt-2" data-total-formula></p>
+
+            <div>
+                <label for="as-ed-cat" class="as-label">@L["القسم في البنك (التصنيف)"]</label>
+                <select id="as-ed-cat" name="CategoryId" class="as-input">
+                    @foreach (var c in Model.Categories.Where(c => c.IsActive || c.Id == Model.CategoryId))
+                    {
+                        <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.DisplayName</option>
+                    }
+                </select>
+            </div>
+
+            <fieldset>
+                <legend class="as-label">@L["نوع المهارة"]</legend>
+                <div class="as-seg">
+                    @foreach (var s in skills)
+                    {
+                        <label>
+                            <input type="radio" name="SkillType" value="@s" class="sr-only" checked="@(Model.SkillType == s)" />
+                            <span>@AssessmentLabels.Skill(s)</span>
+                        </label>
+                    }
+                </div>
+            </fieldset>
+
+            <div class="as-redline-card" data-redline-card>
+                <div class="flex items-center gap-2 font-black text-[rgb(var(--rgb-danger-text))]"><i data-lucide="siren" class="w-4 h-4"></i> @L["سؤال خط أحمر"]</div>
+                <ul class="space-y-2 mt-3" data-redline-list></ul>
+            </div>
+        </section>
+
+        <section class="bh-card space-y-3" aria-labelledby="as-ed-model" data-model-card>
+            <div class="flex items-center justify-between gap-2">
+                <h2 id="as-ed-model" class="bh-card-title"><i data-lucide="eye" class="w-4 h-4"></i> @L["نموذج الإجابة"]</h2>
+                <span class="as-badge" style="--tone: var(--rgb-text-faint)">@L["للمصحح فقط"]</span>
+            </div>
+            <p class="text-xs leading-relaxed text-[rgb(var(--rgb-text-muted))]">@L["عناصر الدرجة (Rubric) ونموذج الإجابة بيظهروا لمدير الجودة وقت التصحيح بس — مدير الفرع عمره ما بيشوفهم قبل التسليم."]</p>
+            <div class="space-y-3" data-model-list></div>
+        </section>
+
+        @if (isEdit)
+        {
+            <button type="submit" form="as-q-toggle" class="bh-btn bh-btn-ghost w-full justify-center py-2.5 @(Model.IsActive ? "text-[rgb(var(--rgb-danger-text))]" : null)">
+                <i data-lucide="@(Model.IsActive ? "archive" : "rotate-ccw")" class="w-4 h-4"></i>
+                @(Model.IsActive ? L["إيقاف السؤال"] : L["تفعيل السؤال"])
+            </button>
+        }
+    </aside>
+</form>
+@if (isEdit)
+{
+    <form id="as-q-toggle" asp-action="ToggleQuestion" asp-route-id="@Model.Id" method="post"
+          data-confirm="@(Model.IsActive ? L["إيقاف السؤال؟ مش هيظهر في أي محاولة جديدة، والنتايج القديمة مش هتتغير."].Value : "")">
+        <input type="hidden" name="returnUrl" value="@back" />
+    </form>
+}
+}
+
+@section Scripts {
+    <script>
+        window.assessmentEditor = {
+            parts: @Html.Raw(partsJson),
+            letters: @Json.Serialize(Enumerable.Range(0, 10).Select(AssessmentLabels.Letter)),
+            types: @Json.Serialize(Enum.GetValues<AssessmentPartType>().ToDictionary(t => t.ToString(), t => AssessmentLabels.PartType(t))),
+            t: {
+                prompt: @Json.Serialize(L["نص الجزء / السؤال"].Value),
+                promptOptional: @Json.Serialize(L["نص إضافي للجزء (اختياري)"].Value),
+                statement: @Json.Serialize(L["العبارة"].Value),
+                english: @Json.Serialize(L["بالإنجليزية (اختياري)"].Value),
+                points: @Json.Serialize(L["درجة"].Value),
+                pointsOf: @Json.Serialize(L["{0} درجات"].Value),
+                type: @Json.Serialize(L["نوع الجزء"].Value),
+                option: @Json.Serialize(L["نص الاختيار"].Value),
+                addOption: @Json.Serialize(L["إضافة اختيار"].Value),
+                correct: @Json.Serialize(L["الصح"].Value),
+                markCorrect: @Json.Serialize(L["اضغط لتحديد الإجابة الصحيحة"].Value),
+                multi: @Json.Serialize(L["أكثر من إجابة صحيحة"].Value),
+                trueText: @Json.Serialize(L["صح"].Value),
+                falseText: @Json.Serialize(L["خطأ"].Value),
+                tfCorrect: @Json.Serialize(L["الإجابة الصحيحة:"].Value),
+                answer: @Json.Serialize(L["الإجابة الصحيحة"].Value),
+                tolerance: @Json.Serialize(L["هامش السماح (±)"].Value),
+                unit: @Json.Serialize(L["الوحدة (مثال: لتر)"].Value),
+                unitEn: @Json.Serialize(L["الوحدة بالإنجليزية"].Value),
+                rubric: @Json.Serialize(L["عناصر الدرجة (Rubric)"].Value),
+                rubricItem: @Json.Serialize(L["العنصر (مثال: الاستماع)"].Value),
+                rubricModel: @Json.Serialize(L["نموذج الإجابة للعنصر ده (اختياري)"].Value),
+                addRubric: @Json.Serialize(L["إضافة عنصر"].Value),
+                rubricSum: @Json.Serialize(L["مجموع العناصر {0} من {1}"].Value),
+                rubricSumCwj: @Json.Serialize(L["التبرير: {0} درجة (مجموع العناصر)"].Value),
+                maxChars: @Json.Serialize(L["أقصى عدد حروف"].Value),
+                choicePoints: @Json.Serialize(L["درجة الاختيار"].Value),
+                justification: @Json.Serialize(L["التبرير"].Value),
+                addPart: @Json.Serialize(L["إضافة جزء"].Value),
+                addStatement: @Json.Serialize(L["إضافة عبارة"].Value),
+                removePart: @Json.Serialize(L["حذف الجزء"].Value),
+                up: @Json.Serialize(L["لفوق"].Value),
+                down: @Json.Serialize(L["لتحت"].Value),
+                remove: @Json.Serialize(L["حذف"].Value),
+                partSum: @Json.Serialize(L["مجموع درجات الأجزاء ({0})"].Value),
+                redLineSingle: @Json.Serialize(L["الإجابة الغلط هنا = عدم اجتياز القسم + مهمة تدريب تلقائية"].Value),
+                redLinePart: @Json.Serialize(L["الغلط في الجزء «{0}» = عدم اجتياز القسم + مهمة تدريب تلقائية"].Value),
+                modelAnswer: @Json.Serialize(L["نموذج الإجابة — الجزء «{0}»"].Value),
+                modelAnswerSingle: @Json.Serialize(L["نموذج الإجابة"].Value),
+                noModel: @Json.Serialize(L["مفيش أجزاء مكتوبة في السؤال ده — التصحيح تلقائي بالكامل."].Value),
+                confirmSimple: @Json.Serialize(L["هيتشال كل الأجزاء ما عدا الأول. نكمّل؟"].Value)
+            }
+        };
+        document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+            f.addEventListener('submit', function (e) { if (f.dataset.confirm && !confirm(f.dataset.confirm)) e.preventDefault(); });
+        });
+    </script>
+    <script src="~/js/assessment-editor.js" asp-append-version="true"></script>
+}

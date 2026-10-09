@@ -14,6 +14,9 @@ public class AuditCategory : BaseEntity
 
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>2026-09-27: optional English name (falls back to Name) — see Branch.NameEn.</summary>
+    public string? NameEn { get; set; }
+
     public int Order { get; set; }
 
     // Navigation

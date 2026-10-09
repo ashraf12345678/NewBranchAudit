@@ -1,67 +1,165 @@
 @model TicketCreateViewModel
 @{
-    ViewData["Title"] = "قضية جديدة";
+    ViewData["Title"] = L["تذكرة جديدة"].Value;
+    // 2026-10-07: QualityManager / OperationsManager (PicksBranch) choose the branch and come from the tickets
+    // list; the BranchManager keeps its own branch and its home page.
+    var backController = Model.PicksBranch ? "Tickets" : "Dashboard";
+    var backAction = Model.PicksBranch ? "Index" : "BranchHome";
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="BranchHome" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> الرئيسية
+    <a asp-controller="@backController" asp-action="@backAction" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @(Model.PicksBranch ? L["التذاكر"] : L["الرئيسية"])
     </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">قضية جديدة</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["تذكرة جديدة"]</span>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 max-w-xl space-y-4">
-    <h2 class="text-sm font-bold text-white flex items-center gap-2">
-        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-400"></i> إنشاء قضية جديدة
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 max-w-xl space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="plus-circle" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["إنشاء تذكرة جديدة"]
     </h2>
-    <p class="text-[11px] text-slate-500">لقضية خارج نطاق قوائم الفحص المعتادة — هتتسجل كقضية "يدوية" على فرعك، وتتابعها زي أي قضية تانية.</p>
+    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@(Model.PicksBranch
+        ? L["لتذكرة خارج نطاق قوائم الفحص المعتادة — هتتسجل كتذكرة \"يدوية\" على الفرع اللي تختاره، ومدير الفرع هيشوفها في قائمته."]
+        : L["لتذكرة خارج نطاق قوائم الفحص المعتادة — هتتسجل كتذكرة \"يدوية\" على فرعك، وتتابعها زي أي تذكرة تانية."])</p>
 
     @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
     {
-        <div class="bg-red-500/10 border border-red-800/40 text-red-400 text-xs rounded-xl px-3.5 py-2.5">
+        <div class="alert-box alert-danger">
             @Model.ErrorMessage
         </div>
     }
 
-    <form asp-controller="Tickets" asp-action="Create" method="post" class="space-y-4">
+    <form asp-controller="Tickets" asp-action="Create" method="post" enctype="multipart/form-data" class="space-y-4">
         @Html.AntiForgeryToken()
 
+        @if (Model.PicksBranch)
+        {
+            @* 2026-10-07: QualityManager / OperationsManager — required branch (re-validated server-side). *@
+            <div>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الفرع"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                <select name="branchId" required
+                        class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                    <option value="" disabled selected="@(Model.SelectedBranchId is null)">@L["اختر الفرع..."]</option>
+                    @foreach (var branch in Model.Branches)
+                    {
+                        <option value="@branch.Id" selected="@(branch.Id == Model.SelectedBranchId)">@branch.Name</option>
+                    }
+                </select>
+            </div>
+        }
+
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">نوع القضية <span class="text-red-400">*</span></label>
-            <select name="ticketTypeId" required
-                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
-                <option value="" disabled selected>اختر نوع القضية...</option>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["نوع التذكرة"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="ticketTypeId" id="ticket-type" required
+                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                <option value="" disabled selected="@(Model.SelectedTicketTypeId is null)">@L["اختر نوع التذكرة..."]</option>
                 @foreach (var type in Model.TicketTypes)
                 {
-                    <option value="@type.Id">@type.Name</option>
+                    <option value="@type.Id" selected="@(type.Id == Model.SelectedTicketTypeId)">@type.Name</option>
                 }
             </select>
         </div>
 
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">الخطورة <span class="text-red-400">*</span></label>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الخطورة"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
             <select name="severity" required
-                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
-                <option value="Low">منخفضة</option>
-                <option value="Medium" selected>متوسطة</option>
-                <option value="High">عالية</option>
+                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                <option value="Low">@L["منخفضة"]</option>
+                <option value="Medium" selected>@L["متوسطة"]</option>
+                <option value="High">@L["عالية"]</option>
             </select>
         </div>
 
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">وصف القضية <span class="text-red-400">*</span></label>
-            <textarea name="description" required rows="4" placeholder="اشرح المشكلة بالتفصيل..."
-                      class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["وصف التذكرة"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <textarea name="description" required rows="4" placeholder="@L["اشرح المشكلة بالتفصيل..."]"
+                      class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]"></textarea>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الموعد النهائي (اختياري)"]</label>
+            <input type="date" name="dueDate"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["لو حددت تاريخ، التذكرة هتتحدد كـ\"متأخرة\" في القوائم لو فات الموعد ولسه مفتوحة."]</p>
+        </div>
+
+        @if (Model.Departments.Any())
+        {
+            <div>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["تحويل لقسم (اختياري)"]</label>
+                <select name="departmentId" id="ticket-department"
+                        class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                    <option value="">@(Model.PicksBranch ? L["-- بدون قسم (يتابعها مدير الفرع) --"] : L["-- بدون قسم (تتابعها أنت كمدير الفرع) --"])</option>
+                    @foreach (var dept in Model.Departments)
+                    {
+                        <option value="@dept.Id" selected="@(dept.Id == Model.SelectedDepartmentId)">@dept.Name</option>
+                    }
+                </select>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@(Model.PicksBranch ? L["لو حددت قسم، مدير هذا القسم بس هو اللي يقدر يحل التذكرة — مش مدير الفرع. قسم الصيانة بيعمل أمر عمل تلقائيًا."] : L["لو حددت قسم، مدير هذا القسم بس هو اللي يقدر يحل التذكرة — مش أنت."])</p>
+            </div>
+        }
+        @* 2026-10-08: shown by the script below while the maintenance type is selected and no active department is flagged «قسم صيانة». *@
+        <p id="no-maintenance-dept-hint" hidden class="text-[11px] text-[rgb(var(--rgb-warning-text))] -mt-2">@L["لا يوجد قسم صيانة محدد في النظام — التذكرة هتتسجل من غير قسم. حدد «قسم صيانة» من شاشة الأقسام."]</p>
+
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["صور توضيحية (اختياري)"]</label>
+            <input type="file" name="evidenceImages" accept="image/*" multiple
+                   class="w-full text-xs text-[rgb(var(--rgb-text-secondary))] file:me-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[rgb(var(--rgb-accent-600)/20%)] file:text-[rgb(var(--rgb-accent-text))] file:text-xs file:font-bold hover:file:bg-[rgb(var(--rgb-accent-600)/30%)] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5" />
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["يمكن اختيار أكثر من صورة. مش إلزامية — ممكن تتوثق لاحقًا وقت حل التذكرة."]</p>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-2">
-            <a asp-controller="Dashboard" asp-action="BranchHome"
-               class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition no-underline">إلغاء</a>
+            <a asp-controller="@backController" asp-action="@backAction"
+               class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">@L["إلغاء"]</a>
             <button type="submit"
-                    class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5">
-                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> إنشاء القضية
+                    class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition flex items-center gap-1.5">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> @L["إنشاء التذكرة"]
             </button>
         </div>
     </form>
 </div>
+
+@section Scripts {
+    <script>
+        // 2026-10-08: choosing the «نوع صيانة» type pre-selects the department flagged «قسم صيانة». The user's own
+        // department choice always wins: a department they picked (or one posted back after a validation error) is
+        // never replaced or cleared; switching the type away only clears a value this script filled in.
+        (function () {
+            const typeSelect = document.getElementById('ticket-type');
+            const deptSelect = document.getElementById('ticket-department');
+            const hint = document.getElementById('no-maintenance-dept-hint');
+            const maintenanceTypeId = @Json.Serialize(Model.MaintenanceTicketTypeId);
+            const maintenanceDeptId = @Json.Serialize(Model.MaintenanceDepartmentId);
+            if (!typeSelect || maintenanceTypeId === null) return;
+
+            let userTouchedDept = @Json.Serialize(Model.Posted);
+            let autoFilled = false;
+            if (deptSelect) {
+                deptSelect.addEventListener('change', function () {
+                    userTouchedDept = true;
+                    autoFilled = false;
+                });
+            }
+
+            function apply(fromTypeChange) {
+                const isMaintenance = typeSelect.value === String(maintenanceTypeId);
+                if (hint) hint.hidden = !(isMaintenance && maintenanceDeptId === null);
+                if (!fromTypeChange || !deptSelect) return;
+
+                if (isMaintenance) {
+                    if (maintenanceDeptId !== null && !userTouchedDept) {
+                        deptSelect.value = String(maintenanceDeptId);
+                        autoFilled = true;
+                    }
+                } else if (autoFilled) {
+                    deptSelect.value = '';
+                    autoFilled = false;
+                }
+            }
+
+            typeSelect.addEventListener('change', function () { apply(true); });
+            apply(false); // page load: only the hint — posted values are kept as they are
+        })();
+    </script>
+}

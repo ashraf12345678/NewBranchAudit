@@ -26,6 +26,54 @@ public interface IApplicationDbContext
     DbSet<Ticket> Tickets { get; }
     DbSet<TicketStatusLog> TicketStatusLogs { get; }
     DbSet<TicketAttachment> TicketAttachments { get; }
+    DbSet<Department> Departments { get; }
+    DbSet<Invoice> Invoices { get; }
+    DbSet<Visit> Visits { get; }
+    /// <summary>2026-10-09: «زيارة مجمّعة».</summary>
+    DbSet<VisitGroup> VisitGroups { get; }
+    DbSet<CompanySettings> CompanySettings { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<WorkTask> WorkTasks { get; }
+    DbSet<TaskComment> TaskComments { get; }
+
+    // 2026-10-02: Employee Assessments (التقييمات)
+    DbSet<AssessmentCategory> AssessmentCategories { get; }
+    DbSet<AssessmentQuestion> AssessmentQuestions { get; }
+    DbSet<AssessmentOption> AssessmentOptions { get; }
+    DbSet<Assessment> Assessments { get; }
+    DbSet<AssessmentFixedQuestion> AssessmentFixedQuestions { get; }
+    DbSet<AssessmentCategoryRule> AssessmentCategoryRules { get; }
+    DbSet<AssessmentAssignment> AssessmentAssignments { get; }
+    DbSet<AssessmentAttempt> AssessmentAttempts { get; }
+    DbSet<AssessmentAttemptQuestion> AssessmentAttemptQuestions { get; }
+    DbSet<AssessmentAttemptOption> AssessmentAttemptOptions { get; }
+    // 2026-10-02 (v2): parts, rubric, sections, bands + their attempt snapshots
+    DbSet<AssessmentQuestionPart> AssessmentQuestionParts { get; }
+    DbSet<AssessmentRubricItem> AssessmentRubricItems { get; }
+    DbSet<AssessmentSection> AssessmentSections { get; }
+    DbSet<AssessmentResultBand> AssessmentResultBands { get; }
+    DbSet<AssessmentAttemptSection> AssessmentAttemptSections { get; }
+    DbSet<AssessmentAttemptPart> AssessmentAttemptParts { get; }
+    DbSet<AssessmentAttemptRubricItem> AssessmentAttemptRubricItems { get; }
+
+    // 2026-10-06: Maintenance module (الصيانة), phase 1
+    DbSet<MaintenanceCategory> MaintenanceCategories { get; }
+    DbSet<Supplier> Suppliers { get; }
+    DbSet<Asset> Assets { get; }
+    DbSet<MaintenanceSettings> MaintenanceSettings { get; }
+    DbSet<WorkOrder> WorkOrders { get; }
+    DbSet<WorkOrderStageLog> WorkOrderStageLogs { get; }
+    DbSet<Quotation> Quotations { get; }
+    DbSet<MaintenanceApprovalLog> MaintenanceApprovalLogs { get; }
+    // 2026-10-06: maintenance phase 4
+    DbSet<MaintenanceBudget> MaintenanceBudgets { get; }
+    DbSet<MaintenanceSettingsChangeLog> MaintenanceSettingsChangeLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>2026-10-09 — TEMPORARY «إعادة الزيارة» (ResubmitAuditCommand): one explicit transaction
+    /// around "re-check the tickets → delete the old ones → save the new result", which needs two
+    /// SaveChangesAsync calls (the filtered unique index on Ticket.SourceAuditAnswerId).</summary>
+    Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(
+        System.Data.IsolationLevel isolationLevel, CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,163 @@
+@model WorkOrdersIndexViewModel
+@using BranchAudit.Domain.Enums
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
+@{
+    ViewData["Title"] = L["أوامر العمل"].Value;
+    // 2026-10-06: maintenance phase 1 — list with filters (stage, branch, priority, overdue) + SLA
+    // indicator, sorted by priority then SLA due time. KPIs count everything the caller can see.
+    // Design B's kanban/hero/budget/«القاعدة» banner are not built (no data behind them yet).
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    var stages = Enum.GetValues<WorkOrderStage>();
+}
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["أوامر العمل"]</h1>
+    </div>
+    @* 2026-10-07: QM / Ops only (BackfillWorkOrders, re-checked by the action). *@
+    @if ((await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.BackfillWorkOrders)).Succeeded)
+    {
+        <a asp-action="Backfill" class="text-sm font-bold text-[rgb(var(--rgb-accent-text))] hover:underline no-underline inline-flex items-center gap-1.5">
+            <i data-lucide="list-plus" class="w-4 h-4"></i> @L["إنشاء أوامر العمل الناقصة"]
+        </a>
+    }
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    @{
+        void Kpi(string label, int value, string tone, string icon, string href)
+        {
+            <a href="@href" class="no-underline bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 hover:border-[rgb(var(@tone)/50%)] transition">
+                <div class="flex items-center justify-between text-xs text-[rgb(var(--rgb-text-muted))]">
+                    <span>@label</span><i data-lucide="@icon" class="w-4 h-4 text-[rgb(var(@tone))]"></i>
+                </div>
+                <div class="text-2xl font-black mt-1 text-[rgb(var(--rgb-text-heading))]">@value</div>
+            </a>
+        }
+    }
+    @{ Kpi(L["أوامر مفتوحة"].Value, Model.OpenCount, "--rgb-info", "wrench", Url.Action("Index")!); }
+    @{ Kpi(L["متأخرة عن الـSLA"].Value, Model.OverdueCount, "--rgb-danger", "alarm-clock", Url.Action("Index", new { overdue = true })!); }
+    @{ Kpi(L["بانتظار اعتماد السعر"].Value, Model.AwaitingApprovalCount, "--rgb-warning", "badge-check", Url.Action("Index", new { stage = WorkOrderStage.QuoteApproval })!); }
+    @{ Kpi(L["قيد التنفيذ"].Value, Model.InExecutionCount, "--rgb-accent", "hammer", Url.Action("Index", new { stage = WorkOrderStage.Execution })!); }
+</div>
+
+<form method="get" asp-action="Index" class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+    <div>
+        <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["المرحلة"]</label>
+        <select name="stage" class="@field">
+            <option value="">@L["كل المراحل"]</option>
+            @foreach (var s in stages)
+            {
+                <option value="@s" selected="@(Model.FilterStage == s)">@MaintenanceText.StageChip(s)</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الفرع"]</label>
+        <select name="branchId" class="@field">
+            <option value="">@L["كل الفروع"]</option>
+            @foreach (var b in Model.Branches)
+            {
+                <option value="@b.Id" selected="@(Model.FilterBranchId == b.Id)">@b.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الأولوية"]</label>
+        <select name="priority" class="@field">
+            <option value="">@L["كل الأولويات"]</option>
+            @foreach (var p in MaintenanceText.PrioritiesBySeverity)
+            {
+                <option value="@p" selected="@(Model.FilterPriority == p)">@MaintenanceText.PriorityLabel(p)</option>
+            }
+        </select>
+    </div>
+    <label class="flex items-center gap-2 text-sm text-[rgb(var(--rgb-text-secondary))] pb-2">
+        <input type="checkbox" name="overdue" value="true" checked="@Model.FilterOverdue" class="accent-[rgb(var(--rgb-danger))]" />
+        @L["المتأخرة فقط"]
+    </label>
+    <div class="flex items-center gap-3">
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition flex items-center gap-2">
+            <i data-lucide="filter" class="w-4 h-4"></i> @L["تصفية"]
+        </button>
+        <a asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-primary))] no-underline">@L["مسح"]</a>
+    </div>
+</form>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["قائمة أوامر العمل"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} أمر عمل", Model.Rows.Count]</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">#</th>
+                    <th class="p-3.5 text-start">@L["أمر العمل"]</th>
+                    <th class="p-3.5 text-start">@L["الفرع"]</th>
+                    <th class="p-3.5 text-start">@L["الأولوية"]</th>
+                    <th class="p-3.5 text-start">@L["المرحلة"]</th>
+                    <th class="p-3.5 text-start">SLA</th>
+                    <th class="p-3.5 text-start">@L["المنفّذ"]</th>
+                    <th class="p-3.5 text-start">@L["المبلغ"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var r in Model.Rows)
+                {
+                    var sla = MaintenanceText.Sla(r.SlaDueAt, r.Stage);
+                    var priorityTone = MaintenanceText.PriorityTone(r.Priority);
+                    var stageTone = MaintenanceText.StageTone(r.Stage);
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition @(sla?.Overdue == true ? "border-s-2 border-s-[rgb(var(--rgb-danger))]" : null)">
+                        <td class="p-3.5 font-mono"><a asp-action="Details" asp-route-id="@r.Id" class="no-underline text-[rgb(var(--rgb-accent-text))]">#@r.TicketId</a></td>
+                        <td class="p-3.5">
+                            <a asp-action="Details" asp-route-id="@r.Id" class="no-underline font-bold text-[rgb(var(--rgb-text-heading))] hover:text-[rgb(var(--rgb-accent-text))]">@r.Title</a>
+                            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">
+                                @(r.CategoryName ?? L["غير مصنف"].Value)@if (r.AssetLabel is not null) { <span> · <span dir="ltr" class="inline-block">@r.AssetLabel</span></span> }
+                            </div>
+                        </td>
+                        <td class="p-3.5">@r.BranchName</td>
+                        <td class="p-3.5">
+                            <span class="inline-flex items-center gap-1.5 font-semibold" style="color: rgb(var(@priorityTone))">
+                                <span class="w-2 h-2 rounded-full" style="background: rgb(var(@priorityTone))"></span>@MaintenanceText.PriorityLabel(r.Priority)
+                            </span>
+                        </td>
+                        <td class="p-3.5">
+                            <span class="inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap"
+                                  style="background: rgb(var(@stageTone) / 15%); color: rgb(var(@stageTone))">@MaintenanceText.StageChip(r.Stage)</span>
+                            @if (r.IsWaitingForParts)
+                            {
+                                <span class="inline-block mt-1 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]">@L["بانتظار قطع غيار"]</span>
+                            }
+                            @if (r.BranchHasNoManager)
+                            {
+                                <span class="inline-block mt-1 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap bg-[rgb(var(--rgb-danger)/15%)] text-[rgb(var(--rgb-danger-text))]" title="@L["تأكيد الاستلام موقوف لحد ما يتعين مدير فرع"]">@L["الفرع بدون مدير"]</span>
+                            }
+                        </td>
+                        <td class="p-3.5 whitespace-nowrap">
+                            @if (sla is { } s)
+                            {
+                                <span class="font-semibold @(s.Overdue ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-muted))]")">@s.Text</span>
+                            }
+                            else
+                            {
+                                <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                            }
+                        </td>
+                        <td class="p-3.5">@(r.ExecutorName ?? "—")</td>
+                        <td class="p-3.5 whitespace-nowrap font-semibold text-[rgb(var(--rgb-text-heading))]">
+                            @(r.LiveQuotationTotal is decimal t ? MaintenanceText.Money(t, Model.Settings) : "—")
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Rows.Any())
+                {
+                    <tr><td colspan="8" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد أوامر عمل مطابقة."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

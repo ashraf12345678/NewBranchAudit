@@ -1,0 +1,176 @@
+@model MaintenanceApprovalsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["اعتماد الصيانة"].Value;
+    // 2026-10-06: maintenance phase 1 — the approval queue (ApproveMaintenanceSpend; 2026-10-07: Ops OR QM, first wins). No
+    // design exists; built in the app's admin style. Quotations only for now; invoices join in phase 2.
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string primaryBtn = "bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
+    const string ghostBtn = "border border-[rgb(var(--rgb-border-strong))] hover:border-[rgb(var(--rgb-danger))] text-[rgb(var(--rgb-text-secondary))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
+}
+
+<div>
+    <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+    <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["اعتماد الصيانة"]</h1>
+    <p class="text-xs text-[rgb(var(--rgb-text-faint))] mt-1">@L["عروض الأسعار اللي رشحها مدير الصيانة. الاعتماد بينقل أمر العمل للتنفيذ؛ الرفض (بسبب إلزامي) بيرجعه لمرحلة «عرض السعر»."] @L["الفواتير المرفوضة بترجع لمدير الصيانة للتعديل وإعادة الإرسال."] @L["قرار واحد يكفي — من مدير التشغيل أو مدير الجودة، أيهما أسبق."]</p>
+</div>
+
+<div class="space-y-3">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="badge-check" class="w-4 h-4"></i> @L["بانتظار قرارك"]
+        <span class="text-xs font-normal text-[rgb(var(--rgb-text-muted))]">(@Model.Pending.Count)</span>
+    </h2>
+
+    @foreach (var p in Model.Pending)
+    {
+        var tone = MaintenanceText.PriorityTone(p.Priority);
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex flex-wrap items-center gap-2">
+                        <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@p.WorkOrderId" class="font-mono no-underline text-[rgb(var(--rgb-accent-text))]">#@p.TicketId</a>
+                        <span>· @p.BranchName</span>
+                        <span class="inline-flex items-center gap-1 font-semibold" style="color: rgb(var(@tone))"><span class="w-2 h-2 rounded-full" style="background: rgb(var(@tone))"></span>@MaintenanceText.PriorityLabel(p.Priority)</span>
+                    </div>
+                    <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@p.WorkOrderId" class="block font-bold text-[rgb(var(--rgb-text-heading))] no-underline mt-1 hover:text-[rgb(var(--rgb-accent-text))]">@p.Title</a>
+                    <div class="text-sm text-[rgb(var(--rgb-text-secondary))] mt-2"><span class="font-bold">@p.SupplierName</span> — @p.Description@if (p.WarrantyText is not null) { <span class="text-[rgb(var(--rgb-text-muted))]"> · @p.WarrantyText</span> }</div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">
+                        @L["{0} عروض مجمعة", p.QuotationCount]
+                        @if (p.NominatedAt is DateTime n) { <span> · @L["رُشّح {0}", MaintenanceText.When(n)]</span> }
+                        @if (p.FileUrl is not null) { <span> · <a href="@p.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-caption="@L["عرض سعر"] · @p.SupplierName · #@p.TicketId" class="text-[rgb(var(--rgb-accent-text))] no-underline">@L["المرفق"]</a></span> }
+                    </div>
+                </div>
+                <div class="text-end shrink-0">
+                    <div class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(p.Total, Model.Settings)</div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["قبل الضريبة {0} + ضريبة {1}", MaintenanceText.Money(p.PreTaxAmount, Model.Settings), MaintenanceText.Money(p.VatAmount, Model.Settings)]</div>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-start gap-2">
+                <form asp-action="Approve" method="post" onsubmit="return confirm(@Json.Serialize(L["اعتماد عرض السعر ده؟"].Value));">
+                    <input type="hidden" name="quotationId" value="@p.QuotationId" />
+                    <button type="submit" class="@primaryBtn"><i data-lucide="check" class="w-4 h-4"></i> @L["اعتماد"]</button>
+                </form>
+                <form asp-action="Reject" method="post" class="flex flex-wrap items-center gap-2 flex-1 min-w-[16rem]">
+                    <input type="hidden" name="quotationId" value="@p.QuotationId" />
+                    <input type="text" name="reason" required maxlength="1000" placeholder="@L["سبب الرفض (إلزامي)"]" class="@field flex-1" />
+                    <button type="submit" class="@ghostBtn"><i data-lucide="x" class="w-4 h-4"></i> @L["رفض"]</button>
+                </form>
+            </div>
+        </div>
+    }
+    @if (!Model.Pending.Any())
+    {
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 text-center text-sm text-[rgb(var(--rgb-text-faint))]">@L["لا توجد عروض أسعار بانتظار الاعتماد."]</div>
+    }
+</div>
+
+@* ---- 2026-10-06 (phase 2): invoices waiting for approval ---- *@
+<div class="space-y-3">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="receipt" class="w-4 h-4"></i> @L["فواتير بانتظار الاعتماد"]
+        <span class="text-xs font-normal text-[rgb(var(--rgb-text-muted))]">(@Model.PendingInvoices.Count)</span>
+    </h2>
+
+    @foreach (var inv in Model.PendingInvoices)
+    {
+        var over = inv.VariancePercent is decimal vp && vp > WorkOrderService.VarianceReasonThreshold;
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border @(over ? "border-[rgb(var(--rgb-warning-border))]" : "border-[rgb(var(--rgb-border))]") rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex flex-wrap items-center gap-2">
+                        <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@inv.WorkOrderId" class="font-mono no-underline text-[rgb(var(--rgb-accent-text))]">#@inv.TicketId</a>
+                        <span>· @inv.BranchName</span>
+                        @if (inv.IsResubmission) { <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[rgb(var(--rgb-info)/15%)] text-[rgb(var(--rgb-info-text))]">@L["معاد إرسالها"]</span> }
+                    </div>
+                    <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@inv.WorkOrderId" class="block font-bold text-[rgb(var(--rgb-text-heading))] no-underline mt-1 hover:text-[rgb(var(--rgb-accent-text))]">@inv.Title</a>
+                    <div class="text-sm text-[rgb(var(--rgb-text-secondary))] mt-2">
+                        <span class="font-bold">@(inv.SupplierName ?? "—")</span> — @L["فاتورة"] <span dir="ltr" class="inline-block font-mono">@inv.InvoiceNumber</span>
+                        · <a href="@inv.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-caption="@L["فاتورة"] @inv.InvoiceNumber · @(inv.SupplierName ?? "—") · #@inv.TicketId" class="text-[rgb(var(--rgb-accent-text))] no-underline">@L["الملف"]</a>
+                    </div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">
+                        @L["رُفعت {0}", MaintenanceText.When(inv.SubmittedAt)]
+                        @if (inv.QuotationTotal is decimal qt) { <span> · @L["العرض المعتمد {0}", MaintenanceText.Money(qt, Model.Settings)]</span> }
+                    </div>
+                    @if (inv.VariancePercent is decimal v)
+                    {
+                        <div class="mt-2 text-xs rounded-xl px-3 py-2 @(over ? "bg-[rgb(var(--rgb-warning)/10%)] text-[rgb(var(--rgb-warning-text))]" : "text-[rgb(var(--rgb-text-muted))]")">
+                            @L["الفرق عن العرض المعتمد (كل فواتير أمر العمل): {0}", MaintenanceText.VarianceText(v)]
+                            @if (inv.VarianceReason is not null) { <div class="font-semibold mt-1">@L["سبب الفرق:"] @inv.VarianceReason</div> }
+                        </div>
+                    }
+                </div>
+                <div class="text-end shrink-0">
+                    <div class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(inv.Total, Model.Settings)</div>
+                    @if (inv.PreTaxAmount is decimal pt)
+                    {
+                        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["قبل الضريبة {0} + ضريبة {1}", MaintenanceText.Money(pt, Model.Settings), MaintenanceText.Money(inv.VatAmount ?? 0, Model.Settings)]</div>
+                    }
+                </div>
+            </div>
+            <div class="flex flex-wrap items-start gap-2">
+                <form asp-action="ApproveInvoice" method="post" onsubmit="return confirm(@Json.Serialize(L["اعتماد الفاتورة دي؟"].Value));">
+                    <input type="hidden" name="invoiceId" value="@inv.InvoiceId" />
+                    <button type="submit" class="@primaryBtn"><i data-lucide="check" class="w-4 h-4"></i> @L["اعتماد"]</button>
+                </form>
+                <form asp-action="RejectInvoice" method="post" class="flex flex-wrap items-center gap-2 flex-1 min-w-[16rem]">
+                    <input type="hidden" name="invoiceId" value="@inv.InvoiceId" />
+                    <input type="text" name="reason" required maxlength="1000" placeholder="@L["سبب الرفض (إلزامي)"]" class="@field flex-1" />
+                    <button type="submit" class="@ghostBtn"><i data-lucide="x" class="w-4 h-4"></i> @L["رفض"]</button>
+                </form>
+            </div>
+        </div>
+    }
+    @if (!Model.PendingInvoices.Any())
+    {
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 text-center text-sm text-[rgb(var(--rgb-text-faint))]">@L["لا توجد فواتير بانتظار الاعتماد."]</div>
+    }
+    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["تسجيل الفواتير المعتمدة كمدفوعة من صفحة «فواتير الصيانة»."] <a asp-controller="MaintenanceInvoices" asp-action="Index" asp-route-status="Approved" class="text-[rgb(var(--rgb-accent-text))] no-underline">@L["فواتير الصيانة"]</a></p>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))]">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["سجل الاعتمادات"]</h2>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-3.5 text-start">@L["الوقت"]</th>
+                    <th class="p-3.5 text-start">@L["أمر العمل"]</th>
+                    <th class="p-3.5 text-start">@L["الإجراء"]</th>
+                    <th class="p-3.5 text-start">@L["المبلغ"]</th>
+                    <th class="p-3.5 text-start">@L["بواسطة"]</th>
+                    <th class="p-3.5 text-start">@L["السبب"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var h in Model.History)
+                {
+                    var actionClass = h.Action switch
+                    {
+                        MaintenanceApprovalAction.Approved => "text-[rgb(var(--rgb-accent-text))]",
+                        MaintenanceApprovalAction.Rejected => "text-[rgb(var(--rgb-danger-text))]",
+                        _ => "text-[rgb(var(--rgb-text-muted))]"
+                    };
+                    <tr>
+                        <td class="p-3.5 whitespace-nowrap font-mono">@MaintenanceText.When(h.At)</td>
+                        <td class="p-3.5">
+                            @if (h.WorkOrderId is int wo)
+                            {
+                                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@wo" class="no-underline text-[rgb(var(--rgb-accent-text))]">#@h.TicketId</a> <span>@h.WorkOrderTitle</span>
+                            }
+                        </td>
+                        <td class="p-3.5 font-semibold @actionClass">@MaintenanceText.ApprovalActionLabel(h.Action) <span class="font-normal text-[rgb(var(--rgb-text-faint))]">· @(h.EntityType == MaintenanceApprovalEntity.Invoice ? L["فاتورة"] : L["عرض سعر"])</span></td>
+                        <td class="p-3.5 whitespace-nowrap">@MaintenanceText.Money(h.Amount, Model.Settings)</td>
+                        <td class="p-3.5">@h.ActorName <span class="text-[rgb(var(--rgb-text-faint))]">· @MaintenanceText.RoleLabel(h.ActorRole)</span></td>
+                        <td class="p-3.5">@(h.Reason ?? "—")</td>
+                    </tr>
+                }
+                @if (!Model.History.Any())
+                {
+                    <tr><td colspan="6" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد سجل بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

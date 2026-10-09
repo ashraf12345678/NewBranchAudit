@@ -1,19 +1,19 @@
 @model QuestionsViewModel
 @{
-    ViewData["Title"] = "إدارة الأسئلة";
+    ViewData["Title"] = L["إدارة الأسئلة"].Value;
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="Admin" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> لوحة الإدارة
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
     </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">الأسئلة والقوالب</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الأسئلة والقوالب"]</span>
 </div>
 
 @if (Model.ErrorMessages.Any())
 {
-    <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3">
+    <div class="alert-box alert-danger">
         <ul class="list-disc ps-5 space-y-1">
             @foreach (var err in Model.ErrorMessages)
             {
@@ -23,118 +23,221 @@
     </div>
 }
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
-    <h2 class="text-sm font-bold text-white">القوالب</h2>
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["القوالب"]</h2>
+        <a asp-controller="Templates" asp-action="Index" class="text-xs text-[rgb(var(--rgb-accent-text))] no-underline font-bold flex items-center gap-1">
+            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i> @L["إدارة القوالب (تعديل / حذف)"]
+        </a>
+    </div>
     <form method="get" asp-controller="Questions" asp-action="Index">
         <select name="templateId" onchange="this.form.submit()"
-                class="w-full md:w-72 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                class="w-full md:w-72 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
             @foreach (var t in Model.Templates)
             {
-                <option value="@t.Id" selected="@(t.Id == Model.SelectedTemplateId)">@t.Name</option>
+                <option value="@t.Id" selected="@(t.Id == Model.SelectedTemplateId)">@UiLanguage.Pick(t.Name, t.NameEn)</option>
             }
         </select>
     </form>
 
     <form asp-controller="Templates" asp-action="Create" method="post" class="flex flex-wrap gap-2">
-        <input type="text" name="name" required placeholder="اسم قالب جديد"
-               class="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">إضافة قالب</button>
+        <input type="text" name="name" required placeholder="@L["اسم قالب جديد"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer" title="@L["لو اتشال، تدقيقات القالب ده بتظهر عادي لكن ما بتدخلش في أي سكور أو متوسط أو ترتيب فروع."]">
+            <input type="checkbox" name="includeInScoring" value="true" checked class="accent-emerald-500 w-4 h-4" />
+            <input type="hidden" name="includeInScoring" value="false" />
+            @L["يُحتسب في سكور الفرع والمؤشرات"]
+        </label>
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة قالب"]</button>
     </form>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
-    <h3 class="text-sm font-bold text-white">أنواع التذاكر</h3>
-    <div class="flex flex-wrap gap-2">
-        @foreach (var tt in Model.TicketTypes)
-        {
-            <span class="text-[11px] bg-slate-800 text-slate-300 px-2.5 py-1 rounded-lg border border-slate-700">@tt.Name</span>
-        }
-        @if (!Model.TicketTypes.Any())
-        {
-            <span class="text-xs text-slate-500">لا توجد أنواع تذاكر بعد.</span>
-        }
-    </div>
-    <form asp-controller="Questions" asp-action="CreateTicketType" method="post" class="flex flex-wrap gap-2">
-        <input type="hidden" name="templateId" value="@Model.SelectedTemplateId" />
-        <input type="text" name="name" required placeholder="اسم نوع تذكرة جديد"
-               class="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">إضافة نوع</button>
-    </form>
+@* 2026-10-02: أنواع التذاكر اتنقلت لصفحتها (TicketTypesController) — هنا رابط بس. *@
+<div class="flex justify-end">
+    <a asp-controller="TicketTypes" asp-action="Index" class="text-xs text-[rgb(var(--rgb-accent-text))] no-underline font-bold flex items-center gap-1">
+        <i data-lucide="tags" class="w-3.5 h-3.5"></i> @L["إدارة أنواع التذاكر"]
+    </a>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
-    <h3 class="text-sm font-bold text-white">إضافة قسم (Category) جديد</h3>
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إضافة تصنيف جديد"]</h3>
     <form asp-controller="Questions" asp-action="CreateCategory" method="post" class="flex flex-wrap gap-2">
         <input type="hidden" name="templateId" value="@Model.SelectedTemplateId" />
-        <input type="text" name="name" required placeholder="اسم القسم"
-               class="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">إضافة قسم</button>
+        <input type="text" name="name" required placeholder="@L["اسم التصنيف"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة تصنيف"]</button>
     </form>
 </div>
 
 @foreach (var category in Model.Categories)
 {
-    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-        <div class="px-5 py-3 border-b border-slate-800 bg-slate-900/80">
-            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">@category.Name</span>
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+        <div class="px-5 py-3 border-b border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-surface)/80%)] flex items-center justify-between gap-3 flex-wrap">
+            <form asp-controller="Questions" asp-action="UpdateCategory" method="post" class="flex items-center gap-2">
+                <input type="hidden" name="templateId" value="@Model.SelectedTemplateId" />
+                <input type="hidden" name="categoryId" value="@category.Id" />
+                <input type="text" name="name" value="@category.Name" required
+                       class="bg-transparent border-0 border-b border-transparent hover:border-[rgb(var(--rgb-border-strong))] focus:border-[rgb(var(--rgb-accent))] focus:outline-none text-xs font-bold uppercase tracking-wider text-[rgb(var(--rgb-accent-text))] px-1 py-0.5 min-w-[120px]" />
+                <input type="text" name="nameEn" value="@category.NameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
+                       class="bg-transparent border-0 border-b border-transparent hover:border-[rgb(var(--rgb-border-strong))] focus:border-[rgb(var(--rgb-accent))] focus:outline-none text-xs font-bold tracking-wider text-[rgb(var(--rgb-text-muted))] px-1 py-0.5 min-w-[120px]" />
+                <button type="submit" title="@L["حفظ اسم التصنيف"]" class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-accent-text))]">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                </button>
+            </form>
+            <button type="button" data-label="@UiLanguage.Pick(category.Name, category.NameEn)"
+                    onclick="openTransferModal('category', @category.Id, this.dataset.label, @Model.SelectedTemplateId, @category.Id)"
+                    class="inline-flex items-center gap-1 text-xs text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] font-bold whitespace-nowrap">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> @L["نسخ / نقل"]
+            </button>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-xs text-slate-300">
-                <thead class="bg-slate-900/60 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="bg-[rgb(var(--rgb-surface)/60%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
                     <tr>
-                        <th class="p-3.5 text-start">السؤال</th>
-                        <th class="p-3.5 text-start">الوزن</th>
-                        <th class="p-3.5 text-start">يفتح تذكرة؟</th>
-                        <th class="p-3.5 text-start">صورة إجبارية؟</th>
+                        <th class="p-3.5 text-start">@L["الرقم"]</th>
+                        <th class="p-3.5 text-start">@L["السؤال"]</th>
+                        <th class="p-3.5 text-start">@L["النوع"]</th>
+                        <th class="p-3.5 text-start">@L["الوزن / الخصم"]</th>
+                        <th class="p-3.5 text-start">@L["الخطورة"]</th>
+                        <th class="p-3.5 text-start">@L["يفتح تذكرة؟"]</th>
+                        <th class="p-3.5 text-start">@L["صورة إجبارية؟"]</th>
+                        <th class="p-3.5 text-start">@L["إجراءات"]</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800">
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
                     @foreach (var q in category.Questions)
                     {
                         <tr>
-                            <td class="p-3.5 font-semibold text-white">@q.Text</td>
-                            <td class="p-3.5 font-mono">@q.Weight</td>
-                            <td class="p-3.5">@(q.IsTicketTrigger ? "نعم - " + q.TicketTypeName : "لا")</td>
-                            <td class="p-3.5">@(q.RequiresPhotoOnNegative ? "نعم" : "لا")</td>
+                            <td class="p-3.5 font-mono font-bold text-[rgb(var(--rgb-accent-text))] whitespace-nowrap"><span dir="ltr" class="inline-block">@q.Reference</span></td>
+                            <td class="p-3.5 font-semibold text-[rgb(var(--rgb-text-heading))]">@UiLanguage.Pick(q.Text, q.TextEn)</td>
+                            <td class="p-3.5">
+                                @if (q.QuestionType == "Count")
+                                {
+                                    <span class="badge-status status-open">@L["عدّاد"]</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-status status-resolved">@L["نعم/لا"]</span>
+                                }
+                            </td>
+                            <td class="p-3.5 font-mono">
+                                @if (q.QuestionType == "Count")
+                                {
+                                    <span>@L["1 = -{0} · -{1} / وحدة (حد أقصى -{2})", q.Weight, q.PointsPerUnit!, q.MaxDeduction!]</span>
+                                }
+                                else
+                                {
+                                    @q.Weight
+                                }
+                            </td>
+                            <td class="p-3.5">
+                                @if (q.DefaultSeverity == BranchAudit.Domain.Enums.SeverityLevel.High)
+                                {
+                                    <span class="badge-severity badge-high">@L["عالية"]</span>
+                                }
+                                else if (q.DefaultSeverity == BranchAudit.Domain.Enums.SeverityLevel.Medium)
+                                {
+                                    <span class="badge-severity badge-medium">@L["متوسطة"]</span>
+                                }
+                                else if (q.DefaultSeverity == BranchAudit.Domain.Enums.SeverityLevel.Low)
+                                {
+                                    <span class="badge-severity badge-low">@L["منخفضة"]</span>
+                                }
+                                else
+                                {
+                                    <span class="text-[rgb(var(--rgb-text-subtle))]">-</span>
+                                }
+                            </td>
+                            <td class="p-3.5">@(q.IsTicketTrigger ? L["نعم - "] + q.TicketTypeName : L["لا"])</td>
+                            <td class="p-3.5">@(q.RequiresPhotoOnNegative ? L["نعم"] : L["لا"])</td>
+                            <td class="p-3.5">
+                                <div class="flex items-center gap-3">
+                                    <a asp-controller="Questions" asp-action="EditQuestion" asp-route-questionId="@q.Id"
+                                       class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline font-bold">
+                                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]
+                                    </a>
+                                    <button type="button" data-label="@(q.Reference + " — " + UiLanguage.Pick(q.Text, q.TextEn))"
+                                            onclick="openTransferModal('question', @q.Id, this.dataset.label, @Model.SelectedTemplateId, @category.Id)"
+                                            class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] font-bold whitespace-nowrap">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> @L["نسخ / نقل"]
+                                    </button>
+                                    <form asp-controller="Questions" asp-action="DeleteQuestion" asp-route-questionId="@q.Id" method="post"
+                                          onsubmit="return confirm(@Json.Serialize(L["حذف السؤال؟ هيختفي من الاستبيانات الجديدة، وتقارير الزيارات القديمة هتفضل تعرضه."].Value));">
+                                        <button type="submit" class="inline-flex items-center gap-1 text-[rgb(var(--rgb-danger-text))] hover:opacity-80 font-bold">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> @L["حذف"]
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
                         </tr>
                     }
                     @if (!category.Questions.Any())
                     {
-                        <tr><td colspan="4" class="p-4 text-center text-slate-500">لا توجد أسئلة في هذا القسم بعد.</td></tr>
+                        <tr><td colspan="8" class="p-4 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد أسئلة في هذا التصنيف بعد."]</td></tr>
                     }
                 </tbody>
             </table>
         </div>
 
-        <form asp-controller="Questions" asp-action="CreateQuestion" method="post" class="p-4 border-t border-slate-800 space-y-3">
+        <form asp-controller="Questions" asp-action="CreateQuestion" method="post" class="p-4 border-t border-[rgb(var(--rgb-border))] space-y-3">
             <input type="hidden" name="templateId" value="@Model.SelectedTemplateId" />
             <input type="hidden" name="categoryId" value="@category.Id" />
             <div class="flex flex-wrap gap-2 items-center">
-                <input type="text" name="text" required placeholder="نص السؤال"
-                       class="flex-[2] min-w-[220px] bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-                <input type="number" name="weight" value="1" min="1" max="100" step="0.5" placeholder="الوزن"
-                       class="w-24 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-                <label class="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer">
-                    <input type="checkbox" name="requiresPhotoOnNegative" value="true" class="accent-emerald-500 w-4 h-4" /> صورة إجبارية لو لا
+                <input type="text" name="text" required placeholder="@L["نص السؤال"]"
+                       class="flex-[2] min-w-[220px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                <input type="text" name="textEn" dir="ltr" maxlength="1000" placeholder="@L["نص السؤال بالإنجليزية (اختياري)"]"
+                       class="flex-[2] min-w-[220px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                <input type="number" name="weight" value="1" min="1" max="100" step="0.5" placeholder="@L["الوزن"]"
+                       class="w-24 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                @* مستوى الخطورة صفة للسؤال نفسه — مستقل تمامًا عن "يفتح تذكرة" (بيتحفظ ويتعرض في التقرير دايمًا). *@
+                <select name="defaultSeverity" title="@L["مستوى خطورة السؤال (مستقل عن فتح التذكرة)"]"
+                        class="w-44 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                    <option value="">@L["-- مستوى الخطورة --"]</option>
+                    <option value="Low">@L["منخفضة"]</option>
+                    <option value="Medium">@L["متوسطة"]</option>
+                    <option value="High">@L["عالية"]</option>
+                </select>
+                <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                    <input type="checkbox" name="requiresPhotoOnNegative" value="true" class="accent-emerald-500 w-4 h-4" /> @L["صورة إجبارية عند وجود مشكلة"]
                 </label>
-                <label class="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer">
-                    <input type="checkbox" name="isTicketTrigger" value="true" class="accent-emerald-500 w-4 h-4" /> يفتح تذكرة لو لا
+                <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                    <input type="checkbox" name="isTicketTrigger" value="true" class="accent-emerald-500 w-4 h-4" /> @L["يفتح تذكرة لو فيه مشكلة"]
                 </label>
                 <select name="defaultTicketTypeId"
-                        class="w-48 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
-                    <option value="">-- نوع التذكرة --</option>
+                        class="w-48 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                    <option value="">@L["-- نوع التذكرة --"]</option>
                     @foreach (var tt in Model.TicketTypes)
                     {
-                        <option value="@tt.Id">@tt.Name</option>
+                        <option value="@tt.Id">@UiLanguage.Pick(tt.Name, tt.NameEn)</option>
                     }
                 </select>
             </div>
-            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">إضافة سؤال</button>
+            <div class="flex flex-wrap gap-2 items-center pt-2 border-t border-[rgb(var(--rgb-border))]">
+                <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                    <input type="checkbox" name="isCountQuestion" value="true" class="accent-emerald-500 w-4 h-4 count-toggle"
+                           onchange="var isChecked = this.checked; this.closest('form').querySelectorAll('.count-fields').forEach(function (el) { el.classList.toggle('hidden', !isChecked); })" />
+                    @L["هل هذا السؤال من نوع عدّاد (Count)؟"]
+                </label>
+                <div class="count-fields hidden flex flex-wrap gap-2 items-center">
+                    <input type="number" name="pointsPerUnit" min="0" step="0.5" placeholder="@L["خصم لكل وحدة"]"
+                           class="w-32 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                    <input type="number" name="maxDeduction" min="0" step="0.5" placeholder="@L["أقصى خصم"]"
+                           class="w-32 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                    <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["بيخصم من السكور: العدد 1 = \"الوزن\"، ومن 2 = العدد × الخصم لكل وحدة (لحد الحد الأقصى). لازم الخصم لكل وحدة × 2 ≥ الوزن، والوزن ≤ الحد الأقصى."]</span>
+                </div>
+            </div>
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة سؤال"]</button>
         </form>
     </div>
 }
 
 @if (!Model.Categories.Any())
 {
-    <div class="text-center text-slate-500 text-sm py-8">لا توجد أقسام في هذا القالب بعد.</div>
+    <div class="text-center text-[rgb(var(--rgb-text-faint))] text-sm py-8">@L["لا توجد تصنيفات في هذا القالب بعد."]</div>
 }
+
+<partial name="_TransferModal" model="Model.TransferTargets" />

@@ -1,0 +1,99 @@
+@model WorkOrderBackfillViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["إنشاء أوامر العمل الناقصة"].Value;
+    // 2026-10-07: one-off repair, QualityManager + OperationsManager (BackfillWorkOrders). The GET is a
+    // preview only; the confirm form posts exactly the ticket ids listed here, and the server re-checks
+    // each one (still a candidate?) before creating anything.
+    var culture = QmDashboardFormat.DisplayCulture;
+    string StatusLabel(TicketStatus s) => s switch
+    {
+        TicketStatus.Open => L["مفتوحة"],
+        TicketStatus.InProgress => L["قيد المعالجة"],
+        TicketStatus.Reopened => L["أعيد فتحها"],
+        _ => s.ToString()
+    };
+    string StatusBadgeClass(TicketStatus s) => s switch
+    {
+        TicketStatus.Open => "status-open",
+        TicketStatus.InProgress => "status-inprogress",
+        _ => "status-reopened"
+    };
+}
+
+<div>
+    <a asp-action="Index" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["أوامر العمل"]</a>
+    <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["إنشاء أوامر العمل الناقصة"]</h1>
+    <p class="text-xs text-[rgb(var(--rgb-text-faint))] mt-1">@L["تذاكر محولة لقسم الصيانة (مفتوحة / قيد المعالجة / أعيد فتحها) ومالهاش أمر عمل — مثلاً اتحولت قبل ما القسم يتعلّم «قسم صيانة»، أو اتنقلت له يدويًا. دي معاينة بس: مفيش حاجة بتتحفظ لحد ما تأكد."]</p>
+</div>
+
+@if (Model.MaintenanceDepartmentName is null)
+{
+    <div class="alert-box alert-warning">@L["لا يوجد قسم محدد كـ«قسم صيانة» — حدده من شاشة الأقسام الأول، وبعدين ارجع هنا."]</div>
+}
+else if (!Model.MaintenanceDepartmentActive)
+{
+    <div class="alert-box alert-warning">@L["قسم الصيانة «{0}» غير نشط — التذاكر الجديدة مش هتقدر تتحول له.", Model.MaintenanceDepartmentName]</div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["التذاكر اللي هيتعمل لها أمر عمل"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} تذكرة", Model.Rows.Count]</span>
+    </div>
+    @if (Model.Rows.Any())
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                    <tr>
+                        <th class="p-3 text-start">@L["التذكرة"]</th>
+                        <th class="p-3 text-start">@L["تاريخ الإنشاء"]</th>
+                        <th class="p-3 text-start">@L["الفرع"]</th>
+                        <th class="p-3 text-start">@L["القسم"]</th>
+                        <th class="p-3 text-start">@L["الحالة"]</th>
+                        <th class="p-3 text-start">@L["الوصف"]</th>
+                        <th class="p-3 text-start">@L["الـSLA من الآن"]</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="p-3 font-mono"><a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@r.TicketId" class="text-[rgb(var(--rgb-accent-text))] no-underline">#@r.TicketId</a></td>
+                            <td class="p-3 whitespace-nowrap">@MaintenanceText.When(r.CreatedAt)</td>
+                            <td class="p-3">@r.BranchName</td>
+                            <td class="p-3">@r.DepartmentName</td>
+                            <td class="p-3"><span class="badge-status @StatusBadgeClass(r.Status)">@StatusLabel(r.Status)</span></td>
+                            <td class="p-3 max-w-[22rem] truncate" title="@r.Description">@r.Description</td>
+                            <td class="p-3 whitespace-nowrap">@L["{0} ساعة", r.SlaHours.ToString(culture)]</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <form asp-action="ConfirmBackfill" method="post" class="px-5 py-4 border-t border-[rgb(var(--rgb-border))] space-y-3">
+            @foreach (var r in Model.Rows)
+            {
+                <input type="hidden" name="ticketIds" value="@r.TicketId" />
+            }
+            <ul class="list-disc ps-5 text-[11px] text-[rgb(var(--rgb-text-faint))] space-y-1">
+                <li>@L["كل أمر عمل بيبدأ من المرحلة 1 «استلام التذكرة» ويتعلّم «منشأ لاحقًا»."]</li>
+                <li>@L["الـSLA بيتحسب من لحظة التأكيد، مش من تاريخ التذكرة."]</li>
+                <li>@L["حالة التذكرة نفسها مش بتتغير، ومدير قسم الصيانة بيوصله تنبيه."]</li>
+                <li>@L["أي تذكرة بقى لها أمر عمل أو اتغيرت حالتها بعد المعاينة بتتخطى."]</li>
+            </ul>
+            <label class="flex items-center gap-2 text-sm text-[rgb(var(--rgb-text-heading))]">
+                <input type="checkbox" required class="w-4 h-4" />
+                @L["راجعت القائمة ومتأكد إني عايز أنشئ {0} أمر عمل.", Model.Rows.Count]
+            </label>
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2">
+                <i data-lucide="wrench" class="w-4 h-4"></i> @L["تأكيد وإنشاء أوامر العمل"]
+            </button>
+        </form>
+    }
+    else
+    {
+        <p class="p-6 text-center text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش تذاكر ناقصها أمر عمل."]</p>
+    }
+</div>

@@ -6,13 +6,13 @@
    name); as of the resolve/validate split it only marks the ticket "Resolved" — only
    QualityManager can actually close it afterwards (see _RejectTicketModal.cshtml and the
    "اعتماد الإغلاق" button next to it). *@
-<div id="resolve-ticket-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeResolveTicketModal()">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()">
+<div id="resolve-ticket-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeResolveTicketModal()">
+    <div class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4" onclick="event.stopPropagation()">
         <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i> حل التذكرة
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["حل التذكرة"]
             </h3>
-            <button type="button" onclick="closeResolveTicketModal()" class="text-slate-500 hover:text-white transition">
+            <button type="button" onclick="closeResolveTicketModal()" class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-text-heading))] transition">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
@@ -22,28 +22,65 @@
             <input type="hidden" id="resolve-ticket-id-input" name="ticketId" value="" />
 
             <div>
-                <label class="block text-xs font-bold text-slate-400 mb-1.5">وصف طريقة الحل <span class="text-red-400">*</span></label>
-                <textarea name="resolutionNotes" required rows="4" placeholder="اشرح كيف تم حل المشكلة..."
-                          class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500"></textarea>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["وصف طريقة الحل"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                <textarea name="resolutionNotes" required rows="4" placeholder="@L["اشرح كيف تم حل المشكلة..."]"
+                          class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]"></textarea>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-400 mb-1.5">صورة توثّق الحل <span class="text-red-400">*</span></label>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["صورة توثّق الحل"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
                 <input type="file" name="evidenceImages" accept="image/*" multiple required
-                       class="w-full text-xs text-slate-300 file:me-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600/20 file:text-emerald-400 file:text-xs file:font-bold hover:file:bg-emerald-600/30 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5" />
-                <p class="text-[11px] text-slate-500 mt-1">يمكن اختيار أكثر من صورة.</p>
+                       class="w-full text-xs text-[rgb(var(--rgb-text-secondary))] file:me-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-[rgb(var(--rgb-accent-600)/20%)] file:text-[rgb(var(--rgb-accent-text))] file:text-xs file:font-bold hover:file:bg-[rgb(var(--rgb-accent-600)/30%)] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5" />
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["يمكن اختيار أكثر من صورة."]</p>
             </div>
 
-            <p class="text-[11px] text-slate-500">بعد الحفظ، التذكرة هتتحول لحالة "تم الحل" وتنتظر اعتماد مدير الجودة قبل ما تتقفل نهائيًا.</p>
+            <div>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["هل تطلّب حل التذكرة فاتورة؟"]</label>
+                <div class="flex items-center gap-4 text-xs font-semibold">
+                    <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-text-secondary))]">
+                        <input type="radio" name="requiredInvoice" value="false" checked onchange="toggleResolveInvoiceSection()" class="accent-emerald-500 w-4 h-4" />
+                        @L["لا"]
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-text-secondary))]">
+                        <input type="radio" name="requiredInvoice" value="true" onchange="toggleResolveInvoiceSection()" class="accent-emerald-500 w-4 h-4" />
+                        @L["نعم"]
+                    </label>
+                </div>
+            </div>
+
+            <div id="resolve-invoice-section" class="hidden space-y-3 border border-[rgb(var(--rgb-border))] rounded-xl p-3">
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["فاتورة واحدة على الأقل (مبلغ + صورة) مطلوبة. يمكن إضافة أكتر من فاتورة لو احتجت."]</p>
+                @for (var i = 0; i < 3; i++)
+                {
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="number" name="invoiceAmounts" step="0.01" min="0" placeholder="@(i == 0 ? L["المبلغ *"] : L["المبلغ (اختياري)"])"
+                               class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                        <input type="file" name="invoiceImages" accept="image/*"
+                               class="w-full text-[11px] text-[rgb(var(--rgb-text-secondary))] file:me-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-[rgb(var(--rgb-accent-600)/20%)] file:text-[rgb(var(--rgb-accent-text))] file:text-[11px] file:font-bold hover:file:bg-[rgb(var(--rgb-accent-600)/30%)] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-2 py-1.5" />
+                    </div>
+                }
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["كل فاتورة لازم يكون ليها مبلغ وصورة مع بعض."]</p>
+            </div>
+
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["بعد الحفظ، التذكرة هتتحول لحالة \"تم الحل\" وتنتظر اعتماد مدير الجودة قبل ما تتقفل نهائيًا."]</p>
 
             <div class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onclick="closeResolveTicketModal()"
-                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition">إلغاء</button>
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
                 <button type="submit"
-                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5">
-                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> تأكيد الحل
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> @L["تأكيد الحل"]
                 </button>
             </div>
         </form>
     </div>
 </div>
+<script>
+    function toggleResolveInvoiceSection() {
+        var section = document.getElementById('resolve-invoice-section');
+        var yesRadio = document.querySelector('input[name="requiredInvoice"][value="true"]');
+        if (section && yesRadio) {
+            section.classList.toggle('hidden', !yesRadio.checked);
+        }
+    }
+</script>

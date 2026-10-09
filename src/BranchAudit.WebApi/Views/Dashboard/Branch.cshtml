@@ -1,0 +1,706 @@
+@model BranchProfileViewModel
+@using System.Globalization
+@using System.Text.Json
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@*
+    2026-10-02: branch profile (DashboardController.Branch, ViewExecutiveDashboard + IBranchAccessService),
+    opened from the «مراقبة الفروع» card. Top: the card's visual language at a bigger size (.bm-* / .bp-*
+    in site.css). Bottom: the branch's visits — Services/VisitListQuery with BranchId forced server-side,
+    the Visits/Index filters minus the branch filter, and the Visits/Index modals for ManageVisits.
+*@
+@{
+    ViewData["Title"] = Model.BranchName;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = DisplayCulture;
+    var v = Model.Visits;
+    var f = v.Filter;
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
+    var today = AppClock.Today;
+
+    // Visits/Index route values without the (forced) branch, plus this page's id + returnUrl.
+    Dictionary<string, string> Rv(Dictionary<string, string> d)
+    {
+        d.Remove("branchId");
+        d["id"] = Model.BranchId.ToString(inv);
+        d["returnUrl"] = Model.ReturnUrl;
+        return d;
+    }
+    var hasFilters = !string.IsNullOrWhiteSpace(f.Q) || !string.IsNullOrEmpty(f.SupervisorId) || f.TemplateId.HasValue
+                     || f.EffectivePeriod != VisitListFilter.PeriodDefault;
+    var resetUrl = Url.Action("Branch", "Dashboard", new { id = Model.BranchId, returnUrl = Model.ReturnUrl });
+    var periodText = int.TryParse(f.EffectivePeriod, out var periodDays) ? L["آخر {0} يوم", periodDays].Value : L["كل الفترات"].Value;
+
+    string Initials(string? name)
+    {
+        var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "؟",
+            1 => parts[0][..Math.Min(2, parts[0].Length)],
+            _ => string.Concat(parts[0][0], parts[1][0])
+        };
+    }
+
+    var rating = Model.LastScore is { } ls0 ? ScoreRating.Of(ls0, 0) : (ScoreRating?)null;
+    var statusVar = rating?.CssVar ?? "--rgb-text-faint";
+    const double R = 50, Stroke = 10;
+    var circumference = 2 * Math.PI * R;
+
+    var tel = PhoneLinks.Tel(Model.ManagerPhone);
+    var whatsApp = PhoneLinks.WhatsApp(Model.ManagerPhone);
+    var mail = PhoneLinks.Mail(Model.ManagerEmail);
+
+    var lastVisitAgo = Model.LastVisitDate is { } lvd ? today.DayNumber - DateOnly.FromDateTime(lvd).DayNumber : (int?)null;
+    var nextVisitIn = Model.NextVisitDate is { } nvd ? nvd.DayNumber - today.DayNumber : (int?)null;
+
+    var tabs = new (VisitStatus? Status, string Label, int Count)[]
+    {
+        (null, L["الكل"], v.AllCount),
+        (VisitStatus.Completed, L["تمت"], v.StatusCounts.GetValueOrDefault(VisitStatus.Completed)),
+        (VisitStatus.Today, L["اليوم"], v.StatusCounts.GetValueOrDefault(VisitStatus.Today)),
+        (VisitStatus.Upcoming, L["قادمة"], v.StatusCounts.GetValueOrDefault(VisitStatus.Upcoming)),
+        (VisitStatus.Missed, L["فائتة"], v.StatusCounts.GetValueOrDefault(VisitStatus.Missed))
+    };
+
+    var input = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    var label = "block text-[11px] font-bold text-[rgb(var(--rgb-text-muted))] mb-1";
+    var iconBtn = "w-8 h-8 inline-flex items-center justify-center rounded-lg transition";
+    var reportBtn = "text-xs bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] transition no-underline whitespace-nowrap";
+
+    var showChart = Model.Trend.Count >= 2;
+    var trendLabels = JsonSerializer.Serialize(Model.Trend.Select(p => p.Date.ToString("d MMM", culture)));
+    var trendData = JsonSerializer.Serialize(Model.Trend.Select(p => Math.Round(p.Score, 1)));
+    var trendVars = JsonSerializer.Serialize(Model.Trend.Select(p => ScoreRating.Of(p.Score, 1).CssVar));
+}
+
+@* ---- Breadcrumb ---- *@
+<nav class="flex items-center gap-2 text-xs min-w-0" aria-label="@L["مسار التنقل"]">
+    <a href="@Model.ReturnUrl" class="inline-flex items-center gap-1.5 text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline transition shrink-0">
+        <i data-lucide="@(UiLanguage.IsEnglish ? "arrow-left" : "arrow-right")" class="w-3.5 h-3.5"></i> @L["مراقبة الفروع"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-faint))]" aria-hidden="true">/</span>
+    <span class="font-bold text-[rgb(var(--rgb-text-heading))] truncate" aria-current="page">@Model.BranchName</span>
+</nav>
+
+@* ---- Header card · manager ---- *@
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <section class="bp-card lg:col-span-2" style="--st: var(@statusVar)">
+        <div class="bm-topbar" aria-hidden="true"></div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-5">
+            <div class="bm-ring bp-ring shrink-0 self-center" role="img"
+                 aria-label="@(Model.LastScore is { } ls ? L["السكور {0}%", Math.Round(ls, 0, MidpointRounding.AwayFromZero).ToString("0", inv)].Value : L["لا توجد زيارات"].Value)">
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                    <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-track" stroke-width="@Stroke.ToString(inv)" />
+                    @if (Model.LastScore is { } score && score > 0)
+                    {
+                        var p = (double)Math.Clamp(score, 0, 100);
+                        if (p >= 100)
+                        {
+                            <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-arc" stroke-width="@Stroke.ToString(inv)"
+                                    stroke-dasharray="@circumference.ToString("0.###", inv) @circumference.ToString("0.###", inv)" transform="rotate(-90 60 60)" />
+                        }
+                        else
+                        {
+                            var dash = Math.Max(circumference * p / 100 - Stroke, 0.01);
+                            <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-arc" stroke-width="@Stroke.ToString(inv)" stroke-linecap="round"
+                                    stroke-dasharray="@dash.ToString("0.###", inv) @circumference.ToString("0.###", inv)"
+                                    stroke-dashoffset="@((-Stroke / 2).ToString(inv))" transform="rotate(-90 60 60)" />
+                        }
+                    }
+                </svg>
+                @if (Model.LastScore is { } shown)
+                {
+                    <span class="bm-ring-value" dir="ltr">@Math.Round(shown, 0, MidpointRounding.AwayFromZero).ToString("0", inv)%</span>
+                }
+                else
+                {
+                    <span class="bm-ring-empty">@L["لا توجد زيارات"]</span>
+                }
+            </div>
+
+            <div class="min-w-0 flex-1 space-y-2 text-center sm:text-start">
+                <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] break-words">@Model.BranchName</h1>
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
+                    @if (!string.IsNullOrWhiteSpace(Model.BranchCode))
+                    {
+                        <span class="inline-flex items-center gap-1"><i data-lucide="hash" class="w-3.5 h-3.5"></i><span dir="ltr" class="inline-block">@Model.BranchCode</span></span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.City))
+                    {
+                        <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>@Model.City</span>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Address))
+                {
+                    <p class="text-xs text-[rgb(var(--rgb-text-faint))] flex items-start justify-center sm:justify-start gap-1"><i data-lucide="navigation" class="w-3.5 h-3.5 mt-0.5 shrink-0"></i><span>@Model.Address</span></p>
+                }
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                    @if (rating is { } r)
+                    {
+                        <span class="bm-pill">@r.Label</span>
+                    }
+                    @if (Model.ScoreDelta is { } delta)
+                    {
+                        var deltaClass = delta > 0 ? "text-[rgb(var(--rgb-success))]" : delta < 0 ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-faint))]";
+                        <span class="inline-flex items-center gap-0.5 text-xs font-bold @deltaClass" title="@L["مقارنة بالتدقيق السابق"]">
+                            @if (delta != 0)
+                            {
+                                <i data-lucide="@(delta > 0 ? "chevron-up" : "chevron-down")" class="w-4 h-4"></i>
+                            }
+                            <span dir="ltr" class="inline-block">@Math.Abs(delta).ToString("0.0", inv)</span>
+                            <span class="font-normal text-[rgb(var(--rgb-text-faint))] ms-1">@L["عن التدقيق السابق"]</span>
+                        </span>
+                    }
+                    @if (Model.CanViewReports && Model.LastScoredAuditId.HasValue)
+                    {
+                        <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@Model.LastScoredAuditId" class="@Link">@L["عرض آخر تقرير"] <i data-lucide="@Arrow" class="w-3 h-3"></i></a>
+                    }
+                    else if (Model.CanViewReports && Model.LastScoredVisitGroupId.HasValue)
+                    {
+                        <a asp-controller="VisitGroups" asp-action="Details" asp-route-id="@Model.LastScoredVisitGroupId" class="@Link">@L["عرض آخر تقرير"] <i data-lucide="@Arrow" class="w-3 h-3"></i></a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (Model.CanCreateTasks || Model.CanManageVisits || Model.CanCreateTickets)
+        {
+            <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t border-dashed border-[rgb(var(--rgb-border-strong))]">
+                @if (Model.CanCreateTasks)
+                {
+                    if (Model.ManagerName is not null)
+                    {
+                        <button type="button" class="bm-btn bm-btn-primary px-4 flex-none" data-bm-task="@Model.BranchId" data-branch="@Model.BranchName" data-manager="@Model.ManagerName">
+                            <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="bm-btn bm-btn-primary px-4 flex-none" disabled title="@L["الفرع ده مالوش مدير — مينفعش تتبعتله مهمة."]">
+                            <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
+                        </button>
+                    }
+                }
+                @if (Model.CanManageVisits)
+                {
+                    <button type="button" class="bm-btn bm-btn-ghost px-4 flex-none" onclick="openVisitModal('visit-create-overlay')">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i> @L["جدولة زيارة"]
+                    </button>
+                }
+                @* 2026-10-08: the ticket form with this branch preselected (Policies.CreateTickets; the POST re-checks it). *@
+                @if (Model.CanCreateTickets)
+                {
+                    <a asp-controller="Tickets" asp-action="Create" asp-route-branchId="@Model.BranchId" class="bm-btn bm-btn-ghost px-4 flex-none no-underline">
+                        <i data-lucide="ticket-plus" class="w-4 h-4"></i> @L["فتح تذكرة"]
+                    </a>
+                }
+            </div>
+        }
+    </section>
+
+    <section class="bp-card flex flex-col" aria-labelledby="bp-manager-title">
+        <h2 id="bp-manager-title" class="text-xs font-bold text-[rgb(var(--rgb-text-muted))]">@L["مدير الفرع"]</h2>
+        @if (Model.ManagerName is not null)
+        {
+            <div class="flex items-center gap-3 mt-3">
+                <span class="bm-avatar bp-avatar">@Initials(Model.ManagerName)</span>
+                <div class="min-w-0">
+                    <div class="text-base font-bold text-[rgb(var(--rgb-text-heading))] truncate">@Model.ManagerName</div>
+                    @if (!string.IsNullOrWhiteSpace(Model.ManagerPhone))
+                    {
+                        <div class="text-xs text-[rgb(var(--rgb-text-muted))]"><span dir="ltr" class="inline-block">@Model.ManagerPhone</span></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.ManagerEmail))
+                    {
+                        <div class="text-xs text-[rgb(var(--rgb-text-faint))] truncate"><span dir="ltr" class="inline-block">@Model.ManagerEmail</span></div>
+                    }
+                    @if (Model.LastExam is { } lastExam)
+                    {
+                        @* 2026-10-02: read-only, released results only — never part of the branch score. *@
+                        <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex items-center gap-1 mt-0.5">
+                            <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i> @L["آخر امتحان:"]
+                            <b class="@(lastExam.Passed ? "text-[rgb(var(--rgb-success))]" : "text-[rgb(var(--rgb-danger-text))]")" dir="ltr">@lastExam.ScorePercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%</b>
+                            <span>· @(lastExam.Passed ? L["ناجح"] : L["راسب"])</span>
+                        </div>
+                    }
+                </div>
+            </div>
+            @if (tel is not null || whatsApp is not null || mail is not null)
+            {
+                <div class="flex gap-2 mt-4">
+                    @if (tel is not null)
+                    {
+                        <a href="@tel" class="bm-call" title="@L["اتصال بـ {0}", Model.ManagerName]" aria-label="@L["اتصال بـ {0}", Model.ManagerName]"><i data-lucide="phone" class="w-4 h-4"></i></a>
+                    }
+                    @if (whatsApp is not null)
+                    {
+                        <a href="@whatsApp" target="_blank" rel="noopener noreferrer" class="bm-call bm-call-wa" title="@L["واتساب {0}", Model.ManagerName]" aria-label="@L["واتساب {0}", Model.ManagerName]"><partial name="_WhatsAppIcon" /></a>
+                    }
+                    @if (mail is not null)
+                    {
+                        <a href="@mail" class="bm-call" title="@L["إيميل لـ {0}", Model.ManagerName]" aria-label="@L["إيميل لـ {0}", Model.ManagerName]"><i data-lucide="mail" class="w-4 h-4"></i></a>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="flex items-center gap-3 mt-3">
+                <span class="bm-avatar bm-avatar-empty bp-avatar"><i data-lucide="user-x" class="w-5 h-5"></i></span>
+                <span class="text-sm text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد مدير"]</span>
+            </div>
+        }
+    </section>
+</div>
+
+@* ---- KPI tiles · score trend ---- *@
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+    <div class="xl:col-span-2 grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 content-start">
+        @* average score (period) *@
+        <div class="bp-tile">
+            <div class="bp-tile-label"><i data-lucide="trophy" class="w-3.5 h-3.5"></i> @L["متوسط السكور"]</div>
+            <div class="bp-tile-value @(Model.PeriodAverageScore is { } avg ? ScoreRating.Of(avg, 1).TextCssClass : "")">
+                @if (Model.PeriodAverageScore is { } avgShown)
+                {
+                    <span dir="ltr" class="inline-block">@avgShown.ToString("0.0", inv)%</span>
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </div>
+            <div class="bp-tile-hint">@periodText · @L["{0} تدقيق محتسب", Model.PeriodScoredAuditsCount]</div>
+        </div>
+        @* completed visits (period) *@
+        <div class="bp-tile">
+            <div class="bp-tile-label"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> @L["زيارات مكتملة"]</div>
+            <div class="bp-tile-value">@Model.PeriodCompletedVisits</div>
+            <div class="bp-tile-hint">@periodText</div>
+        </div>
+        @* last visit *@
+        <div class="bp-tile">
+            <div class="bp-tile-label"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> @L["آخر زيارة"]</div>
+            <div class="bp-tile-value bp-tile-date">
+                @if (Model.LastVisitDate is { } lastDate)
+                {
+                    if (Model.CanViewReports && Model.LastVisitAuditId.HasValue)
+                    {
+                        <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@Model.LastVisitAuditId" class="no-underline hover:underline text-inherit" title="@L["عرض التقرير"]">@lastDate.ToString("d MMMM yyyy", culture)</a>
+                    }
+                    else
+                    {
+                        @lastDate.ToString("d MMMM yyyy", culture)
+                    }
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </div>
+            <div class="bp-tile-hint">@(lastVisitAgo is { } ago ? (ago > 0 ? L["منذ {0} يوم", ago].Value : L["اليوم"].Value) : L["لم تتم زيارته بعد"].Value)</div>
+        </div>
+        @* next visit *@
+        <div class="bp-tile">
+            <div class="bp-tile-label"><i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> @L["الزيارة القادمة"]</div>
+            <div class="bp-tile-value bp-tile-date">@(Model.NextVisitDate is { } next ? next.ToString("d MMMM yyyy", culture) : "—")</div>
+            <div class="bp-tile-hint">@(nextVisitIn is { } inDays ? (inDays > 0 ? L["بعد {0} يوم", inDays].Value : L["اليوم"].Value) : L["لا توجد زيارات مجدولة"].Value)</div>
+        </div>
+        @* open tickets *@
+        <a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@Model.BranchId" class="bp-tile bp-tile-link no-underline">
+            <div class="bp-tile-label"><i data-lucide="ticket" class="w-3.5 h-3.5"></i> @L["تذاكر مفتوحة"]</div>
+            <div class="bp-tile-value @(Model.OpenTicketsCount > 0 ? "text-[rgb(var(--rgb-danger-text))]" : "")">@Model.OpenTicketsCount</div>
+            <div class="bp-tile-hint inline-flex items-center gap-1">@L["تذاكر الفرع"] <i data-lucide="@Arrow" class="w-3 h-3"></i></div>
+        </a>
+        @* open tasks *@
+        <div class="bp-tile">
+            <div class="bp-tile-label"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> @L["مهام مفتوحة"]</div>
+            <div class="bp-tile-value">@Model.OpenTasksCount</div>
+            <div class="bp-tile-hint">@L["لم تُنفذ بعد"]</div>
+        </div>
+    </div>
+
+    <section class="bp-card flex flex-col" aria-labelledby="bp-trend-title">
+        <h2 id="bp-trend-title" class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["اتجاه السكور"]</h2>
+        <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["آخر {0} تدقيقات محتسبة", Model.Trend.Count]</p>
+        @if (showChart)
+        {
+            <div class="relative mt-3 h-48">
+                <canvas id="bp-trend" role="img" aria-label="@L["خط بياني لسكور التدقيق عبر آخر {0} زيارات", Model.Trend.Count]"></canvas>
+            </div>
+        }
+        else
+        {
+            <div class="flex-1 flex flex-col items-center justify-center gap-2 py-10 text-center text-xs text-[rgb(var(--rgb-text-faint))]">
+                <i data-lucide="chart-line" class="w-6 h-6"></i>
+                @L["لا توجد بيانات كافية بعد — محتاجين تدقيقين على الأقل لرسم الاتجاه."]
+            </div>
+        }
+    </section>
+</div>
+
+@* ---- Visits of this branch ---- *@
+<section class="space-y-4" aria-labelledby="bp-visits-title">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h2 id="bp-visits-title" class="text-base font-black text-[rgb(var(--rgb-text-heading))]">@L["زيارات الفرع"]</h2>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["كل الزيارات المجدولة لهذا الفرع"]</p>
+        </div>
+        @if (Model.CanManageVisits)
+        {
+            @* Visits/Export = VisitListQuery.BuildCsvAsync; the branch is passed explicitly. *@
+            var exportRoute = f.RouteValues(view: "list", page: 1);
+            exportRoute["branchId"] = Model.BranchId.ToString(inv);
+            <a asp-controller="Visits" asp-action="Export" asp-all-route-data="exportRoute"
+               class="text-xs font-bold px-3 py-2 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline transition inline-flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> @L["تصدير"]
+            </a>
+        }
+    </div>
+
+    @* Filters — GET, so the URL is shareable. No branch filter: the branch is fixed. *@
+    <form method="get" action="@Url.Action("Branch", "Dashboard", new { id = Model.BranchId })"
+          class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        @if (f.Status.HasValue)
+        {
+            <input type="hidden" name="status" value="@f.Status" />
+        }
+        <div class="sm:col-span-2 lg:col-span-1">
+            <label class="@label" for="bp-q">@L["بحث"]</label>
+            <div class="relative">
+                <i data-lucide="search" class="w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 start-3 text-[rgb(var(--rgb-text-faint))]"></i>
+                <input id="bp-q" type="search" name="q" value="@f.Q" placeholder="@L["اسم المشرف"]" class="@input ps-8" />
+            </div>
+        </div>
+        <div>
+            <label class="@label" for="bp-supervisor">@L["المشرف"]</label>
+            <select id="bp-supervisor" name="supervisorId" class="@input">
+                <option value="">@L["كل المشرفين"]</option>
+                @foreach (var s in v.FilterSupervisors)
+                {
+                    <option value="@s.Id" selected="@(f.SupervisorId == s.Id)">@s.FullName</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="@label" for="bp-template">@L["القالب"]</label>
+            <select id="bp-template" name="templateId" class="@input">
+                <option value="">@L["كل القوالب"]</option>
+                @foreach (var t in v.FilterTemplates)
+                {
+                    <option value="@t.Id" selected="@(f.TemplateId == t.Id)">@t.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="@label" for="bp-period">@L["الفترة"]</label>
+            <select id="bp-period" name="period" class="@input">
+                <option value="7" selected="@(f.EffectivePeriod == "7")">@L["آخر 7 أيام + القادمة"]</option>
+                <option value="30" selected="@(f.EffectivePeriod == "30")">@L["آخر 30 يوم + القادمة"]</option>
+                <option value="90" selected="@(f.EffectivePeriod == "90")">@L["آخر 90 يوم + القادمة"]</option>
+                <option value="all" selected="@(f.EffectivePeriod == "all")">@L["كل الفترات"]</option>
+            </select>
+        </div>
+        <div class="flex gap-2">
+            <button type="submit" class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition inline-flex items-center justify-center gap-1.5">
+                <i data-lucide="filter" class="w-3.5 h-3.5"></i> @L["تصفية"]
+            </button>
+            @if (hasFilters)
+            {
+                <a href="@resetUrl" class="text-xs font-bold px-3 py-2 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline transition">@L["مسح"]</a>
+            }
+        </div>
+    </form>
+
+    @* Status tabs — counts follow every filter, including the period. *@
+    <nav class="flex gap-1 overflow-x-auto border-b border-[rgb(var(--rgb-border))] -mb-px" aria-label="@L["حالة الزيارة"]">
+        @foreach (var tab in tabs)
+        {
+            var on = f.Status == tab.Status;
+            <a asp-controller="Dashboard" asp-action="Branch" asp-all-route-data="Rv(f.RouteValues(status: tab.Status, keepStatus: false))" aria-current="@(on ? "page" : null)"
+               class="px-3.5 py-2 text-xs font-bold whitespace-nowrap no-underline border-b-2 transition inline-flex items-center gap-1.5 @(on ? "border-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-accent-text))]" : "border-transparent text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))]")">
+                @tab.Label
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-secondary))]">@tab.Count</span>
+            </a>
+        }
+    </nav>
+
+    @if (!v.Rows.Any())
+    {
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-8 text-center space-y-2">
+            <i data-lucide="calendar-search" class="w-6 h-6 mx-auto text-[rgb(var(--rgb-text-faint))]"></i>
+            @if (hasFilters || f.Status.HasValue)
+            {
+                <p class="text-sm text-[rgb(var(--rgb-text-faint))]">@L["لا توجد زيارات بهذه الفلاتر"]</p>
+                <a href="@resetUrl" class="@Link justify-center">@L["مسح الفلاتر"]</a>
+            }
+            else
+            {
+                <p class="text-sm text-[rgb(var(--rgb-text-faint))]">@L["لا توجد زيارات لهذا الفرع بعد."]</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+            @* md and up: table *@
+            <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                    <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                        <tr>
+                            <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                            <th class="p-3.5 text-start">@L["المشرف"]</th>
+                            <th class="p-3.5 text-start">@L["القالب"]</th>
+                            <th class="p-3.5 text-start">@L["الحالة"]</th>
+                            <th class="p-3.5 text-start">@L["النتيجة"]</th>
+                            <th class="p-3.5 text-start">@L["التذاكر"]</th>
+                            <th class="p-3.5 text-end">@L["إجراءات"]</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                        @foreach (var row in v.Rows)
+                        {
+                            <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                                <td class="p-3.5 font-mono text-[rgb(var(--rgb-text-muted))] whitespace-nowrap">
+                                    <span dir="ltr" class="inline-block">@row.ScheduledDate.ToString("yyyy-MM-dd", inv)</span>
+                                    @if (row.IsRecurring) { <i data-lucide="repeat" class="w-3 h-3 inline-block ms-1 text-[rgb(var(--rgb-text-faint))]" aria-label="@VisitListQuery.RecurrenceLabel(row.RecurrenceType)"></i> }
+                                </td>
+                                <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@row.SupervisorName</td>
+                                <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">
+                                    @if (row.IsGroup) { <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="layers" class="w-3 h-3"></i>@VisitListQuery.GroupProgressLabel(row)</span> }
+                                    @row.TemplateName
+                                    @if (!row.TemplateIncludedInScoring) { <span class="@Chip ms-1 whitespace-nowrap">@L["غير محتسب"]</span> }
+                                </td>
+                                <td class="p-3.5"><span class="badge-status @VisitListQuery.StatusCss(row.Status)">@VisitListQuery.RowStatusLabel(row)</span></td>
+                                <td class="p-3.5">
+                                    @if (row.Score.HasValue)
+                                    {
+                                        <span class="@ScoreRating.Of(row.Score.Value, 2).CssClass font-mono font-bold px-2 py-0.5 rounded-md"><span dir="ltr" class="inline-block">@row.Score.Value.ToString("0.##", inv)%</span></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                                    }
+                                </td>
+                                <td class="p-3.5">
+                                    @if (row.Status == VisitStatus.Completed && !row.IsGroup)
+                                    {
+                                        <span class="inline-flex items-center gap-1 @(row.GeneratedTicketsCount > 0 ? "text-[rgb(var(--rgb-danger-text))] font-bold" : "text-[rgb(var(--rgb-text-faint))]")" title="@L["تذاكر اتولدت من التدقيق"]"><i data-lucide="ticket" class="w-3.5 h-3.5"></i>@row.GeneratedTicketsCount</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                                    }
+                                </td>
+                                <td class="p-3.5 text-end whitespace-nowrap">
+                                    @if (row.IsGroup)
+                                    {
+                                        @* 2026-10-09: «زيارة مجمّعة» → its page (parts, combined score, cancel / QM decisions). *@
+                                        if (Model.CanViewReports || Model.CanManageVisits) { <a asp-controller="VisitGroups" asp-action="Details" asp-route-id="@row.VisitGroupId" class="@reportBtn">@L["تفاصيل الزيارة"]</a> }
+                                    }
+                                    else if (row.Status == VisitStatus.Completed && row.AuditId.HasValue && Model.CanViewReports)
+                                    {
+                                        <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@row.AuditId" class="@reportBtn">@L["عرض التقرير"]</a>
+                                    }
+                                    else if (row.Status != VisitStatus.Completed && Model.CanManageVisits)
+                                    {
+                                        <div class="inline-flex items-center gap-1">
+                                            <a asp-controller="Visits" asp-action="Edit" asp-route-id="@row.Id" title="@L["تعديل"]" aria-label="@L["تعديل"]"
+                                               class="@iconBtn text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] hover:bg-[rgb(var(--rgb-surface-2))]">
+                                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                                            </a>
+                                            <button type="button" title="@L["حذف"]" aria-label="@L["حذف"]"
+                                                    data-visit-id="@row.Id"
+                                                    data-visit-summary="@($"{row.BranchName} — ⁦{row.ScheduledDate.ToString("yyyy-MM-dd", inv)}⁩ — {row.SupervisorName}")"
+                                                    data-visit-recurring="@(row.IsRecurring && row.FollowingCount > 0 ? "1" : "0")"
+                                                    data-visit-following="@row.FollowingCount"
+                                                    onclick="openCancelVisitModal(this)"
+                                                    class="@iconBtn text-[rgb(var(--rgb-danger-text))] hover:bg-[rgb(var(--rgb-danger)/12%)]">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @* phones: cards *@
+            <ul class="md:hidden divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var row in v.Rows)
+                {
+                    <li class="p-4 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-xs text-[rgb(var(--rgb-text-muted))]"><span dir="ltr" class="inline-block">@row.ScheduledDate.ToString("yyyy-MM-dd", inv)</span></span>
+                            <span class="badge-status @VisitListQuery.StatusCss(row.Status)">@VisitListQuery.RowStatusLabel(row)</span>
+                        </div>
+                        <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@row.SupervisorName</div>
+                        <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex flex-wrap items-center gap-1.5">
+                            @if (row.IsGroup) { <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="layers" class="w-3 h-3"></i>@VisitListQuery.GroupProgressLabel(row)</span> }
+                            @row.TemplateName
+                            @if (!row.TemplateIncludedInScoring) { <span class="@Chip">@L["غير محتسب"]</span> }
+                            @if (row.IsRecurring) { <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-text-faint))]"><i data-lucide="repeat" class="w-3 h-3"></i>@VisitListQuery.RecurrenceLabel(row.RecurrenceType)</span> }
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <div class="flex items-center gap-3 text-xs">
+                                @if (row.Score.HasValue)
+                                {
+                                    <span class="@ScoreRating.Of(row.Score.Value, 2).CssClass font-mono font-bold px-2 py-0.5 rounded-md"><span dir="ltr" class="inline-block">@row.Score.Value.ToString("0.##", inv)%</span></span>
+                                }
+                                @if (row.Status == VisitStatus.Completed && !row.IsGroup)
+                                {
+                                    <span class="inline-flex items-center gap-1 @(row.GeneratedTicketsCount > 0 ? "text-[rgb(var(--rgb-danger-text))] font-bold" : "text-[rgb(var(--rgb-text-faint))]")" title="@L["تذاكر اتولدت من التدقيق"]"><i data-lucide="ticket" class="w-3.5 h-3.5"></i>@row.GeneratedTicketsCount</span>
+                                }
+                            </div>
+                            @if (row.IsGroup)
+                                    {
+                                        @* 2026-10-09: «زيارة مجمّعة» → its page (parts, combined score, cancel / QM decisions). *@
+                                        if (Model.CanViewReports || Model.CanManageVisits) { <a asp-controller="VisitGroups" asp-action="Details" asp-route-id="@row.VisitGroupId" class="@reportBtn">@L["تفاصيل الزيارة"]</a> }
+                                    }
+                                    else if (row.Status == VisitStatus.Completed && row.AuditId.HasValue && Model.CanViewReports)
+                            {
+                                <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@row.AuditId" class="@reportBtn">@L["عرض التقرير"]</a>
+                            }
+                            else if (row.Status != VisitStatus.Completed && Model.CanManageVisits)
+                            {
+                                <div class="inline-flex items-center gap-1">
+                                    <a asp-controller="Visits" asp-action="Edit" asp-route-id="@row.Id" title="@L["تعديل"]" aria-label="@L["تعديل"]"
+                                       class="@iconBtn text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] hover:bg-[rgb(var(--rgb-surface-2))]">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </a>
+                                    <button type="button" title="@L["حذف"]" aria-label="@L["حذف"]"
+                                            data-visit-id="@row.Id"
+                                            data-visit-summary="@($"{row.BranchName} — ⁦{row.ScheduledDate.ToString("yyyy-MM-dd", inv)}⁩ — {row.SupervisorName}")"
+                                            data-visit-recurring="@(row.IsRecurring && row.FollowingCount > 0 ? "1" : "0")"
+                                            data-visit-following="@row.FollowingCount"
+                                            onclick="openCancelVisitModal(this)"
+                                            class="@iconBtn text-[rgb(var(--rgb-danger-text))] hover:bg-[rgb(var(--rgb-danger)/12%)]">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+
+            <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-[rgb(var(--rgb-border))] text-xs">
+                <span class="text-[rgb(var(--rgb-text-muted))]">@L["{0} زيارة", v.TotalCount] · @L["صفحة {0} من {1}", v.Page, v.PageCount]</span>
+                @if (v.PageCount > 1)
+                {
+                    <div class="flex gap-2">
+                        @if (v.Page > 1)
+                        {
+                            <a asp-controller="Dashboard" asp-action="Branch" asp-all-route-data="Rv(f.RouteValues(page: v.Page - 1))"
+                               class="px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline">@L["السابق"]</a>
+                        }
+                        @if (v.Page < v.PageCount)
+                        {
+                            <a asp-controller="Dashboard" asp-action="Branch" asp-all-route-data="Rv(f.RouteValues(page: v.Page + 1))"
+                               class="px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline">@L["التالي"]</a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@if (Model.CanManageVisits)
+{
+    <partial name="~/Views/Visits/_VisitCreateModal.cshtml" model="v" view-data='new ViewDataDictionary(ViewData) { ["ReturnUrl"] = currentUrl }' />
+    <partial name="~/Views/Visits/_VisitCancelModal.cshtml" view-data='new ViewDataDictionary(ViewData) { ["ReturnUrl"] = currentUrl }' />
+}
+@if (Model.CanCreateTasks)
+{
+    <partial name="_BranchTaskModal" model="currentUrl.ToString()" />
+}
+
+@section Scripts {
+    @if (Model.CanManageVisits)
+    {
+        @* Same helpers as Visits/Index (the two modals are its partials). *@
+        <script>
+            function openVisitModal(id) {
+                var overlay = document.getElementById(id);
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+                var first = overlay.querySelector('select, input:not([type=hidden]), button[type=submit]');
+                if (first) first.focus();
+            }
+            function closeVisitModal(id) {
+                var overlay = document.getElementById(id);
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+            function openCancelVisitModal(btn) {
+                var form = document.getElementById('visit-cancel-form');
+                form.reset();
+                document.getElementById('visit-cancel-id').value = btn.dataset.visitId;
+                // 2026-10-09: a «زيارة مجمّعة» row posts to VisitGroups/Cancel (same id/scope/returnUrl fields).
+                form.action = btn.dataset.cancelAction || form.dataset.defaultAction;
+                document.getElementById('visit-cancel-summary').textContent = btn.dataset.visitSummary;
+                var recurring = btn.dataset.visitRecurring === '1';
+                document.getElementById('visit-cancel-scope').classList.toggle('hidden', !recurring);
+                document.getElementById('visit-cancel-following').textContent = btn.dataset.visitFollowing;
+                openVisitModal('visit-cancel-overlay');
+            }
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape') return;
+                closeVisitModal('visit-create-overlay');
+                closeVisitModal('visit-cancel-overlay');
+            });
+        </script>
+    }
+    @if (showChart)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+                // Colors come from the theme tokens (site.css --rgb-*: "r g b"), so light/dark both work.
+                var css = getComputedStyle(document.documentElement);
+                function token(name, alpha) {
+                    var rgb = css.getPropertyValue(name).trim().split(/\s+/).join(',');
+                    return alpha === undefined ? 'rgb(' + rgb + ')' : 'rgba(' + rgb + ',' + alpha + ')';
+                }
+                var pointVars = @Html.Raw(trendVars);
+                var chart = new Chart(document.getElementById('bp-trend'), {
+                    type: 'line',
+                    data: {
+                        labels: @Html.Raw(trendLabels),
+                        datasets: [{
+                            label: @Json.Serialize(L["سكور التدقيق"].Value),
+                            data: @Html.Raw(trendData),
+                            borderColor: token('--rgb-accent'),
+                            backgroundColor: token('--rgb-accent', .12),
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            pointBackgroundColor: pointVars.map(function (v) { return token(v); }),
+                            pointBorderColor: pointVars.map(function (v) { return token(v); }),
+                            tension: 0.3,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : undefined,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { callbacks: { label: function (c) { return c.parsed.y + '%'; } } }
+                        },
+                        scales: {
+                            y: { min: 0, max: 100, ticks: { color: token('--rgb-text-muted'), stepSize: 25 }, grid: { color: token('--rgb-border', .6) } },
+                            x: { ticks: { color: token('--rgb-text-muted') }, grid: { display: false } }
+                        }
+                    }
+                });
+                document.fonts?.ready.then(function () { chart.update(); });
+            })();
+        </script>
+    }
+}

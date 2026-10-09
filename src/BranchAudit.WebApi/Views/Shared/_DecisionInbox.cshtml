@@ -1,0 +1,441 @@
+@model DecisionInboxModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-07: «صندوق القرارات» — Operations Manager home (Dashboard/OperationsHome) and QualityManager home
+    (_QualityManagerDashboard). Built by Services/DecisionInboxService; design docs/design/operations-manager/home-mockup.html.
+    Every button posts to an EXISTING action, which re-checks policy, scope, state and (approve/reject) the atomic
+    double-action claim — so a stale page gets the «تم اتخاذ القرار بالفعل — اعتمده/رفضه: …» toast, nothing changes.
+    Tabs only for the viewer's policies (QM: no «دفع»). All tab panels are rendered; the tab switch is client-side
+    (?dtab= kept in the URL so the action's redirect comes back to the same tab). One item at a time — no bulk actions.
+*@
+@{
+    var s = Model.Settings;
+    var inv = CultureInfo.InvariantCulture;
+    const string muted = "text-[rgb(var(--rgb-text-faint))]";
+    var tabs = new List<(string Key, string Label, int Count, bool Hot)>();
+    if (Model.CanApprove)
+    {
+        tabs.Add((DecisionTabs.Quotations, L["عروض أسعار"].Value, Model.QuotationsTotal, Model.Quotations.Any(q => q.IsLate)));
+        tabs.Add((DecisionTabs.Invoices, L["فواتير"].Value, Model.InvoicesTotal, Model.Invoices.Any(i => i.IsLate)));
+    }
+    if (Model.CanClose)
+    {
+        tabs.Add((DecisionTabs.Close, L["إغلاق"].Value, Model.ClosingTotal, Model.Closing.Any(c => c.IsLate)));
+    }
+    if (Model.CanMarkPaid)
+    {
+        tabs.Add((DecisionTabs.Pay, L["دفع"].Value, Model.PaymentsTotal, Model.Payments.Any(p => p.IsLate)));
+    }
+
+    string Hours(double h) => h >= 48 ? L["{0} يوم", Math.Floor(h / 24).ToString(inv)].Value : L["{0} س", Math.Round(h).ToString(inv)].Value;
+    string WaitText(DecisionItemBase i) => i.IsLate ? L["منتظر {0}", Hours(i.WaitingHours)].Value : L["منذ {0}", Hours(i.WaitingHours)].Value;
+    string PriorityChip(WorkOrderPriority p) => MaintenanceText.PriorityTone(p);
+}
+
+<section class="bh-card min-w-0" id="decisions" aria-label="@L["صندوق القرارات"]" data-decision-inbox>
+    <div class="bh-card-head flex-wrap">
+        <h2 class="bh-card-title"><i data-lucide="inbox" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["صندوق القرارات"]</h2>
+        <span class="text-[11px] @muted">@(Model.Total > 0 ? L["الأقدم والعاجل أولًا · المنتظر أكتر من 24 س متعلّم"].Value : L["مفيش قرارات مستنياك"].Value)</span>
+    </div>
+
+    <div class="dbx-tabs" role="tablist">
+        @foreach (var t in tabs)
+        {
+            var on = t.Key == Model.ActiveTab;
+            <button type="button" role="tab" id="dbx-tab-@t.Key" aria-controls="dbx-panel-@t.Key" aria-selected="@(on ? "true" : "false")"
+                    class="dbx-tab @(on ? "on" : null)" data-dbx-tab="@t.Key">
+                @t.Label <span class="dbx-n @(t.Hot ? "hot" : null)">@t.Count</span>
+            </button>
+        }
+    </div>
+
+    @* ================= عروض أسعار ================= *@
+    @if (Model.CanApprove)
+    {
+        var returnUrl = Model.ReturnUrl(DecisionTabs.Quotations);
+        <div class="space-y-3 mt-4 min-h-[16rem]" role="tabpanel" id="dbx-panel-@DecisionTabs.Quotations" aria-labelledby="dbx-tab-@DecisionTabs.Quotations" data-dbx-panel="@DecisionTabs.Quotations" hidden="@(Model.ActiveTab != DecisionTabs.Quotations)">
+            @foreach (var g in Model.Quotations)
+            {
+                var pTone = PriorityChip(g.Priority);
+                <article class="dbx-item @(g.IsLate ? "late" : null) space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 text-xs @muted">
+                                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@g.WorkOrderId" class="font-mono font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))]">#@g.TicketId</a>
+                                <span>· @g.BranchName@(g.CategoryName is null ? "" : " · " + g.CategoryName)</span>
+                                <span class="dbx-chip" style="--tone: var(@pTone)"><span class="w-1.5 h-1.5 rounded-full" style="background: rgb(var(@pTone))"></span>@MaintenanceText.PriorityLabel(g.Priority)</span>
+                            </div>
+                            <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@g.WorkOrderId" class="block font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))] mt-1">@g.Title</a>
+                        </div>
+                        <span class="dbx-wait"><i data-lucide="@(g.IsLate ? "alarm-clock" : "clock")" class="w-3.5 h-3.5"></i>@WaitText(g)</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 @(g.Quotes.Count >= 3 ? "2xl:grid-cols-3" : null) gap-3">
+                        @foreach (var q in g.Quotes)
+                        {
+                            var slaClass = q.SlaPercent is null ? muted : q.SlaPercent >= 90 ? "text-[rgb(var(--rgb-accent-text))]" : q.SlaPercent >= 75 ? "text-[rgb(var(--rgb-warning-text))]" : "text-[rgb(var(--rgb-danger-text))]";
+                            <div class="dbx-quote @(q.IsNominated ? "nominated" : null)">
+                                @if (q.IsNominated || q.IsCheapest)
+                                {
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        @if (q.IsNominated) { <span class="dbx-chip" style="--tone: var(--rgb-accent)"><i data-lucide="star" class="w-3 h-3"></i>@L["المرشَّح"]</span> }
+                                        @if (q.IsCheapest) { <span class="dbx-chip" style="--tone: var(--rgb-info)"><i data-lucide="arrow-down-wide-narrow" class="w-3 h-3"></i>@L["الأرخص"]</span> }
+                                    </div>
+                                }
+                                <div class="font-bold text-sm text-[rgb(var(--rgb-text-heading))]">@q.SupplierName <span class="text-[11px] font-normal @muted">@MaintenanceText.SupplierKindLabel(q.SupplierKind)</span></div>
+                                <div class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(q.Total, s)</div>
+                                <div class="text-[11px] @muted">@L["قبل الضريبة {0} + ضريبة {1}", MaintenanceText.Money(q.PreTaxAmount, s), MaintenanceText.Money(q.VatAmount, s)]</div>
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-secondary))] flex items-center gap-1">
+                                    <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+                                    @if (q.WarrantyText is not null) { <span>@q.WarrantyText</span> } else { <span class="@muted">@L["بدون ضمان مذكور"]</span> }
+                                </div>
+                                <div class="text-[11px] flex items-center gap-1 @slaClass" title="@L["أوامر العمل اللي نفذها المورد في آخر 12 شهر، وكام منها اتنفذ في وقت الـSLA"]">
+                                    <i data-lucide="timer" class="w-3.5 h-3.5 shrink-0"></i>
+                                    @(q.PastJobs > 0 ? L["التزام SLA {0}% · {1} أعمال سابقة", q.SlaPercent ?? 0, q.PastJobs].Value : L["مفيش أعمال سابقة معانا"].Value)
+                                </div>
+                                @if (q.FileUrl is not null)
+                                {
+                                    <a href="@q.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-group="dbx-quotes-@g.WorkOrderId" data-lightbox-caption="@L["عرض سعر"] · @q.SupplierName · @MaintenanceText.Money(q.Total, s)" class="text-[11px] text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="paperclip" class="w-3 h-3"></i>@L["ملف العرض"]</a>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span class="text-[11px] @muted">@L["القرار على العرض المرشَّح ({0}) — باقي العروض للمقارنة.", g.NominatedSupplierName]</span>
+                        <div class="flex gap-2">
+                            <button type="button" class="bh-btn bh-btn-ghost"
+                                    data-dbx-reason data-action="@Url.Action("Reject", "MaintenanceApprovals")" data-field="quotationId" data-id="@g.NominatedQuotationId"
+                                    data-reason-name="reason" data-return="@returnUrl"
+                                    data-title="@L["رفض عرض السعر"]" data-label="@L["سبب رفض العرض"]" data-submit="@L["تأكيد الرفض"]"
+                                    data-subject="@L["عرض {0} — أمر عمل #{1}", g.NominatedSupplierName, g.TicketId]"
+                                    data-hint="@L["أمر العمل هيرجع لمدير الصيانة في مرحلة «عرض السعر» يرشّح عرض تاني أو يجمع عروض جديدة."]">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>@L["رفض"]
+                            </button>
+                            <form asp-controller="MaintenanceApprovals" asp-action="Approve" method="post"
+                                  onsubmit="return confirm(@Json.Serialize(L["اعتماد عرض السعر ده؟"].Value));">
+                                <input type="hidden" name="quotationId" value="@g.NominatedQuotationId" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="bh-btn bh-btn-primary"><i data-lucide="check" class="w-3.5 h-3.5"></i>@L["اعتماد العرض المرشَّح"]</button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+            }
+            @if (!Model.Quotations.Any())
+            {
+                <p class="bh-empty">@L["مفيش عروض أسعار مستنية قرارك ✓"]</p>
+            }
+            else if (Model.QuotationsTotal > Model.Quotations.Count)
+            {
+                <a asp-controller="MaintenanceApprovals" asp-action="Index" class="bh-link">@L["+{0} في طابور الاعتماد ←", Model.QuotationsTotal - Model.Quotations.Count]</a>
+            }
+        </div>
+
+        @* ================= فواتير ================= *@
+        var invReturn = Model.ReturnUrl(DecisionTabs.Invoices);
+        <div class="space-y-3 mt-4 min-h-[16rem]" role="tabpanel" id="dbx-panel-@DecisionTabs.Invoices" aria-labelledby="dbx-tab-@DecisionTabs.Invoices" data-dbx-panel="@DecisionTabs.Invoices" hidden="@(Model.ActiveTab != DecisionTabs.Invoices)">
+            @foreach (var i in Model.Invoices)
+            {
+                var vTone = i.VariancePercent is not decimal vv ? "--rgb-text-muted" : vv <= 0 ? "--rgb-success" : vv > WorkOrderService.VarianceReasonThreshold ? "--rgb-danger" : "--rgb-warning";
+                <article class="dbx-item @(i.IsLate ? "late" : null) space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 text-xs @muted">
+                                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@i.WorkOrderId" class="font-mono font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))]">#@i.TicketId</a>
+                                <span>· @i.BranchName ·</span> <span dir="ltr" class="inline-block font-mono">@i.InvoiceNumber</span>
+                                @if (i.IsResubmission) { <span class="dbx-chip" style="--tone: var(--rgb-info)"><i data-lucide="rotate-cw" class="w-3 h-3"></i>@L["إعادة إرسال"]</span> }
+                            </div>
+                            <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">@(i.SupplierName ?? "—") <span class="font-normal text-xs @muted">— @i.Title</span></div>
+                        </div>
+                        <span class="dbx-wait"><i data-lucide="@(i.IsLate ? "alarm-clock" : "clock")" class="w-3.5 h-3.5"></i>@WaitText(i)</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center rounded-xl bg-[rgb(var(--rgb-surface-2)/60%)] p-3">
+                        <div><div class="text-[11px] @muted">@L["المعتمد (عرض السعر)"]</div><div class="font-black text-sm">@(i.QuotationTotal is decimal qt ? MaintenanceText.Money(qt, s) : "—")</div></div>
+                        <div><div class="text-[11px] @muted">@L["الفاتورة"]</div><div class="font-black text-sm">@MaintenanceText.Money(i.Amount, s)</div></div>
+                        <div><div class="text-[11px] @muted">@L["الفرق"]</div><div class="font-black text-sm" style="color: rgb(var(@vTone))"><span dir="ltr" class="inline-block">@(i.VariancePercent is decimal v ? MaintenanceText.VarianceText(v) : "—")</span></div></div>
+                    </div>
+                    @if (i.VarianceReason is not null)
+                    {
+                        <div class="text-xs text-[rgb(var(--rgb-text-secondary))]"><span class="font-bold">@L["سبب الفرق:"]</span> @i.VarianceReason</div>
+                    }
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap gap-3 text-[11px]">
+                            <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@i.WorkOrderId" class="text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="images" class="w-3.5 h-3.5"></i>@L["صور قبل / بعد ({0})", i.PhotoCount]</a>
+                            <a href="@i.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-caption="@L["فاتورة"] @i.InvoiceNumber · @(i.SupplierName ?? "—") · #@i.TicketId" class="text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="paperclip" class="w-3.5 h-3.5"></i>@L["ملف الفاتورة"]</a>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" class="bh-btn bh-btn-ghost"
+                                    data-dbx-reason data-action="@Url.Action("RejectInvoice", "MaintenanceApprovals")" data-field="invoiceId" data-id="@i.InvoiceId"
+                                    data-reason-name="reason" data-return="@invReturn"
+                                    data-title="@L["رفض الفاتورة"]" data-label="@L["سبب رفض الفاتورة"]" data-submit="@L["تأكيد الرفض"]"
+                                    data-subject="@L["فاتورة {0} — {1}", i.InvoiceNumber ?? "—", i.SupplierName ?? "—"]"
+                                    data-hint="@L["الفاتورة هترجع لمدير الصيانة يعدّلها ويعيد إرسالها."]">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>@L["رفض"]
+                            </button>
+                            <form asp-controller="MaintenanceApprovals" asp-action="ApproveInvoice" method="post"
+                                  onsubmit="return confirm(@Json.Serialize(L["اعتماد الفاتورة دي؟"].Value));">
+                                <input type="hidden" name="invoiceId" value="@i.InvoiceId" />
+                                <input type="hidden" name="returnUrl" value="@invReturn" />
+                                <button type="submit" class="bh-btn bh-btn-primary"><i data-lucide="check" class="w-3.5 h-3.5"></i>@L["اعتماد"]</button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+            }
+            @if (!Model.Invoices.Any())
+            {
+                <p class="bh-empty">@L["مفيش فواتير مستنية قرارك ✓"]</p>
+            }
+            else if (Model.InvoicesTotal > Model.Invoices.Count)
+            {
+                <a asp-controller="MaintenanceApprovals" asp-action="Index" class="bh-link">@L["+{0} في طابور الاعتماد ←", Model.InvoicesTotal - Model.Invoices.Count]</a>
+            }
+        </div>
+    }
+
+    @* ================= إغلاق ================= *@
+    @if (Model.CanClose)
+    {
+        <div class="space-y-3 mt-4 min-h-[16rem]" role="tabpanel" id="dbx-panel-@DecisionTabs.Close" aria-labelledby="dbx-tab-@DecisionTabs.Close" data-dbx-panel="@DecisionTabs.Close" hidden="@(Model.ActiveTab != DecisionTabs.Close)">
+            @foreach (var c in Model.Closing)
+            {
+                var pTone = PriorityChip(c.Priority);
+                <article class="dbx-item @(c.IsLate ? "late" : null) space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2 text-xs @muted">
+                                @if (c.IsMaintenance)
+                                {
+                                    <span class="dbx-chip" style="--tone: var(--rgb-accent-teal)"><i data-lucide="wrench" class="w-3 h-3"></i>@L["صيانة · المرحلة 8"]</span>
+                                    <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@c.WorkOrderId" class="font-mono font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))]">#@c.TicketId</a>
+                                }
+                                else
+                                {
+                                    <span class="dbx-chip" style="--tone: var(--rgb-info)"><i data-lucide="ticket" class="w-3 h-3"></i>@L["تذكرة عادية"]</span>
+                                    <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@c.TicketId" class="font-mono font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))]">#@c.TicketId</a>
+                                }
+                                <span>· @c.BranchName</span>
+                                <span class="dbx-chip" style="--tone: var(@pTone)"><span class="w-1.5 h-1.5 rounded-full" style="background: rgb(var(@pTone))"></span>@MaintenanceText.PriorityLabel(c.Priority)</span>
+                            </div>
+                            @if (c.IsMaintenance)
+                            {
+                                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@c.WorkOrderId" class="block font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))] mt-1">@c.Title</a>
+                            }
+                            else
+                            {
+                                <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@c.TicketId" class="block font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))] mt-1 line-clamp-2">@c.Title</a>
+                            }
+                        </div>
+                        <span class="dbx-wait"><i data-lucide="@(c.IsLate ? "alarm-clock" : "clock")" class="w-3.5 h-3.5"></i>@WaitText(c)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        @if (c.Photos.Any())
+                        {
+                            <div class="flex gap-1.5">
+                                @foreach (var url in c.Photos)
+                                {
+                                    <a href="@url" target="_blank" rel="noopener" data-lightbox data-lightbox-group="dbx-close-@c.TicketId" data-lightbox-caption="#@c.TicketId · @c.Title"><img src="@url" alt="@(c.IsMaintenance ? L["صورة «بعد»"] : L["صورة الحل"])" loading="lazy" class="dbx-photo" /></a>
+                                }
+                                @if (c.PhotoCount > c.Photos.Count) { <span class="self-center text-[11px] @muted">+@(c.PhotoCount - c.Photos.Count)</span> }
+                            </div>
+                        }
+                        <div class="text-[11px] text-[rgb(var(--rgb-text-secondary))] space-y-0.5 min-w-0">
+                            @if (c.IsMaintenance)
+                            {
+                                <div class="flex items-center gap-1"><i data-lucide="badge-check" class="w-3.5 h-3.5 shrink-0 text-[rgb(var(--rgb-accent-text))]"></i>@L["أكد الاستلام: {0} · مدير الفرع", c.ConfirmedByName ?? L["غير معروف"].Value] @if (c.ConfirmedAt is DateTime ca) { <span>· <span dir="ltr" class="inline-block">@MaintenanceText.When(ca)</span></span> }</div>
+                                @if (c.CanCloseNow) { <div class="@muted">@L["كل الفواتير معتمدة"]</div> }
+                                else { <div class="text-[rgb(var(--rgb-warning-text))]">@L["الإغلاق موقوف لحد اعتماد كل فواتير أمر العمل."]</div> }
+                            }
+                            else
+                            {
+                                <div>@L["حلّها: {0}", c.ResolvedByName ?? L["غير معروف"].Value]</div>
+                                @if (!string.IsNullOrWhiteSpace(c.ResolutionNotes)) { <div class="@muted line-clamp-2">@c.ResolutionNotes</div> }
+                            }
+                            @if (!c.Photos.Any()) { <div class="@muted">@L["مفيش صور مرفقة"]</div> }
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="bh-btn bh-btn-ghost"
+                                data-dbx-reason data-action="@Url.Action("Reopen", "Tickets")" data-field="ticketId" data-id="@c.TicketId"
+                                data-reason-name="rejectionReason" data-return=""
+                                data-title="@L["إعادة فتح التذكرة"]" data-label="@L["سبب إعادة الفتح"]" data-submit="@L["تأكيد إعادة الفتح"]"
+                                data-subject="#@c.TicketId — @c.Title"
+                                data-hint="@(c.IsMaintenance ? L["أمر العمل هيرجع لمرحلة التنفيذ عند مدير الصيانة."] : L["التذكرة هترجع لمدير الفرع بحالة \"أعيد فتحها\" مع السبب ده."])">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>@L["إعادة فتح"]
+                        </button>
+                        @if (c.CanCloseNow)
+                        {
+                            <form asp-controller="Tickets" asp-action="Approve" method="post"
+                                  onsubmit="return confirm(@Json.Serialize(c.IsMaintenance ? L["إغلاق أمر العمل والتذكرة نهائيًا؟"].Value : L["تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟"].Value));">
+                                <input type="hidden" name="ticketId" value="@c.TicketId" />
+                                <button type="submit" class="bh-btn bh-btn-primary"><i data-lucide="lock" class="w-3.5 h-3.5"></i>@L["إغلاق"]</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <button type="button" disabled class="bh-btn bh-btn-primary opacity-40 cursor-not-allowed" title="@L["الإغلاق موقوف لحد اعتماد كل فواتير أمر العمل."]"><i data-lucide="lock" class="w-3.5 h-3.5"></i>@L["إغلاق"]</button>
+                        }
+                    </div>
+                </article>
+            }
+            @if (!Model.Closing.Any())
+            {
+                <p class="bh-empty">@L["مفيش تذاكر جاهزة للإغلاق ✓"]</p>
+            }
+            else if (Model.ClosingTotal > Model.Closing.Count)
+            {
+                <a asp-controller="Tickets" asp-action="Index" class="bh-link">@L["+{0} تانية في التذاكر ←", Model.ClosingTotal - Model.Closing.Count]</a>
+            }
+        </div>
+    }
+
+    @* ================= دفع (Operations Manager only — ManageMaintenanceFinance) ================= *@
+    @if (Model.CanMarkPaid)
+    {
+        var payReturn = Model.ReturnUrl(DecisionTabs.Pay);
+        <div class="space-y-3 mt-4 min-h-[16rem]" role="tabpanel" id="dbx-panel-@DecisionTabs.Pay" aria-labelledby="dbx-tab-@DecisionTabs.Pay" data-dbx-panel="@DecisionTabs.Pay" hidden="@(Model.ActiveTab != DecisionTabs.Pay)">
+            @if (Model.PaymentsTotal > 0)
+            {
+                <p class="text-xs @muted">@L["{0} فواتير معتمدة بإجمالي {1} — كل فاتورة لوحدها، بعد تأكيد.", Model.PaymentsTotal, MaintenanceText.Money(Model.PaymentsAmount, s)]</p>
+            }
+            @foreach (var p in Model.Payments)
+            {
+                <article class="dbx-item @(p.IsLate ? "late" : null) flex flex-wrap items-center gap-3" data-dbx-pay>
+                    <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="banknote" class="w-4 h-4"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="font-bold text-sm text-[rgb(var(--rgb-text-heading))]">@(p.SupplierName ?? "—") · <span dir="ltr" class="inline-block font-mono text-xs">@p.InvoiceNumber</span></div>
+                        <div class="text-[11px] @muted">
+                            <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@p.WorkOrderId" class="no-underline hover:underline">#@p.TicketId</a> · @p.BranchName
+                            @if (p.ApprovedBy is { } ab) { <span>· @L["اعتمده: {0} · {1}", ab.ActorName, ab.RoleLabel] · <span dir="ltr" class="inline-block">@MaintenanceText.When(ab.At)</span></span> }
+                            · <span class="dbx-wait !text-[11px]">@WaitText(p)</span>
+                        </div>
+                    </div>
+                    <div class="font-black text-[rgb(var(--rgb-text-heading))] shrink-0">@MaintenanceText.Money(p.Amount, s)</div>
+                    <div class="shrink-0">
+                        <button type="button" class="bh-btn bh-btn-ghost dbx-pay-btn" data-dbx-pay-ask><i data-lucide="hand-coins" class="w-3.5 h-3.5"></i>@L["تعليم كمدفوعة"]</button>
+                        <form asp-controller="MaintenanceApprovals" asp-action="MarkPaid" method="post" class="dbx-pay-confirm items-center gap-2 text-xs font-bold flex-wrap">
+                            <input type="hidden" name="invoiceId" value="@p.InvoiceId" />
+                            <input type="hidden" name="returnUrl" value="@payReturn" />
+                            <span>@L["تأكيد دفع {0}؟", MaintenanceText.Money(p.Amount, s)]</span>
+                            <button type="submit" class="bh-btn bh-btn-primary"><i data-lucide="check" class="w-3.5 h-3.5"></i>@L["أيوه، اتدفعت"]</button>
+                            <button type="button" class="bh-btn bh-btn-ghost" data-dbx-pay-no><i data-lucide="x" class="w-3.5 h-3.5"></i>@L["لأ"]</button>
+                        </form>
+                    </div>
+                </article>
+            }
+            @if (!Model.Payments.Any())
+            {
+                <p class="bh-empty">@L["مفيش فواتير معتمدة مستنية الدفع ✓"]</p>
+            }
+            else if (Model.PaymentsTotal > Model.Payments.Count)
+            {
+                <a asp-controller="MaintenanceInvoices" asp-action="Index" asp-route-status="@InvoiceStatus.Approved" class="bh-link">@L["+{0} في فواتير الصيانة ←", Model.PaymentsTotal - Model.Payments.Count]</a>
+            }
+        </div>
+    }
+
+    @if (!tabs.Any())
+    {
+        <p class="bh-empty">@L["مفيش قرارات مستنياك"]</p>
+    }
+
+    <div class="pt-3 mt-3 border-t border-[rgb(var(--rgb-border))] flex flex-wrap gap-x-4 gap-y-1">
+        @if (Model.CanApprove) { <a asp-controller="MaintenanceApprovals" asp-action="Index" class="bh-link">@L["طابور اعتماد الصيانة ←"]</a> }
+        @if (Model.CanClose) { <a asp-controller="Tickets" asp-action="Index" class="bh-link">@L["كل التذاكر ←"]</a> }
+    </div>
+</section>
+
+@* Reject / Reopen — one small modal, reason mandatory (same look as Views/Tickets/_RejectTicketModal). The button that
+   opens it sets the form's action + the id field; the server still requires the reason. *@
+<div id="dbx-reason-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md space-y-4" role="dialog" aria-modal="true" aria-labelledby="dbx-reason-title">
+        <div class="flex items-center justify-between">
+            <h3 id="dbx-reason-title" class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]"></h3>
+            <button type="button" data-dbx-reason-close class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-text-heading))]" aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form id="dbx-reason-form" method="post" asp-antiforgery="true" class="space-y-4">
+            <input type="hidden" id="dbx-reason-id" />
+            <input type="hidden" name="returnUrl" id="dbx-reason-return" />
+            <p id="dbx-reason-subject" class="text-xs text-[rgb(var(--rgb-text-muted))]"></p>
+            <div>
+                <label for="dbx-reason-text" class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5"><span id="dbx-reason-label"></span> <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                <textarea id="dbx-reason-text" required rows="4" maxlength="1000"
+                          class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-warning))]"></textarea>
+            </div>
+            <p id="dbx-reason-hint" class="text-[11px] text-[rgb(var(--rgb-text-faint))]"></p>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" data-dbx-reason-close class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
+                <button type="submit" id="dbx-reason-submit" disabled class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-warning-600))] hover:bg-[rgb(var(--rgb-warning))] text-white transition disabled:opacity-40 disabled:cursor-not-allowed"></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var box = document.querySelector('[data-decision-inbox]');
+        if (!box) return;
+
+        // ---- tabs (client-side; ?dtab= kept in the URL so a redirect back lands on the same tab) ----
+        box.addEventListener('click', function (e) {
+            var tab = e.target.closest('[data-dbx-tab]');
+            if (!tab) return;
+            var key = tab.getAttribute('data-dbx-tab');
+            box.querySelectorAll('[data-dbx-tab]').forEach(function (t) {
+                var on = t === tab;
+                t.classList.toggle('on', on);
+                t.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+            box.querySelectorAll('[data-dbx-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-dbx-panel') !== key; });
+            try {
+                var url = new URL(window.location.href);
+                url.searchParams.set('dtab', key);
+                history.replaceState(null, '', url.pathname + url.search + '#decisions');
+            } catch (x) { }
+        });
+
+        // ---- «تعليم كمدفوعة»: one invoice at a time, with an inline confirm step ----
+        box.addEventListener('click', function (e) {
+            var ask = e.target.closest('[data-dbx-pay-ask]');
+            if (ask) { ask.closest('[data-dbx-pay]').classList.add('dbx-paying'); return; }
+            var no = e.target.closest('[data-dbx-pay-no]');
+            if (no) no.closest('[data-dbx-pay]').classList.remove('dbx-paying');
+        });
+
+        // ---- reject / reopen modal (reason mandatory) ----
+        var overlay = document.getElementById('dbx-reason-overlay');
+        var form = document.getElementById('dbx-reason-form');
+        var idInput = document.getElementById('dbx-reason-id');
+        var text = document.getElementById('dbx-reason-text');
+        var submit = document.getElementById('dbx-reason-submit');
+        var returnInput = document.getElementById('dbx-reason-return');
+        function close() { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+        box.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-dbx-reason]');
+            if (!b) return;
+            form.action = b.getAttribute('data-action');
+            idInput.name = b.getAttribute('data-field');
+            idInput.value = b.getAttribute('data-id');
+            text.name = b.getAttribute('data-reason-name');
+            var ret = b.getAttribute('data-return');
+            returnInput.disabled = !ret;          // Tickets/Reopen goes back via the Referer instead
+            returnInput.value = ret || '';
+            document.getElementById('dbx-reason-title').textContent = b.getAttribute('data-title');
+            document.getElementById('dbx-reason-label').textContent = b.getAttribute('data-label');
+            document.getElementById('dbx-reason-subject').textContent = b.getAttribute('data-subject');
+            document.getElementById('dbx-reason-hint').textContent = b.getAttribute('data-hint');
+            submit.textContent = b.getAttribute('data-submit');
+            text.value = '';
+            submit.disabled = true;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            text.focus();
+        });
+        text.addEventListener('input', function () { submit.disabled = !text.value.trim(); });
+        form.addEventListener('submit', function (e) { if (!text.value.trim()) e.preventDefault(); });
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay || e.target.closest('[data-dbx-reason-close]')) close();
+        });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    })();
+</script>

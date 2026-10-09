@@ -1,0 +1,46 @@
+@model List<MaintenanceInvoiceRow>
+@using BranchAudit.Domain.Enums
+@inject IMaintenanceSettingsService MaintSettings
+@{
+    // 2026-10-06 (phase 3): compact maintenance-invoice list — branch «الفواتير» tab and asset details.
+    var s = await MaintSettings.GetAsync();
+}
+<table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+    <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+        <tr>
+            <th class="p-3 text-start">@L["رقم الفاتورة"]</th>
+            <th class="p-3 text-start">@L["المورد"]</th>
+            <th class="p-3 text-start">@L["أمر العمل"]</th>
+            <th class="p-3 text-start">@L["التاريخ"]</th>
+            <th class="p-3 text-start">@L["المبلغ"]</th>
+            <th class="p-3 text-start">@L["الحالة"]</th>
+        </tr>
+    </thead>
+    <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+        @foreach (var r in Model)
+        {
+            var tone = MaintenanceText.InvoiceStatusTone(r.Status);
+            <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                <td class="p-3 font-bold text-[rgb(var(--rgb-text-heading))]">
+                    <span dir="ltr" class="inline-block">@r.InvoiceNumber</span>
+                    <a href="@r.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-group="maint-invoice-table" data-lightbox-caption="@L["فاتورة"] @r.InvoiceNumber · @(r.SupplierName ?? "—") · @MaintenanceText.Money(r.Total, s)" aria-label="@L["ملف الفاتورة"]" class="ms-1 text-[rgb(var(--rgb-accent-text))]"><i data-lucide="paperclip" class="w-3.5 h-3.5 inline"></i></a>
+                </td>
+                <td class="p-3">@(r.SupplierName ?? "—")</td>
+                <td class="p-3 font-mono"><a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@r.WorkOrderId" class="no-underline text-[rgb(var(--rgb-accent-text))]">#@r.TicketId</a></td>
+                <td class="p-3 font-mono whitespace-nowrap">@AppClock.ToBusinessTime(r.CreatedAt).ToString("yyyy-MM-dd")</td>
+                <td class="p-3 whitespace-nowrap">
+                    <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(r.Total, s)</span>
+                    @if (r.VariancePercent is decimal v && v > WorkOrderService.VarianceReasonThreshold)
+                    {
+                        <span class="ms-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]">@MaintenanceText.VarianceText(v)</span>
+                    }
+                </td>
+                <td class="p-3"><span class="rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap" style="background: rgb(var(@tone) / 15%); color: rgb(var(@tone))">@MaintenanceText.InvoiceStatusLabel(r.Status)</span></td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد فواتير صيانة."]</td></tr>
+        }
+    </tbody>
+</table>

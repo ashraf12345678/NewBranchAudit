@@ -1,0 +1,49 @@
+@model ExamResultViewModel
+@using BranchAudit.WebApi.Authorization
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
+@*
+    2026-10-02: the Quality Manager's read-only review of one attempt (always with the answers, released or
+    not). Body: Shared/_AssessmentResultBody (IsManagerView).
+    2026-10-03: «تحميل التقرير» → AssessmentResults/{id}/Report = the PDF download, same tab (same policy as
+    this page, checked again here; disabled until no manual part is left to grade).
+*@
+@{
+    ViewData["Title"] = L["تفاصيل المحاولة"].Value;
+    var culture = QmDashboardFormat.DisplayCulture;
+    var canPrint = (await AuthorizationService.AuthorizeAsync(User, Policies.ManageAssessments)).Succeeded;
+    var fullyGraded = Model.Status is BranchAudit.Domain.Enums.AssessmentAttemptStatus.Graded or BranchAudit.Domain.Enums.AssessmentAttemptStatus.Released;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" asp-route-assessmentId="@Model.AssessmentId" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["نتائج الامتحانات"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["تفاصيل المحاولة"]</span>
+</div>
+
+<div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TakerName @if (Model.BranchName is not null) { <span class="text-[rgb(var(--rgb-text-muted))] text-lg">· @Model.BranchName</span> }</h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">
+            @Model.ExamName · @L["المحاولة {0} من {1}", Model.AttemptNumber, Model.MaxAttempts] · @L["اتسلّم {0}", Model.SubmittedAtLocal.ToString("d MMMM h:mm tt", culture)]
+        </p>
+    </div>
+    @if (canPrint)
+    {
+        if (fullyGraded)
+        {
+            <a href="@Url.Action("Report", new { attemptId = Model.AttemptId })"
+               class="bh-btn bh-btn-primary no-underline py-2.5"><i data-lucide="download" class="w-4 h-4"></i> @L["تحميل التقرير"]</a>
+        }
+        else
+        {
+            <span title="@L["التقرير متاح بعد اكتمال التصحيح"]" class="inline-flex">
+                <button type="button" disabled aria-disabled="true" class="bh-btn bh-btn-primary py-2.5 opacity-50 cursor-not-allowed pointer-events-none">
+                    <i data-lucide="download" class="w-4 h-4"></i> @L["تحميل التقرير"]
+                </button>
+            </span>
+        }
+    }
+</div>
+
+<partial name="_AssessmentResultBody" model="Model" />

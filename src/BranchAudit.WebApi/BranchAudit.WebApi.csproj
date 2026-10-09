@@ -10,12 +10,27 @@
   <ItemGroup>
     <!-- JWT لسه موجود عشان لو حبينا API منفصل لاحقًا لـ Angular، مش مستخدم دلوقتي مع Razor Pages -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.8" />
+    <PackageReference Include="QuestPDF" Version="2026.9.0" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+    <!-- مطلوب من dotnet-ef tooling بما إن المشروع ده هو startup project — الـ design-time
+         factory الفعلي (ApplicationDbContextFactory) موجود في Infrastructure. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\BranchAudit.Application\BranchAudit.Application.csproj" />
     <ProjectReference Include="..\BranchAudit.Infrastructure\BranchAudit.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 2026-09-22: Cairo (SIL OFL — Fonts/report/OFL.txt), Arabic+Latin subsets, extracted from the
+         "Design B — emerald" client HTML template's embedded @font-face data URIs and converted
+         woff2 → ttf (QuestPDF's font loader wants ttf/otf, not woff2) — see AuditPdfService. -->
+    <None Include="Fonts\report\*.ttf;Fonts\report\OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

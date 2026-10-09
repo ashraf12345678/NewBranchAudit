@@ -1,0 +1,121 @@
+@model TicketTypesIndexViewModel
+@{
+    ViewData["Title"] = L["أنواع التذاكر"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["أنواع التذاكر"]</span>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إضافة نوع تذكرة"]</h2>
+    <form asp-controller="TicketTypes" asp-action="Create" method="post" class="flex flex-wrap gap-2">
+        <input type="text" name="name" required maxlength="200" placeholder="@L["اسم نوع تذكرة جديد"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة نوع"]</button>
+    </form>
+    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["النوع الموقوف ما بيظهرش عند إنشاء تذكرة جديدة أو اختيار نوع تذكرة لسؤال، لكن التذاكر والأسئلة القديمة بتفضل تعرض اسمه."]</p>
+    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["«نوع صيانة»: نوع واحد بس. تذاكر الزيارات من النوع ده بتتحول تلقائيًا للقسم المحدد كـ«قسم صيانة» ويتعمل لها أمر عمل؛ في التذكرة اليدوية القسم بيتختار تلقائيًا ويقدر المستخدم يغيره. التذاكر القديمة مش بتتغير."]</p>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/60%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">@L["الاسم / الاسم بالإنجليزية"]</th>
+                    <th class="p-3.5 text-start">@L["التذاكر"]</th>
+                    <th class="p-3.5 text-start">@L["الأسئلة"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["نوع صيانة"]</th>
+                    <th class="p-3.5 text-start">@L["إجراءات"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var t in Model.Types)
+                {
+                    <tr>
+                        <td class="p-3.5">
+                            <form asp-controller="TicketTypes" asp-action="Update" asp-route-id="@t.Id" method="post" class="flex items-center gap-2 flex-wrap">
+                                <input type="text" name="name" value="@t.Name" required maxlength="200"
+                                       class="bg-transparent border-0 border-b border-transparent hover:border-[rgb(var(--rgb-border-strong))] focus:border-[rgb(var(--rgb-accent))] focus:outline-none text-xs font-bold text-[rgb(var(--rgb-text-heading))] px-1 py-0.5 min-w-[140px]" />
+                                <input type="text" name="nameEn" value="@t.NameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
+                                       class="bg-transparent border-0 border-b border-transparent hover:border-[rgb(var(--rgb-border-strong))] focus:border-[rgb(var(--rgb-accent))] focus:outline-none text-xs text-[rgb(var(--rgb-text-muted))] px-1 py-0.5 min-w-[140px]" />
+                                <button type="submit" title="@L["حفظ الاسم"]" class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-accent-text))]">
+                                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </form>
+                        </td>
+                        <td class="p-3.5 font-mono">@t.TicketsCount</td>
+                        <td class="p-3.5 font-mono">@t.QuestionsCount</td>
+                        <td class="p-3.5">
+                            @if (t.IsActive)
+                            {
+                                <span class="badge-status status-open">@L["نشط"]</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status status-closed">@L["غير نشط"]</span>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            @* 2026-10-08: one type at most; its new tickets are routed to the maintenance department. *@
+                            <form asp-controller="TicketTypes" asp-action="ToggleMaintenance" asp-route-id="@t.Id" method="post">
+                                @if (t.IsMaintenance)
+                                {
+                                    <button type="submit" title="@L["إلغاء تحديد نوع الصيانة"]" class="badge-status status-open inline-flex items-center gap-1">
+                                        <i data-lucide="wrench" class="w-3 h-3"></i> @L["نوع صيانة"]
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="inline-flex items-center gap-1 text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-accent-text))] font-bold">
+                                        <i data-lucide="wrench" class="w-3.5 h-3.5"></i> @L["تحديد كنوع صيانة"]
+                                    </button>
+                                }
+                            </form>
+                        </td>
+                        <td class="p-3.5">
+                            <form asp-controller="TicketTypes" asp-action="ToggleActive" asp-route-id="@t.Id" method="post">
+                                @if (t.IsActive)
+                                {
+                                    <button type="submit" class="inline-flex items-center gap-1 text-[rgb(var(--rgb-danger-text))] hover:opacity-80 font-bold">
+                                        <i data-lucide="ban" class="w-3.5 h-3.5"></i> @L["إيقاف"]
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="submit" class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))] hover:opacity-80 font-bold">
+                                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> @L["تفعيل"]
+                                    </button>
+                                }
+                            </form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Types.Any())
+                {
+                    <tr><td colspan="6" class="p-4 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد أنواع تذاكر بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

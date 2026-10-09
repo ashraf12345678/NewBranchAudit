@@ -1,0 +1,28 @@
+@model QualityManagerDashboardViewModel
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@*
+    2026-09-30: the period filter of the QM dashboard. It drives only the compliance card and the
+    top-violations card. The links still work as plain GETs; the dashboard script intercepts them
+    and swaps [data-qm-part] elements from DashboardController.QualityPart instead of reloading.
+*@
+@{
+    var rangeLabels = new (string Key, string Label)[]
+    {
+        (QualityDashboardRanges.Today, L["اليوم"].Value),
+        (QualityDashboardRanges.Week, L["الأسبوع"].Value),
+        (QualityDashboardRanges.Month, L["30 يوم"].Value),
+        (QualityDashboardRanges.Quarter, L["الربع"].Value)
+    };
+}
+@* 2026-09-30: pill tabs styled by .topbar-tabs/.topbar-tab (site.css). Briefly lived in the top bar; back in the page header. *@
+<div data-qm-part="range" class="topbar-tabs" role="group"
+     aria-label="@L["مدة مؤشر الامتثال وأكثر المخالفات"]" title="@L["مدة مؤشر الامتثال وأكثر المخالفات"]">
+    @foreach (var r in rangeLabels)
+    {
+        var active = r.Key == Model.Range;
+        <a asp-controller="Dashboard" asp-action="Index" asp-route-range="@r.Key" asp-route-city="@Model.City"
+           data-qm-filter="range" data-qm-value="@r.Key"
+           class="topbar-tab @(active ? "on" : null)"
+           aria-current="@(active ? "true" : null)">@r.Label</a>
+    }
+</div>

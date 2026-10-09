@@ -1,0 +1,38 @@
+@model List<WorkOrderRow>
+@* 2026-10-06 (phase 3): compact work-order history (all stages) — branch «سجل الصيانة» tab and asset details. *@
+<table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+    <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+        <tr>
+            <th class="p-3 text-start">#</th>
+            <th class="p-3 text-start">@L["أمر العمل"]</th>
+            <th class="p-3 text-start">@L["الأولوية"]</th>
+            <th class="p-3 text-start">@L["المرحلة"]</th>
+            <th class="p-3 text-start">@L["المنفّذ"]</th>
+            <th class="p-3 text-start">@L["التاريخ"]</th>
+        </tr>
+    </thead>
+    <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+        @foreach (var r in Model)
+        {
+            var stageTone = MaintenanceText.StageTone(r.Stage);
+            var priorityTone = MaintenanceText.PriorityTone(r.Priority);
+            <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                <td class="p-3 font-mono"><a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@r.Id" class="no-underline text-[rgb(var(--rgb-accent-text))]">#@r.TicketId</a></td>
+                <td class="p-3">
+                    <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@r.Id" class="no-underline font-bold text-[rgb(var(--rgb-text-heading))] hover:text-[rgb(var(--rgb-accent-text))]">@r.Title</a>
+                    <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">
+                        @(r.CategoryName ?? L["غير مصنف"].Value) · @if (r.AssetLabel is not null) { <span dir="ltr" class="inline-block">@r.AssetLabel</span> } else { <span>@L["غير مرتبط بأصل"]</span> }
+                    </div>
+                </td>
+                <td class="p-3 font-semibold" style="color: rgb(var(@priorityTone))">@MaintenanceText.PriorityLabel(r.Priority)</td>
+                <td class="p-3"><span class="rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap" style="background: rgb(var(@stageTone) / 15%); color: rgb(var(@stageTone))">@MaintenanceText.StageChip(r.Stage)</span></td>
+                <td class="p-3">@(r.ExecutorName ?? "—")</td>
+                <td class="p-3 font-mono whitespace-nowrap">@AppClock.ToBusinessTime(r.CreatedAt).ToString("yyyy-MM-dd")</td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr><td colspan="6" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد أوامر عمل."]</td></tr>
+        }
+    </tbody>
+</table>

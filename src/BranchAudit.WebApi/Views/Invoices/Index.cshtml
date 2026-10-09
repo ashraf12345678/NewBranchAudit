@@ -1,0 +1,71 @@
+@model InvoicesViewModel
+@{
+    ViewData["Title"] = L["الفواتير"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الفواتير"]</span>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-medium">@L["عدد الفواتير"]</div>
+        <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@Model.Invoices.Count</div>
+    </div>
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-medium">@L["إجمالي المبالغ"]</div>
+        <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1 font-mono">@Model.TotalAmount.ToString("N2")</div>
+    </div>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["كل الفواتير"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} فاتورة", Model.Invoices.Count]</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">@L["التذكرة"]</th>
+                    <th class="p-3.5 text-start">@L["الفرع"]</th>
+                    <th class="p-3.5 text-start">@L["المبلغ"]</th>
+                    <th class="p-3.5 text-start">@L["الصورة"]</th>
+                    <th class="p-3.5 text-start">@L["بواسطة"]</th>
+                    <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var inv in Model.Invoices)
+                {
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                        <td class="p-3.5">
+                            <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@inv.TicketId"
+                               class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline hover:underline">
+                                #@inv.TicketId — @inv.TicketTypeName
+                            </a>
+                        </td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@inv.BranchName</td>
+                        <td class="p-3.5 font-mono font-bold text-[rgb(var(--rgb-text-heading))]">@inv.Amount.ToString("N2")</td>
+                        <td class="p-3.5">
+                            <a href="@inv.ImageUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-group="invoices"
+                               data-lightbox-caption="#@inv.TicketId — @inv.TicketTypeName · @inv.BranchName · @inv.Amount.ToString("N2") · @inv.CreatedAt.ToString("yyyy-MM-dd")" class="block w-12 h-12 rounded-lg overflow-hidden border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/50%)] transition">
+                                <img src="@inv.ImageUrl" alt="@L["صورة الفاتورة"]" class="w-full h-full object-cover" />
+                            </a>
+                        </td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@inv.CreatedByName</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@inv.CreatedAt.ToString("yyyy-MM-dd")</td>
+                    </tr>
+                }
+                @if (!Model.Invoices.Any())
+                {
+                    <tr><td colspan="6" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد فواتير مسجلة بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

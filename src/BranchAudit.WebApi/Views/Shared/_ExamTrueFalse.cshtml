@@ -1,0 +1,15 @@
+@model ExamPartView
+@*
+    2026-10-02 (v2): the صح / خطأ pair of one TrueFalse part (exam page). Options[0] = «صح», Options[1] = «خطأ»
+    (true/false options are never shuffled). No answer key here — see Exam.cshtml.
+*@
+<div class="as-ex-tfpair" role="radiogroup">
+    @for (var k = 0; k < Model.Options.Count; k++)
+    {
+        var o = Model.Options[k];
+        <label class="as-ex-tf @(k == 0 ? "yes" : "no") @(o.IsSelected ? "on" : null)">
+            <input type="radio" name="p-@Model.Id" value="@o.Id" checked="@o.IsSelected" class="sr-only" data-opt />
+            <i data-lucide="@(k == 0 ? "check" : "x")" class="w-4 h-4"></i><span>@o.Text</span>
+        </label>
+    }
+</div>

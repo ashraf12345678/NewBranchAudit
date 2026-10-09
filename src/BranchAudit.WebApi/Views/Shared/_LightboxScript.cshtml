@@ -1,0 +1,10 @@
+@* 2026-10-08: the site-wide image lightbox (wwwroot/js/lightbox.js + css/lightbox.css), included by
+   _Layout and _ExamLayout. Labels are passed as data-* so the JS stays a static file. Any image
+   thumbnail/link opts in with data-lightbox (+ data-lightbox-group / data-lightbox-caption). *@
+<script src="~/js/lightbox.js" asp-append-version="true"
+        data-text-dialog="@L["عارض الصور"]"
+        data-text-close="@L["إغلاق"]"
+        data-text-prev="@L["الصورة السابقة"]"
+        data-text-next="@L["الصورة التالية"]"
+        data-text-original="@L["فتح الأصل"]"
+        data-text-error="@L["تعذّر تحميل الصورة"]"></script>

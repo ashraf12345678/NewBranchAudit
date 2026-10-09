@@ -4,13 +4,13 @@
    rejection reason server-side so the Handler (BranchManager) knows what to fix. 2026-09-15,
    part of the resolve/validate split (see _CloseTicketModal.cshtml for the Handler's "حل
    التذكرة" popup and the "اعتماد الإغلاق" button for the Validator's Approve action). *@
-<div id="reject-ticket-overlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeRejectTicketModal()">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()">
+<div id="reject-ticket-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeRejectTicketModal()">
+    <div class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4" onclick="event.stopPropagation()">
         <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                <i data-lucide="rotate-ccw" class="w-4 h-4 text-amber-400"></i> رفض الحل وإعادة فتح التذكرة
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-[rgb(var(--rgb-warning-text))]"></i> @L["رفض الحل وإعادة فتح التذكرة"]
             </h3>
-            <button type="button" onclick="closeRejectTicketModal()" class="text-slate-500 hover:text-white transition">
+            <button type="button" onclick="closeRejectTicketModal()" class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-text-heading))] transition">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
@@ -20,19 +20,19 @@
             <input type="hidden" id="reject-ticket-id-input" name="ticketId" value="" />
 
             <div>
-                <label class="block text-xs font-bold text-slate-400 mb-1.5">سبب رفض الحل <span class="text-red-400">*</span></label>
-                <textarea name="rejectionReason" required rows="4" placeholder="اشرح ليه الحل مش كافي أو محتاج تعديل..."
-                          class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500"></textarea>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["سبب رفض الحل"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                <textarea name="rejectionReason" required rows="4" placeholder="@L["اشرح ليه الحل مش كافي أو محتاج تعديل..."]"
+                          class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-warning))]"></textarea>
             </div>
 
-            <p class="text-[11px] text-slate-500">التذكرة هترجع لمدير الفرع بحالة "أعيد فتحها" مع سبب الرفض ده.</p>
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التذكرة هترجع لمدير الفرع بحالة \"أعيد فتحها\" مع سبب الرفض ده."]</p>
 
             <div class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onclick="closeRejectTicketModal()"
-                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition">إلغاء</button>
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
                 <button type="submit"
-                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white transition flex items-center gap-1.5">
-                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> تأكيد الرفض
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-warning-600))] hover:bg-[rgb(var(--rgb-warning))] text-white transition flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> @L["تأكيد الرفض"]
                 </button>
             </div>
         </form>

@@ -1,0 +1,339 @@
+@model ExamResultViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-02: result body — shared by the taker's MyAssessments/Result and the Quality Manager's read-only
+    AssessmentResults/Attempt. v2 (docs/design/assessments/question-types/7-result-sections.png): hero ring
+    with «X من Y» + pass mark + band pill, red-line alert card (with the auto training task), «الدرجات حسب
+    القسم», «مستوى التقييم» (all bands, mine tagged «مستواك»), «تعليق مدير الجودة», and the answer review
+    per part (auto parts: إجابتك / الصح; written: rubric points + model answer). Written text is plain text:
+    Razor encodes it, whitespace-pre-line keeps the line breaks.
+    Not released (or not graded): only the waiting state — the taker's model holds no score at all.
+    Confetti only on a pass, and never under prefers-reduced-motion.
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var pct = Model.ScorePercent;
+    const double R = 80, Stroke = 14;
+    var circ = 2 * Math.PI * R;
+    var dash = Math.Max(circ * (double)Math.Clamp(pct, 0, 100) / 100, 0.01);
+    var me = !Model.IsManagerView;
+    var graded = Model.Status is AssessmentAttemptStatus.Graded or AssessmentAttemptStatus.Released;
+    var showScore = Model.IsReleased && graded;
+    string SecVar(ResultSectionRow s) => s.RedLineFailed || !s.MetMinimum ? "--rgb-danger" : s.Percent >= 85 ? "--rgb-success" : s.Percent >= Model.PassingPercent ? "--rgb-info" : "--rgb-warning";
+    string P(decimal v) => AssessmentLabels.Points(v);
+}
+
+<div class="as-result @(showScore || Model.ShowReview ? "with-review" : null)">
+    @* ---------------- side: hero + comment ---------------- *@
+    <div class="as-result-side">
+        <section class="as-hero @(showScore ? (Model.Passed ? "pass" : "fail") : "wait")" aria-labelledby="as-hero-title">
+            @if (!showScore)
+            {
+                <span class="as-hero-wait" aria-hidden="true"><i data-lucide="@(Model.IsAwaitingGrading ? "pen-line" : "hourglass")" class="w-10 h-10"></i></span>
+                <h2 id="as-hero-title" class="text-xl font-black mt-4">
+                    @(Model.IsAwaitingGrading ? (me ? L["اتسلّم — بانتظار التصحيح"] : L["بانتظار التصحيح اليدوي"]) : L["نتيجتك بانتظار اعتماد مدير الجودة"])
+                </h2>
+                <p class="text-sm as-sum-muted mt-2">
+                    @(Model.IsAwaitingGrading ? L["فيه إجابات مكتوبة بيصححها مدير الجودة. هيوصلك إشعار أول ما النتيجة تطلع."] : L["اتسلّم الاختبار. هيوصلك إشعار أول ما النتيجة تتعتمد."])
+                </p>
+                @if (!me && Model.IsAwaitingGrading)
+                {
+                    <a asp-controller="AssessmentResults" asp-action="Grade" asp-route-id="@Model.AttemptId" class="as-home-btn no-underline"><i data-lucide="pen-line" class="w-4 h-4"></i> @L["صحّح"]</a>
+                }
+            }
+            else
+            {
+                @if (Model.Passed)
+                {
+                    <div class="as-confetti" aria-hidden="true">@for (var i = 0; i < 12; i++) { <i style="--i:@i"></i> }</div>
+                }
+                <div class="as-ring" role="img" aria-label="@L["الدرجة {0}%", pct.ToString("0.#", inv)]">
+                    <svg viewBox="0 0 200 200" aria-hidden="true">
+                        <circle cx="100" cy="100" r="@R.ToString(inv)" class="as-ring-track" stroke-width="@Stroke.ToString(inv)" />
+                        @if (pct > 0)
+                        {
+                            <circle cx="100" cy="100" r="@R.ToString(inv)" class="as-ring-arc" stroke-width="@Stroke.ToString(inv)" stroke-linecap="round"
+                                    stroke-dasharray="@dash.ToString("0.###", inv) @circ.ToString("0.###", inv)" transform="rotate(-90 100 100)" />
+                        }
+                    </svg>
+                    <span class="as-ring-value" dir="ltr">@pct.ToString("0.#", inv)</span>
+                </div>
+                <p class="text-2xl font-black mt-3"><span dir="ltr" class="inline-block">@P(Model.TotalPoints)</span> <span class="text-base as-sum-muted">@L["من {0}", P(Model.MaxPoints)]</span></p>
+                <p class="text-sm as-sum-muted mt-1">@L["درجة النجاح {0}%", Model.PassingPercent]</p>
+                <h2 id="as-hero-title" class="text-lg font-black mt-3">
+                    @if (Model.Passed)
+                    {
+                        @(me ? L["مبروك يا {0}", Model.TakerFirstName] : L["{0} نجح", Model.TakerName]) <span aria-hidden="true">🎉</span>
+                    }
+                    else
+                    {
+                        @(me ? L["للأسف ماعدّيتش المرة دي"] : L["{0} ماعدّاش", Model.TakerName])
+                    }
+                </h2>
+                @if (Model.BandLabel is not null)
+                {
+                    <span class="as-band-pill" style="--tone: var(@AssessmentLabels.ToneVar(Model.BandTone))">
+                        <i data-lucide="award" class="w-4 h-4"></i> @Model.BandLabel@(Model.BandRequiresRetake ? " — " + L["محتاج تدريب"].Value : "")
+                    </span>
+                }
+                else
+                {
+                    <span class="as-hero-pill"><i data-lucide="@(Model.Passed ? "check" : "x")" class="w-4 h-4"></i> @(Model.Passed ? L["ناجح"] : L["راسب"])</span>
+                }
+                @if (Model.AutoSubmitted)
+                {
+                    <p class="text-xs as-sum-muted mt-2 flex items-center justify-center gap-1"><i data-lucide="timer-off" class="w-3.5 h-3.5"></i> @L["اتسلّم تلقائيًا لما الوقت خلص"]</p>
+                }
+                <div class="grid grid-cols-3 gap-3 mt-5">
+                    <div class="as-hero-tile"><b dir="ltr">@Model.CorrectCount/@Model.TotalCount</b><span>@L["أسئلة بالدرجة الكاملة"]</span></div>
+                    <div class="as-hero-tile"><b dir="ltr">@Model.Duration</b><span>@L["الوقت"]</span></div>
+                    <div class="as-hero-tile"><b dir="ltr">@Model.AttemptNumber/@Model.MaxAttempts</b><span>@L["المحاولة"]</span></div>
+                </div>
+            }
+
+            @if (me && !Model.Passed && Model.HasAttemptsLeft && showScore)
+            {
+                <div class="mt-5">
+                    @if (Model.CanRetry)
+                    {
+                        <a asp-controller="MyAssessments" asp-action="Exam" asp-route-id="@Model.AssignmentId" class="as-home-btn !mt-0 no-underline"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة المحاولة"]</a>
+                    }
+                    else if (Model.RetryBlockedReason is not null)
+                    {
+                        <div class="as-home-btn waiting !mt-0"><i data-lucide="clock" class="w-4 h-4"></i> @Model.RetryBlockedReason</div>
+                    }
+                </div>
+            }
+        </section>
+
+        @if (showScore && !string.IsNullOrWhiteSpace(Model.GraderComment))
+        {
+            <section class="bh-card" aria-labelledby="as-comment-title">
+                <h2 id="as-comment-title" class="bh-card-title mb-3"><i data-lucide="pen-line" class="w-4 h-4"></i> @L["تعليق مدير الجودة"]</h2>
+                <div class="as-comment">
+                    <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 text-[rgb(var(--rgb-warning-text))]"></i>
+                    <p class="whitespace-pre-line">@Model.GraderComment</p>
+                </div>
+                @if (Model.GraderName is not null)
+                {
+                    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-2">@L["اتصحح بواسطة {0}", Model.GraderName]</p>
+                }
+            </section>
+        }
+    </div>
+
+    @* ---------------- main: red line, sections, bands, review ---------------- *@
+    @if (showScore || Model.ShowReview)
+    {
+        <div class="space-y-5 min-w-0">
+            @if (showScore && Model.RedLines.Count > 0)
+            {
+                <section class="as-redline-alert" aria-labelledby="as-rl-title">
+                    <h2 id="as-rl-title" class="flex items-center gap-2 font-black"><i data-lucide="siren" class="w-5 h-5"></i> @L["إخفاق في سؤال خط أحمر"]</h2>
+                    <ul class="mt-3 space-y-2 text-sm leading-relaxed">
+                        @foreach (var r in Model.RedLines)
+                        {
+                            <li>
+                                <span dir="ltr" class="inline-block font-bold">@r.Reference</span>@if (r.Label is not null) { <text> (@r.Label)</text> }: @r.Title
+                                @if (r.YourAnswer is not null || r.CorrectAnswer is not null)
+                                {
+                                    <span class="opacity-90"> — @(me ? L["اخترت"] : L["اختار"]) «@(r.YourAnswer ?? L["ما جاوبش"].Value)»@if (r.CorrectAnswer is not null) { <text> @L["والصح"] «@r.CorrectAnswer»</text> }.</span>
+                                }
+                                <span class="opacity-90"> @L["ده بيعتبر عدم اجتياز لقسم «{0}».", r.SectionName]</span>
+                            </li>
+                        }
+                    </ul>
+                    @if (Model.TrainingTaskId is int taskId)
+                    {
+                        <p class="mt-3 text-sm">
+                            @L["واتعملك تلقائيًا"]
+                            <a asp-controller="Tasks" asp-action="Details" asp-route-id="@taskId" class="font-black text-[rgb(var(--rgb-accent-text))] no-underline">@L["مهمة تدريب"] ←</a>
+                        </p>
+                    }
+                </section>
+            }
+            else if (showScore && Model.TrainingTaskId is int taskId2)
+            {
+                <div class="alert-box alert-warning flex flex-wrap items-center gap-2">
+                    <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+                    @L["المستوى ده محتاج تدريب قبل إعادة الاختبار —"]
+                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@taskId2" class="font-black no-underline">@L["مهمة التدريب"] ←</a>
+                </div>
+            }
+
+            @if (showScore && Model.Sections.Count > 0)
+            {
+                <section class="bh-card" aria-labelledby="as-sec-title">
+                    <h2 id="as-sec-title" class="bh-card-title mb-4"><i data-lucide="layers" class="w-4 h-4"></i> @L["الدرجات حسب القسم"]</h2>
+                    <ul class="space-y-4">
+                        @for (var i = 0; i < Model.Sections.Count; i++)
+                        {
+                            var s = Model.Sections[i];
+                            <li style="--i:@i; --st: var(@SecVar(s))">
+                                <div class="flex items-center justify-between gap-2 text-sm">
+                                    <span class="font-bold text-[rgb(var(--rgb-text-heading))] min-w-0 truncate">@s.Name</span>
+                                    <span class="flex items-center gap-2 shrink-0 text-xs">
+                                        @if (s.RedLineFailed)
+                                        {
+                                            <span class="as-badge" style="--tone: var(--rgb-danger)"><i data-lucide="siren" class="w-3 h-3"></i> @L["خط أحمر"]</span>
+                                        }
+                                        else if (!s.MetMinimum)
+                                        {
+                                            <span class="as-badge" style="--tone: var(--rgb-danger)">@L["أقل من الحد ({0}%)", s.PassPercent!]</span>
+                                        }
+                                        <b class="text-[rgb(var(--st))]">@L["{0} من {1}", P(s.Score), P(s.MaxPoints)]</b>
+                                    </span>
+                                </div>
+                                <div class="bh-bar mt-2"><span style="width: @Math.Clamp(s.Percent, 0, 100).ToString(inv)%"></span></div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (showScore && Model.Bands.Count > 0)
+            {
+                <section class="bh-card" aria-labelledby="as-band-title">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h2 id="as-band-title" class="bh-card-title"><i data-lucide="award" class="w-4 h-4"></i> @L["مستوى التقييم"]</h2>
+                        <span class="as-badge" style="--tone: var(--rgb-text-faint)">@L["حسب سياسة الشركة"]</span>
+                    </div>
+                    <div class="as-bands">
+                        @foreach (var b in Model.Bands)
+                        {
+                            <div class="as-band-card @(b.IsMine ? "mine" : null)" style="--tone: var(@AssessmentLabels.ToneVar(b.Tone))">
+                                @if (b.IsMine) { <span class="as-band-mine">@(me ? L["مستواك"] : L["مستواه"])</span> }
+                                <div class="text-xs text-[rgb(var(--rgb-text-muted))]" dir="ltr">@(b.MinPercent == 0 ? L["أقل من {0}", b.MaxPercent + 1].Value : $"{b.MinPercent} – {b.MaxPercent}")</div>
+                                <div class="text-lg font-black text-[rgb(var(--tone))] mt-1">@b.Label</div>
+                                @if (b.Description is not null) { <div class="text-xs text-[rgb(var(--rgb-text-muted))] mt-2">@b.Description</div> }
+                            </div>
+                        }
+                    </div>
+                    <p class="text-xs text-[rgb(var(--rgb-text-faint))] mt-3">@L["لو فيه إخفاق في خط أحمر، المستوى بينزل تلقائيًا لأقل مستوى محتاج إعادة مهما كانت الدرجة."]</p>
+                </section>
+            }
+
+            @if (Model.ShowReview && Model.Review.Count > 0 && (showScore || !me))
+            {
+                var showWrongFirst = graded && Model.WrongCount > 0;
+                <section class="bh-card as-review" aria-labelledby="as-rev-title" data-review data-filter="@(showWrongFirst ? "wrong" : "all")">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <h2 id="as-rev-title" class="bh-card-title">
+                            <i data-lucide="eye" class="w-4 h-4"></i> @L["مراجعة الإجابات"]
+                            @if (graded && Model.WrongCount > 0)
+                            {
+                                <span class="as-badge" style="--tone: var(--rgb-danger)">@L["{0} أسئلة مش كاملة", Model.WrongCount]</span>
+                            }
+                        </h2>
+                        @if (graded)
+                        {
+                            <div class="as-tabs" role="tablist">
+                                <button type="button" role="tab" class="as-tab @(showWrongFirst ? "on" : null)" data-review-tab="wrong" aria-selected="@(showWrongFirst ? "true" : "false")">@L["الغلط بس"]</button>
+                                <button type="button" role="tab" class="as-tab @(showWrongFirst ? null : "on")" data-review-tab="all" aria-selected="@(showWrongFirst ? "false" : "true")">@L["كل الأسئلة"]</button>
+                            </div>
+                        }
+                    </div>
+                    @if (graded && Model.WrongCount == 0)
+                    {
+                        <div class="bh-empty !py-3" data-review-empty>@L["كل إجاباتك صح 👏"]</div>
+                    }
+                    <ol class="space-y-4">
+                        @foreach (var r in Model.Review)
+                        {
+                            <li class="as-rev-item @(r.IsFull ? "correct" : "wrong")">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-start gap-2 min-w-0">
+                                        <span class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] mt-1 shrink-0" dir="ltr">@r.Reference</span>
+                                        <h3 class="text-sm sm:text-base font-black text-[rgb(var(--rgb-text-heading))] leading-relaxed whitespace-pre-line">@r.Stem</h3>
+                                    </div>
+                                    @if (graded)
+                                    {
+                                        <span class="as-ex-points small shrink-0" dir="ltr">@P(r.Awarded)/@P(r.Points)</span>
+                                    }
+                                </div>
+                                @if (r.ImageUrl is not null)
+                                {
+                                    <img src="@r.ImageUrl" alt="@r.Reference" data-lightbox data-lightbox-caption="@r.Reference · @r.Stem" tabindex="0" role="button" loading="lazy" class="mt-3 max-h-40 rounded-lg border border-[rgb(var(--rgb-border))]" />
+                                }
+                                @foreach (var p in r.Parts)
+                                {
+                                    <div class="@(r.Parts.Count > 1 ? "as-rev-part" : null)">
+                                        @if (r.Parts.Count > 1 || !string.IsNullOrWhiteSpace(p.Prompt))
+                                        {
+                                            <div class="flex items-start justify-between gap-2 mt-3 text-sm">
+                                                <span class="font-bold text-[rgb(var(--rgb-text-secondary))] whitespace-pre-line">
+                                                    @if (p.Label is not null) { <span class="as-ex-label small">@p.Label</span> }
+                                                    @p.Prompt
+                                                    @if (p.RedLineFailed) { <span class="as-badge ms-1" style="--tone: var(--rgb-danger)">@L["خط أحمر"]</span> }
+                                                </span>
+                                                @if (graded && r.Parts.Count > 1) { <span class="text-xs text-[rgb(var(--rgb-text-faint))] shrink-0" dir="ltr">@P(p.Awarded)/@P(p.Points)</span> }
+                                            </div>
+                                        }
+                                        @if (p.Type is not (AssessmentPartType.Written))
+                                        {
+                                            <div class="as-rev-line @(p.Type == AssessmentPartType.ChoiceWithJustification ? (p.ChoiceAwarded >= p.ChoicePoints ? "ok" : "bad") : p.IsFull ? "ok" : "bad")">
+                                                <i data-lucide="@((p.Type == AssessmentPartType.ChoiceWithJustification ? p.ChoiceAwarded >= p.ChoicePoints : p.IsFull) ? "check" : "x")" class="w-4 h-4 shrink-0"></i>
+                                                <span>@(me ? L["إجابتك:"] : L["إجابته:"]) @(p.YourAnswer ?? L["ما جاوبش"].Value)</span>
+                                            </div>
+                                            @if (p.CorrectAnswer is not null && p.YourAnswer != p.CorrectAnswer)
+                                            {
+                                                <div class="as-rev-line ok"><i data-lucide="check" class="w-4 h-4 shrink-0"></i><span>@L["الصح:"] @p.CorrectAnswer</span></div>
+                                            }
+                                        }
+                                        @if (p.Type is AssessmentPartType.Written or AssessmentPartType.ChoiceWithJustification)
+                                        {
+                                            <div class="as-rev-written">
+                                                <div class="text-[11px] font-bold text-[rgb(var(--rgb-info-text))] mb-1">@(me ? L["إجابتك المكتوبة"] : L["إجابة المدير"])</div>
+                                                <p class="whitespace-pre-line">@(string.IsNullOrWhiteSpace(p.WrittenText) ? L["(لم يجب)"].Value : p.WrittenText)</p>
+                                            </div>
+                                            @if (graded && p.Rubric.Count > 0)
+                                            {
+                                                <ul class="mt-2 space-y-1.5 text-xs">
+                                                    @foreach (var item in p.Rubric)
+                                                    {
+                                                        <li class="flex items-start justify-between gap-2">
+                                                            <span class="text-[rgb(var(--rgb-text-secondary))]">@item.Text@if (item.ModelAnswer is not null) { <span class="block text-[rgb(var(--rgb-text-faint))]">@item.ModelAnswer</span> }</span>
+                                                            <b class="shrink-0 @(item.Awarded >= item.Points ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-warning-text))]")" dir="ltr">@P(item.Awarded)/@P(item.Points)</b>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+                                            @if (p.ModelAnswer is not null)
+                                            {
+                                                <div class="as-rev-model">
+                                                    <div class="text-[11px] font-bold text-[rgb(var(--rgb-accent-text))] mb-1">@L["نموذج الإجابة"]</div>
+                                                    <p class="whitespace-pre-line">@p.ModelAnswer</p>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(r.Explanation))
+                                {
+                                    <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-3 flex items-start gap-1.5 leading-relaxed">
+                                        <i data-lucide="lightbulb" class="w-3.5 h-3.5 shrink-0 mt-0.5 text-[rgb(var(--rgb-warning-text))]"></i> @r.Explanation
+                                    </p>
+                                }
+                            </li>
+                        }
+                    </ol>
+                </section>
+                <script>
+                    (function () {
+                        var box = document.querySelector('[data-review]');
+                        if (!box) return;
+                        box.querySelectorAll('[data-review-tab]').forEach(function (b) {
+                            b.addEventListener('click', function () {
+                                box.dataset.filter = b.dataset.reviewTab;
+                                box.querySelectorAll('[data-review-tab]').forEach(function (x) {
+                                    var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false');
+                                });
+                            });
+                        });
+                    })();
+                </script>
+            }
+        </div>
+    }
+</div>

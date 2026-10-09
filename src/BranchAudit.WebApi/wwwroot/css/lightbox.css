@@ -1,0 +1,169 @@
+/* 2026-10-08: site-wide image lightbox (wwwroot/js/lightbox.js). The viewer is always dark — a photo
+   viewer reads best on a dark backdrop in both themes; only the accent ring follows the theme tokens. */
+
+[data-lightbox] { cursor: zoom-in; }
+img[data-lightbox]:focus-visible,
+a[data-lightbox]:focus-visible {
+    outline: 2px solid rgb(var(--rgb-accent, 16 185 129));
+    outline-offset: 2px;
+}
+
+.lbx {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    background: rgb(0 0 0 / 92%);
+    color: #f5f5f5;
+    opacity: 0;
+    transition: opacity .18s ease;
+    -webkit-user-select: none;
+    user-select: none;
+    overscroll-behavior: contain;
+}
+.lbx[hidden] { display: none; }
+.lbx.lbx-on { opacity: 1; }
+
+.lbx-top {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem;
+    padding-top: max(.75rem, env(safe-area-inset-top));
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+}
+.lbx-spacer { flex: 1; }
+.lbx-counter {
+    font-size: .875rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: .25rem .65rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 10%);
+}
+.lbx-counter[hidden] { display: none; }
+.lbx-original {
+    font-size: .8rem;
+    font-weight: 600;
+    color: #e5e5e5;
+    text-decoration: none;
+    padding: .35rem .75rem;
+    border-radius: .6rem;
+    border: 1px solid rgb(255 255 255 / 22%);
+}
+.lbx-original:hover { background: rgb(255 255 255 / 10%); color: #fff; }
+
+.lbx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    border: 0;
+    color: #fff;
+    background: rgb(255 255 255 / 12%);
+    cursor: pointer;
+    transition: background .15s ease;
+}
+.lbx-btn:hover { background: rgb(255 255 255 / 22%); }
+.lbx-btn:focus-visible,
+.lbx-original:focus-visible {
+    outline: 2px solid rgb(var(--rgb-accent, 16 185 129));
+    outline-offset: 2px;
+}
+.lbx-btn[hidden] { display: none; }
+
+.lbx-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: none; /* pinch/swipe are handled by lightbox.js pointer events */
+}
+.lbx-img {
+    max-width: calc(100% - 2rem);
+    max-height: calc(100% - 1rem);
+    object-fit: contain;
+    transform-origin: center center;
+    will-change: transform;
+    cursor: zoom-in;
+    visibility: hidden;
+    -webkit-user-drag: none;
+}
+.lbx-img.lbx-anim { transition: transform .2s ease; }
+.lbx.lbx-loaded .lbx-img { visibility: visible; }
+.lbx.lbx-zoomed .lbx-img { cursor: grab; }
+.lbx.lbx-zoomed .lbx-img:active { cursor: grabbing; }
+
+.lbx-spinner {
+    position: absolute;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    border: 3px solid rgb(255 255 255 / 20%);
+    border-top-color: #fff;
+    animation: lbx-spin .8s linear infinite;
+    display: none;
+}
+.lbx.lbx-loading .lbx-spinner { display: block; }
+@keyframes lbx-spin { to { transform: rotate(360deg); } }
+
+.lbx-error {
+    position: absolute;
+    display: none;
+    padding: .75rem 1rem;
+    border-radius: .75rem;
+    background: rgb(220 38 38 / 25%);
+    border: 1px solid rgb(248 113 113 / 50%);
+    color: #fecaca;
+    font-size: .875rem;
+    font-weight: 600;
+}
+.lbx.lbx-failed .lbx-error { display: block; }
+
+/* Arrows: prev at the inline-start edge, next at inline-end (so in RTL next sits on the left). */
+.lbx-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    width: 3rem;
+    height: 3rem;
+}
+.lbx-prev { inset-inline-start: .75rem; }
+.lbx-next { inset-inline-end: .75rem; }
+.lbx[dir="rtl"] .lbx-nav svg { transform: scaleX(-1); }
+.lbx.lbx-zoomed .lbx-nav { opacity: .35; }
+
+.lbx-caption {
+    flex-shrink: 0;
+    text-align: center;
+    font-size: .875rem;
+    line-height: 1.6;
+    color: #e5e5e5;
+    padding: .6rem 1rem;
+    padding-bottom: max(.9rem, env(safe-area-inset-bottom));
+    max-height: 7.5rem;
+    overflow-y: auto;
+    position: relative;
+    z-index: 2;
+}
+.lbx-caption[hidden] { display: none; }
+
+@media (max-width: 640px) {
+    .lbx-nav { width: 2.5rem; height: 2.5rem; background: rgb(0 0 0 / 45%); }
+    .lbx-prev { inset-inline-start: .35rem; }
+    .lbx-next { inset-inline-end: .35rem; }
+    .lbx-img { max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lbx, .lbx-img.lbx-anim { transition: none; }
+}

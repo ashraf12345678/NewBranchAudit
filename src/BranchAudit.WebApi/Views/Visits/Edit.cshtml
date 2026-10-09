@@ -1,0 +1,88 @@
+@model VisitEditViewModel
+@{
+    ViewData["Title"] = L["تعديل الزيارة"].Value;
+}
+@functions {
+    string RecurrenceLabel(string recurrenceType) => recurrenceType switch
+    {
+        "Weekly" => L["أسبوعي"],
+        "Monthly" => L["شهري"],
+        _ => L["مرة واحدة"]
+    };
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <a asp-controller="Visits" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["الزيارات"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["تعديل زيارة"]</span>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4 max-w-2xl">
+    <div>
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["تعديل الزيارة"]</h2>
+        <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">
+            @L["النوع الحالي:"] <span class="badge-status status-open">@RecurrenceLabel(Model.RecurrenceType)</span>
+            @L["— التكرار نفسه مش قابل للتعديل هنا؛ تعديل التاريخ بيغيّر المناسبة دي بس، من غير ما يأثر على باقي مناسبات نفس السلسلة."]
+        </p>
+    </div>
+
+    <form asp-controller="Visits" asp-action="Update" asp-route-id="@Model.VisitId" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["المشرف"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="supervisorId" required
+                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                @foreach (var s in Model.SupervisorOptions)
+                {
+                    <option value="@s.Id" selected="@(s.Id == Model.CurrentSupervisorId)">@s.FullName</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الفرع"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="branchId" required
+                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                @foreach (var b in Model.BranchOptions)
+                {
+                    <option value="@b.Id" selected="@(b.Id == Model.CurrentBranchId)">@b.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["القالب"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="templateId" required
+                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                @foreach (var t in Model.TemplateOptions)
+                {
+                    <option value="@t.Id" selected="@(t.Id == Model.CurrentTemplateId)">@t.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["التاريخ"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <input type="date" name="scheduledDate" required value="@Model.ScheduledDate.ToString("yyyy-MM-dd")"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        </div>
+        <div class="md:col-span-2 flex items-center gap-3">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i> @L["حفظ التعديلات"]
+            </button>
+            <a asp-controller="Visits" asp-action="Index" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline">@L["إلغاء"]</a>
+        </div>
+    </form>
+</div>

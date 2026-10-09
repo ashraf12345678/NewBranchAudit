@@ -1,72 +1,404 @@
 @model AdminViewModel
+@using BranchAudit.WebApi.Authorization
+@using BranchAudit.WebApi.Services
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
 @{
-    ViewData["Title"] = "لوحة الإدارة";
+    var canManageLogo = (await AuthorizationService.AuthorizeAsync(User, Policies.ManageCompanySettings)).Succeeded;
+    var canToggleRevisit = (await AuthorizationService.AuthorizeAsync(User, Policies.ToggleAuditRevisit)).Succeeded; // 2026-10-09 TEMPORARY
+    ViewData["Title"] = L["لوحة الإدارة"].Value;
 }
 
-<div class="bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/20 border border-emerald-900/40 rounded-2xl p-6 flex items-center gap-4">
-    <div class="w-12 h-12 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+<div class="bg-gradient-to-r from-[rgb(var(--rgb-surface))] via-[rgb(var(--rgb-surface))] to-[rgb(var(--rgb-accent-950)/20%)] border border-[rgb(var(--rgb-accent-900)/40%)] rounded-2xl p-6 flex items-center gap-4">
+    <div class="w-12 h-12 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
         <i data-lucide="settings" class="w-6 h-6"></i>
     </div>
     <div>
-        <h1 class="text-xl font-black text-white">لوحة الإدارة</h1>
-        <p class="text-xs text-slate-400 mt-0.5">إدارة الفروع، الموظفين، المشرفين، وقوالب الأسئلة الخاصة بالنظام</p>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["لوحة الإدارة"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["إدارة الفروع، الموظفين، المشرفين، وقوالب الأسئلة الخاصة بالنظام"]</p>
     </div>
 </div>
 
-<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+@if (Model.UnassignedBranchesCount > 0)
+{
+    <div class="alert-box alert-warning">
+        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+        <span>
+            @(Model.UnassignedBranchesCount == 1 ? L["فرع واحد بدون مدير معيّن —"] : L["{0} فروع بدون مدير معيّن —", Model.UnassignedBranchesCount])
+            <a asp-controller="Branches" asp-action="Index" class="underline font-bold">@L["افتح صفحة الفروع"]</a>
+            @L["لاختيار مدير لكل فرع (كل فرع لازم يكون له مدير)."]
+        </span>
+    </div>
+}
+
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4">
     <a asp-controller="Branches" asp-action="Index"
-       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
         <div class="flex items-center justify-between">
-            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
                 <i data-lucide="store" class="w-5 h-5"></i>
             </div>
-            <span class="text-2xl font-black text-white">@Model.TotalBranches</span>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalBranches</span>
         </div>
         <div>
-            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">إدارة الفروع</h3>
-            <p class="text-xs text-slate-400 mt-1">إضافة فروع جديدة وتعيين مدير فرع لكل فرع</p>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["إدارة الفروع"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["إضافة فروع جديدة وتعيين مدير فرع لكل فرع"]</p>
         </div>
     </a>
 
     <a asp-controller="Employees" asp-action="Index"
-       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
         <div class="flex items-center justify-between">
-            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
                 <i data-lucide="user-cog" class="w-5 h-5"></i>
             </div>
-            <span class="text-2xl font-black text-white">@Model.TotalEmployees</span>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalEmployees</span>
         </div>
         <div>
-            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">الموظفون</h3>
-            <p class="text-xs text-slate-400 mt-1">عرض جميع المستخدمين وإضافة موظف جديد بأي دور</p>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["الموظفون"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["عرض جميع المستخدمين وإضافة موظف جديد بأي دور"]</p>
         </div>
     </a>
 
     <a asp-controller="Supervisors" asp-action="Index"
-       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
         <div class="flex items-center justify-between">
-            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
                 <i data-lucide="users" class="w-5 h-5"></i>
             </div>
-            <span class="text-2xl font-black text-white">@Model.TotalSupervisors</span>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalSupervisors</span>
         </div>
         <div>
-            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">المشرفون</h3>
-            <p class="text-xs text-slate-400 mt-1">إضافة مشرفين جدد وربط كل مشرف بالفروع التي يزورها</p>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["المشرفون"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["إضافة مشرفين جدد وربط كل مشرف بالفروع التي يزورها"]</p>
         </div>
     </a>
 
     <a asp-controller="Questions" asp-action="Index"
-       class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-6 space-y-3 no-underline transition">
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
         <div class="flex items-center justify-between">
-            <div class="w-11 h-11 rounded-xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
                 <i data-lucide="list-checks" class="w-5 h-5"></i>
             </div>
-            <span class="text-2xl font-black text-white">@Model.TotalTemplates</span>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalTemplates</span>
         </div>
         <div>
-            <h3 class="text-sm font-bold text-white group-hover:text-emerald-400 transition">الأسئلة والقوالب</h3>
-            <p class="text-xs text-slate-400 mt-1">إدارة قوالب الزيارات وأقسامها وأسئلتها وأنواع التذاكر</p>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["الأسئلة والقوالب"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["إدارة قوالب الزيارات وتصنيفاتها وأسئلتها"]</p>
+        </div>
+    </a>
+
+    <a asp-controller="TicketTypes" asp-action="Index"
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
+                <i data-lucide="tags" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalTicketTypes</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["أنواع التذاكر"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["إضافة وتعديل وإيقاف أنواع التذاكر المستخدمة في الأسئلة والتذاكر"]</p>
+        </div>
+    </a>
+
+    <a asp-controller="Departments" asp-action="Index"
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
+                <i data-lucide="network" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalDepartments</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["الأقسام"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["إدارة أقسام مثل الصيانة والتشغيل وتعيين مدير لكل قسم"]</p>
+        </div>
+    </a>
+
+    <a asp-controller="Invoices" asp-action="Index"
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-6 space-y-3 no-underline transition">
+        <div class="flex items-center justify-between">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
+                <i data-lucide="receipt" class="w-5 h-5"></i>
+            </div>
+            <span class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.TotalInvoices</span>
+        </div>
+        <div>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@L["الفواتير"]</h3>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["كل الفواتير المرفوعة عند حل التذاكر"]</p>
         </div>
     </a>
 </div>
+
+@if (canManageLogo)
+{
+    @* 2026-09-26: company logo for the audit report header (live page + PDF). The preview box is
+       square like the report's logo slot and uses the same fit-contain rendering, so what you see
+       here is how it will sit in the report. *@
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+                <i data-lucide="image" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["شعار الشركة"]</h2>
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["يظهر في رأس تقرير الزيارة (الصفحة وملف PDF). PNG أو JPG أو SVG، بحد أقصى 2 ميجابايت. الشعار يظهر في دائرة تملأ المكان كله — الأفضل شعار مربع وخلفيته ملوّنة، والعناصر المهمة في النص (الأطراف ممكن تتقص مع الدائرة)."]</p>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-5 sm:items-center">
+            <div class="flex flex-col items-center gap-2 shrink-0">
+                <div id="logo-preview" class="w-24 h-24 flex items-center justify-center overflow-hidden @(Model.LogoUrl is null ? "rounded-2xl bg-[#064E3B] text-[#A7E3CB]" : "rounded-full bg-white border-2 border-[#CFE1D8]")">
+                    @if (Model.LogoUrl is not null)
+                    {
+                        <img src="@Model.LogoUrl" alt="@L["شعار الشركة الحالي"]" class="w-full h-full object-cover" />
+                    }
+                    else
+                    {
+                        <span class="text-xs font-bold text-center leading-tight">@L["شعار"]<br />@L["الشركة"]</span>
+                    }
+                </div>
+                <span id="logo-preview-label" class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@(Model.LogoUrl is null ? L["لا يوجد شعار بعد"] : L["الشعار الحالي"])</span>
+            </div>
+
+            <div class="flex-1 space-y-3">
+                <form asp-controller="CompanySettings" asp-action="UploadLogo" method="post" enctype="multipart/form-data" class="flex flex-col sm:flex-row gap-2 sm:items-center">
+                    <input id="logo-input" type="file" name="logo" required
+                           accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                           class="text-xs text-[rgb(var(--rgb-text))] file:me-3 file:rounded-lg file:border-0 file:bg-[rgb(var(--rgb-accent-600)/20%)] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[rgb(var(--rgb-accent-text))]" />
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold hover:opacity-90">@L["حفظ الشعار"]</button>
+                </form>
+                <p id="logo-size-error" class="hidden text-xs font-bold text-red-500">@L["حجم الملف أكبر من 2 ميجابايت."]</p>
+                @if (Model.LogoUrl is not null)
+                {
+                    <form asp-controller="CompanySettings" asp-action="RemoveLogo" method="post" onsubmit="return confirm(@Json.Serialize(L["حذف الشعار والرجوع لعبارة «شعار الشركة» في التقارير؟"].Value));">
+                        <button type="submit" class="text-xs font-bold text-red-500 hover:underline">@L["حذف الشعار"]</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Live preview of the chosen file before upload (fit-contain in the same square box).
+        (function () {
+            var input = document.getElementById('logo-input');
+            var box = document.getElementById('logo-preview');
+            var label = document.getElementById('logo-preview-label');
+            var sizeError = document.getElementById('logo-size-error');
+            if (!input) return;
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+                if (!file) return;
+                var tooBig = file.size > @CompanyLogoService.MaxBytes;
+                sizeError.classList.toggle('hidden', !tooBig);
+                if (tooBig) { input.value = ''; return; }
+                box.className = 'w-24 h-24 rounded-full flex items-center justify-center overflow-hidden bg-white border-2 border-[#CFE1D8]';
+                box.innerHTML = '';
+                var img = document.createElement('img');
+                img.className = 'w-full h-full object-cover';
+                img.alt = @Json.Serialize(L["معاينة الشعار"].Value);
+                img.src = URL.createObjectURL(file);
+                box.appendChild(img);
+                label.textContent = @Json.Serialize(L["معاينة (لم يُحفظ بعد)"].Value);
+            });
+        })();
+    </script>
+}
+
+@if (canManageLogo)
+{
+    @* 2026-09-26: PDF watermark. PDF only — the on-screen report never shows it. Two previews:
+       the image as uploaded, and a mini A4 page showing it the way the PDF draws it (centered,
+       saved opacity, over the content; multiply blend mimics the PDF's white knockout). *@
+    var wmOpacity = (Model.WatermarkOpacityPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+                <i data-lucide="stamp" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["علامة مائية للتقارير"]</h2>
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["تظهر في منتصف كل صفحة من ملف PDF للتقرير فقط (مش في صفحة التقرير على الموقع). PNG أو JPG أو SVG، بحد أقصى 2 ميجابايت. النظام بيخففها تلقائياً للنسبة اللي تختارها تحت، وبيشيل الخلفية البيضا والمساحات الفاضية حوالين الرسمة عشان تاخد مساحة الصفحة، من غير ما تأثر على قراءة الجداول والنصوص — فارفع الصورة بألوانها العادية (الأفضل PNG بخلفية شفافة أو SVG)."]</p>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-5 sm:items-center">
+            <div class="flex items-end gap-4 shrink-0">
+                <div class="flex flex-col items-center gap-2">
+                    <div id="wm-raw" class="w-24 h-24 rounded-xl flex items-center justify-center overflow-hidden bg-white border border-[#CFE1D8] p-1.5">
+                        @if (Model.WatermarkUrl is not null)
+                        {
+                            <img src="@Model.WatermarkUrl" alt="@L["العلامة المائية الحالية"]" class="w-full h-full object-contain" />
+                        }
+                        else
+                        {
+                            <span class="text-[11px] text-slate-400 text-center leading-tight">@L["لا توجد"]<br />@L["علامة"]</span>
+                        }
+                    </div>
+                    <span class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@L["الصورة المرفوعة"]</span>
+                </div>
+                <div class="flex flex-col items-center gap-2">
+                    @* mini A4 page (210:297) — gray bars stand in for the report content *@
+                    <div class="relative w-[92px] h-[130px] rounded-md bg-[#F3F8F5] border border-[#CFE1D8] overflow-hidden">
+                        <div class="absolute inset-0 p-2 flex flex-col gap-1.5">
+                            <div class="h-2 w-2/3 ms-auto rounded bg-[#064E3B]/70"></div>
+                            <div class="h-8 rounded bg-white border border-[#CFE1D8]"></div>
+                            <div class="h-1.5 rounded bg-slate-300"></div>
+                            <div class="h-1.5 rounded bg-slate-300"></div>
+                            <div class="h-1.5 w-5/6 ms-auto rounded bg-slate-300"></div>
+                            <div class="h-6 rounded bg-white border border-[#CFE1D8]"></div>
+                            <div class="h-1.5 rounded bg-slate-300"></div>
+                        </div>
+                        <div class="absolute top-0 bottom-0 right-0 w-1.5 bg-[#064E3B]"></div>
+                        <div id="wm-page" class="absolute inset-y-3 left-2 right-3.5 flex items-center justify-center">
+                            @if (Model.WatermarkUrl is not null)
+                            {
+                                <img src="@Model.WatermarkUrl" alt="" class="max-w-full max-h-full object-contain" style="opacity:@wmOpacity;mix-blend-mode:multiply" />
+                            }
+                        </div>
+                    </div>
+                    <span id="wm-label" class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@(Model.WatermarkUrl is null ? L["شكل الصفحة بدون علامة"] : L["شكلها في PDF"])</span>
+                </div>
+            </div>
+
+            <div class="flex-1 space-y-3">
+                <form asp-controller="CompanySettings" asp-action="UploadWatermark" method="post" enctype="multipart/form-data" class="flex flex-col sm:flex-row gap-2 sm:items-center">
+                    <input id="wm-input" type="file" name="watermark" required
+                           accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml"
+                           class="text-xs text-[rgb(var(--rgb-text))] file:me-3 file:rounded-lg file:border-0 file:bg-[rgb(var(--rgb-accent-600)/20%)] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[rgb(var(--rgb-accent-text))]" />
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold hover:opacity-90">@L["حفظ العلامة المائية"]</button>
+                </form>
+                <p id="wm-size-error" class="hidden text-xs font-bold text-red-500">@L["حجم الملف أكبر من 2 ميجابايت."]</p>
+
+                @* 2026-09-26: admin-controlled opacity. Moving the slider updates the mini-page preview
+                   live; "حفظ النسبة" stores it and every PDF exported afterwards uses it. *@
+                <form asp-controller="CompanySettings" asp-action="UpdateWatermarkOpacity" method="post" class="flex flex-col sm:flex-row gap-2 sm:items-center">
+                    <label for="wm-opacity" class="text-xs font-bold text-[rgb(var(--rgb-text-heading))] shrink-0">@L["نسبة الوضوح في PDF"]</label>
+                    <input id="wm-opacity" type="range" name="opacityPercent"
+                           min="@CompanyLogoService.MinWatermarkOpacityPercent" max="@CompanyLogoService.MaxWatermarkOpacityPercent" step="5"
+                           value="@Model.WatermarkOpacityPercent" class="w-full sm:w-56 accent-[rgb(var(--rgb-accent-600))]" />
+                    <span id="wm-opacity-value" class="text-xs font-black text-[rgb(var(--rgb-accent-text))] w-10 text-center" dir="ltr">@Model.WatermarkOpacityPercent%</span>
+                    <button type="submit" class="px-4 py-2 rounded-xl border border-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-accent-text))] text-xs font-bold hover:bg-[rgb(var(--rgb-accent-600)/15%)]">@L["حفظ النسبة"]</button>
+                </form>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@L["من {0}% (باهتة جداً) لحد {1}% (واضحة) — الافتراضي {2}%. كل ما تزيد، النصوص اللي فوقها بتفتح أكتر.", CompanyLogoService.MinWatermarkOpacityPercent, CompanyLogoService.MaxWatermarkOpacityPercent, CompanyLogoService.DefaultWatermarkOpacityPercent]</p>
+                @if (Model.WatermarkUrl is not null)
+                {
+                    <form asp-controller="CompanySettings" asp-action="RemoveWatermark" method="post" onsubmit="return confirm(@Json.Serialize(L["حذف العلامة المائية من ملفات PDF؟"].Value));">
+                        <button type="submit" class="text-xs font-bold text-red-500 hover:underline">@L["حذف العلامة المائية"]</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Live preview of the chosen watermark before upload: raw image + mini PDF page at the real opacity.
+        (function () {
+            var input = document.getElementById('wm-input');
+            if (!input) return;
+
+            // Slider: live preview of the opacity on the mini page (and the % label).
+            var slider = document.getElementById('wm-opacity');
+            var sliderValue = document.getElementById('wm-opacity-value');
+            function currentOpacity() { return (slider.value / 100).toString(); }
+            slider.addEventListener('input', function () {
+                sliderValue.textContent = slider.value + '%';
+                var img = document.querySelector('#wm-page img');
+                if (img) img.style.opacity = currentOpacity();
+            });
+
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+                if (!file) return;
+                var tooBig = file.size > @CompanyLogoService.MaxBytes;
+                document.getElementById('wm-size-error').classList.toggle('hidden', !tooBig);
+                if (tooBig) { input.value = ''; return; }
+                var src = URL.createObjectURL(file);
+                var raw = document.getElementById('wm-raw');
+                raw.innerHTML = '';
+                var a = document.createElement('img'); a.className = 'w-full h-full object-contain'; a.alt = @Json.Serialize(L["معاينة"].Value); a.src = src;
+                raw.appendChild(a);
+                var page = document.getElementById('wm-page');
+                page.innerHTML = '';
+                var b = document.createElement('img'); b.className = 'max-w-full max-h-full object-contain'; b.alt = ''; b.src = src; b.style.opacity = currentOpacity(); b.style.mixBlendMode = 'multiply';
+                page.appendChild(b);
+                document.getElementById('wm-label').textContent = @Json.Serialize(L["معاينة (لم تُحفظ بعد)"].Value);
+            });
+        })();
+    </script>
+
+    @* 2026-10-02: CompanySettings.ShowNextVisitToBranchManager — «الزيارة القادمة» on Dashboard/BranchHome.
+       Off by default (surprise visits). *@
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+                <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["صفحة مدير الفرع"]</h2>
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["اختيار عرض الزيارة القادمة على الصفحة الرئيسية لمدير الفرع."]</p>
+            </div>
+        </div>
+        <form asp-controller="CompanySettings" asp-action="UpdateBranchManagerHome" method="post" class="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" name="showNextVisitToBranchManager" value="true" @(Model.ShowNextVisitToBranchManager ? "checked" : null)
+                       class="mt-0.5 w-4 h-4 accent-[rgb(var(--rgb-accent-600))]" />
+                <span>
+                    <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))]">@L["إظهار الزيارة القادمة لمدير الفرع"]</span>
+                    <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["لو مقفولة، مدير الفرع مش هيعرف ميعاد الزيارة الجاية (الزيارات تفضل مفاجئة) — ده الافتراضي."]</span>
+                </span>
+            </label>
+            <input type="hidden" name="showNextVisitToBranchManager" value="false" />
+            <button type="submit" class="px-4 py-2 rounded-xl border border-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-accent-text))] text-xs font-bold hover:bg-[rgb(var(--rgb-accent-600)/15%)] shrink-0">@L["حفظ"]</button>
+        </form>
+    </div>
+
+    @* 2026-10-02: CompanySettings.CompanyName — used in the WhatsApp onboarding messages (Employees). *@
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+                <i data-lucide="building-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["اسم الشركة"]</h2>
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["بيظهر في رسايل الواتساب اللي بتتبعت للموظفين الجداد."]</p>
+            </div>
+        </div>
+        <form asp-controller="CompanySettings" asp-action="UpdateCompanyName" method="post" class="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <input type="text" name="companyName" value="@Model.CompanyName" maxlength="200" placeholder="@L["مثال: شركة النور"]"
+                   class="flex-1 min-w-0 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+            <button type="submit" class="px-4 py-2 rounded-xl border border-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-accent-text))] text-xs font-bold hover:bg-[rgb(var(--rgb-accent-600)/15%)] shrink-0">@L["حفظ"]</button>
+        </form>
+    </div>
+}
+
+@* 2026-10-09 — TEMPORARY «إعادة الزيارة» switch (CompanySettings.AllowAuditRevisit). QualityManager + SystemAdmin
+   (Policies.ToggleAuditRevisit), so it sits outside the canManageLogo block. Remove with the feature. *@
+@if (canToggleRevisit)
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-warning-text)/40%)] rounded-2xl p-6">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إعادة الزيارة (مؤقت)"]</h2>
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["ميزة مؤقتة: المشرف يفتح زيارة نفّذها ويعدّل إجاباتها ويرسلها تاني، والنتيجة الجديدة بتحل محل القديمة."]</p>
+            </div>
+        </div>
+        <form asp-controller="AuditRevisitSettings" asp-action="Update" method="post" class="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" name="allowAuditRevisit" value="true" @(Model.AllowAuditRevisit ? "checked" : null)
+                       class="mt-0.5 w-4 h-4 accent-[rgb(var(--rgb-accent-600))]" />
+                <span>
+                    <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))]">@L["السماح للمشرف بإعادة الزيارة"]</span>
+                    <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["مقفولة افتراضيًا. الإعادة ممنوعة لو أي تذكرة من الزيارة اتشغل عليها (تغيّرت حالتها، أو بدأ أمر العمل، أو اتضاف لها عرض سعر أو فاتورة أو دليل). تذاكر الزيارة القديمة بتتمسح وتتعمل تذاكر جديدة من الإجابات الجديدة."]</span>
+                </span>
+            </label>
+            <input type="hidden" name="allowAuditRevisit" value="false" />
+            <button type="submit" class="px-4 py-2 rounded-xl border border-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-accent-text))] text-xs font-bold hover:bg-[rgb(var(--rgb-accent-600)/15%)] shrink-0">@L["حفظ"]</button>
+        </form>
+    </div>
+}

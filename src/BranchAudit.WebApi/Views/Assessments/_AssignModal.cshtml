@@ -1,0 +1,211 @@
+@model AssessmentAssignViewModel
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-02: «إسناد الامتحان» (docs/design/assessments/3-assign.png) → AssessmentsController.Assign.
+    Opened by any [data-assign-open] button (and on load when the page sets data-open). Chips = hidden
+    userIds inputs; suggested managers (branches weak in the exam's linked audit categories) are marked and
+    pre-selected. Managers who already have this exam open are listed but can't be picked (the server
+    skips them anyway and reports the count).
+*@
+@{
+    var selectable = Model.Managers.Where(m => !m.HasOpenAssignment).ToList();
+    var managers = Model.Managers.Select(m => new { id = m.UserId, name = m.FullName, branch = m.BranchName, suggested = m.IsSuggested, open = m.HasOpenAssignment });
+    var preselected = selectable.Where(m => m.IsSuggested).Select(m => m.UserId).ToList();
+}
+<div id="as-assign-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/65%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="as-assign-title"
+         class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border-strong))] rounded-3xl p-6 sm:p-7 w-full max-w-2xl max-h-[92vh] overflow-y-auto space-y-5 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+                <span class="w-12 h-12 shrink-0 rounded-2xl inline-flex items-center justify-center bg-[rgb(var(--rgb-accent)/14%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="send" class="w-5 h-5"></i></span>
+                <div class="min-w-0">
+                    <h3 id="as-assign-title" class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@L["إسناد الامتحان"]</h3>
+                    <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">
+                        @Model.AssessmentName · @L["{0} سؤال", Model.QuestionCount] · @(Model.TimeLimitMinutes is int tl ? L["{0} دقيقة", tl] : L["بدون حد للوقت"])
+                    </p>
+                </div>
+            </div>
+            <button type="button" data-assign-close class="as-icon-btn" aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <form asp-controller="Assessments" asp-action="Assign" asp-route-id="@Model.AssessmentId" method="post" id="as-assign-form" class="space-y-5">
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+
+            <fieldset>
+                <legend class="as-label">@L["لمين؟"]</legend>
+                <div class="grid sm:grid-cols-2 gap-3">
+                    <label class="as-source">
+                        <input type="radio" name="target" value="specific" class="sr-only" checked data-assign-target />
+                        <span class="as-source-card">
+                            <span class="text-sm font-black text-[rgb(var(--rgb-text-heading))]">@L["مديرين فروع محددين"]</span>
+                            <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["اختار الفروع بالاسم"]</span>
+                        </span>
+                    </label>
+                    <label class="as-source">
+                        <input type="radio" name="target" value="all" class="sr-only" data-assign-target />
+                        <span class="as-source-card">
+                            <span class="text-sm font-black text-[rgb(var(--rgb-text-heading))]">@L["كل مديري الفروع"]</span>
+                            <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} مدير فرع نشط", Model.Managers.Count]</span>
+                        </span>
+                    </label>
+                </div>
+            </fieldset>
+
+            <div data-assign-specific>
+                <label for="as-assign-search" class="as-label">@L["الفروع"]</label>
+                <div class="as-chips" data-chips>
+                    <input type="text" id="as-assign-search" autocomplete="off" placeholder="@L["+ إضافة فرع..."]" class="as-chips-input" data-chip-search
+                           role="combobox" aria-expanded="false" aria-controls="as-assign-list" />
+                </div>
+                <ul id="as-assign-list" role="listbox" class="as-chips-list hidden" data-chip-list></ul>
+                @if (Model.SuggestionHint is not null)
+                {
+                    <p class="text-xs text-[rgb(var(--rgb-warning-text))] mt-2 flex items-center gap-1.5"><i data-lucide="lightbulb" class="w-3.5 h-3.5"></i> @Model.SuggestionHint</p>
+                }
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="as-assign-due" class="as-label">@L["آخر ميعاد"]</label>
+                    <input type="date" id="as-assign-due" name="dueDate" required class="as-input" value="@Model.DefaultDueDate.ToString("yyyy-MM-dd")" min="@AppClock.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <div>
+                    <label for="as-assign-rec" class="as-label">@L["التكرار"]</label>
+                    <select id="as-assign-rec" name="recurrence" class="as-input" data-assign-rec>
+                        @foreach (var r in Enum.GetValues<AssessmentRecurrence>())
+                        {
+                            <option value="@r">@AssessmentLabels.Recurrence(r)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <label class="flex items-center justify-between gap-4 pt-4 border-t border-[rgb(var(--rgb-border))] cursor-pointer">
+                <span>
+                    <span class="block text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إشعار + تذكير قبل الميعاد بيومين"]</span>
+                    <span class="block text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["في الجرس وفي «مطلوب منك النهارده»"]</span>
+                </span>
+                <input type="checkbox" name="reminder" value="true" checked class="as-switch" />
+                <input type="hidden" name="reminder" value="false" />
+            </label>
+
+            <div class="rounded-xl border border-[rgb(var(--rgb-info)/35%)] bg-[rgb(var(--rgb-info)/8%)] px-4 py-3 text-sm text-[rgb(var(--rgb-text-secondary))] flex items-center gap-2" aria-live="polite">
+                <i data-lucide="users" class="w-4 h-4 shrink-0 text-[rgb(var(--rgb-info-text))]"></i>
+                <span data-assign-summary></span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="bh-btn bh-btn-primary py-2.5 px-5" data-assign-submit><i data-lucide="send" class="w-4 h-4"></i> @L["إسناد الامتحان"]</button>
+                <button type="button" data-assign-close class="bh-btn bh-btn-ghost py-2.5">@L["إلغاء"]</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    (function () {
+        var managers = @Json.Serialize(managers);
+        var selected = @Json.Serialize(preselected);
+        var t = {
+            sendTo: @Json.Serialize(L["هيتبعت لـ {0} مدير فرع"].Value),
+            repeats: @Json.Serialize(L["وهيتكرر تلقائيًا {0}"].Value),
+            once: @Json.Serialize(L["مرة واحدة"].Value),
+            suggested: @Json.Serialize(L["مقترح"].Value),
+            alreadyOpen: @Json.Serialize(L["مفتوح بالفعل"].Value),
+            remove: @Json.Serialize(L["شيل {0}"].Value),
+            none: @Json.Serialize(L["مفيش فروع مطابقة"].Value)
+        };
+        var overlay = document.getElementById('as-assign-overlay');
+        var form = document.getElementById('as-assign-form');
+        var chips = form.querySelector('[data-chips]'), search = form.querySelector('[data-chip-search]'), list = form.querySelector('[data-chip-list]');
+        var byId = {}; managers.forEach(function (m) { byId[m.id] = m; });
+        var lastTrigger = null;
+
+        function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+        function target() { return form.querySelector('[data-assign-target]:checked').value; }
+        function renderChips() {
+            chips.querySelectorAll('.as-chip, input[type=hidden]').forEach(function (n) { n.remove(); });
+            selected.forEach(function (id) {
+                var m = byId[id]; if (!m) return;
+                var chip = el('span', 'as-chip' + (m.suggested ? ' suggested' : ''));
+                chip.appendChild(el('b', null, m.branch));
+                chip.appendChild(el('span', null, m.name));
+                var x = el('button', null, '×'); x.type = 'button'; x.dataset.unpick = id; x.setAttribute('aria-label', t.remove.replace('{0}', m.branch));
+                chip.appendChild(x);
+                chips.insertBefore(chip, search);
+                var h = el('input'); h.type = 'hidden'; h.name = 'userIds'; h.value = id; chips.appendChild(h);
+            });
+            summary();
+        }
+        function renderList() {
+            var term = search.value.trim().toLowerCase();
+            list.innerHTML = '';
+            var shown = managers.filter(function (m) { return selected.indexOf(m.id) < 0 && (!term || (m.branch + ' ' + m.name).toLowerCase().indexOf(term) >= 0); });
+            if (!shown.length) list.appendChild(el('li', 'px-3 py-2 text-xs text-[rgb(var(--rgb-text-faint))]', t.none));
+            shown.forEach(function (m) {
+                var li = el('li', 'as-chips-opt' + (m.open ? ' disabled' : ''));
+                li.setAttribute('role', 'option'); li.dataset.pick = m.id; li.tabIndex = m.open ? -1 : 0;
+                li.appendChild(el('b', null, m.branch)); li.appendChild(el('span', null, m.name));
+                if (m.suggested) li.appendChild(el('em', 'as-chips-tag', t.suggested));
+                if (m.open) li.appendChild(el('em', 'as-chips-tag muted', t.alreadyOpen));
+                list.appendChild(li);
+            });
+        }
+        function openList() { renderList(); list.classList.remove('hidden'); search.setAttribute('aria-expanded', 'true'); }
+        function closeList() { list.classList.add('hidden'); search.setAttribute('aria-expanded', 'false'); }
+        function pick(id) { var m = byId[id]; if (!m || m.open || selected.indexOf(id) >= 0) return; selected.push(id); search.value = ''; renderChips(); renderList(); search.focus(); }
+        function summary() {
+            var all = target() === 'all';
+            form.querySelector('[data-assign-specific]').classList.toggle('hidden', all);
+            chips.querySelectorAll('input[type=hidden]').forEach(function (h) { h.disabled = all; });
+            var n = all ? managers.filter(function (m) { return !m.open; }).length : selected.length;
+            var rec = form.querySelector('[data-assign-rec]');
+            var text = t.sendTo.replace('{0}', n);
+            if (rec.value !== 'None') text += ' — ' + t.repeats.replace('{0}', rec.options[rec.selectedIndex].text);
+            form.querySelector('[data-assign-summary]').textContent = text;
+            form.querySelector('[data-assign-submit]').disabled = n === 0;
+        }
+
+        search.addEventListener('focus', openList);
+        search.addEventListener('input', openList);
+        search.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); var first = list.querySelector('[data-pick]:not(.disabled)'); if (first) pick(first.dataset.pick); }
+            if (e.key === 'Backspace' && !search.value && selected.length) { selected.pop(); renderChips(); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); var f = list.querySelector('[data-pick]:not(.disabled)'); if (f) f.focus(); }
+        });
+        list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        list.addEventListener('click', function (e) { var li = e.target.closest('[data-pick]'); if (li) pick(li.dataset.pick); });
+        list.addEventListener('keydown', function (e) {
+            var li = e.target.closest('[data-pick]'); if (!li) return;
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(li.dataset.pick); }
+            if (e.key === 'ArrowDown' && li.nextElementSibling) { e.preventDefault(); li.nextElementSibling.focus(); }
+            if (e.key === 'ArrowUp') { e.preventDefault(); (li.previousElementSibling || search).focus(); }
+            if (e.key === 'Escape') { closeList(); search.focus(); }
+        });
+        chips.addEventListener('click', function (e) {
+            var x = e.target.closest('[data-unpick]');
+            if (x) { selected.splice(selected.indexOf(x.dataset.unpick), 1); renderChips(); return; }
+            search.focus();
+        });
+        document.addEventListener('click', function (e) { if (!e.target.closest('[data-assign-specific]')) closeList(); });
+        form.querySelectorAll('[data-assign-target]').forEach(function (r) { r.addEventListener('change', summary); });
+        form.querySelector('[data-assign-rec]').addEventListener('change', summary);
+
+        function open(btn) {
+            lastTrigger = btn || null;
+            overlay.classList.remove('hidden'); overlay.classList.add('flex');
+            form.querySelector('[data-assign-target]:checked').focus();
+        }
+        function close() {
+            overlay.classList.add('hidden'); overlay.classList.remove('flex'); closeList();
+            if (lastTrigger) lastTrigger.focus();
+        }
+        document.querySelectorAll('[data-assign-open]').forEach(function (b) { b.addEventListener('click', function () { open(b); }); });
+        overlay.querySelectorAll('[data-assign-close]').forEach(function (b) { b.addEventListener('click', close); });
+        overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.classList.contains('hidden') && list.classList.contains('hidden')) close(); });
+
+        renderChips();
+        window.openAssignModal = open;
+        if (document.body.dataset.openAssign === '1' || @Json.Serialize(ViewData["OpenAssign"] as bool? == true)) open();
+    })();
+</script>

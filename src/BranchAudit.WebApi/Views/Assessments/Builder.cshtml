@@ -1,0 +1,318 @@
+@model AssessmentBuilderViewModel
+@using System.Text.Json
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-02: «بناء امتحان» (docs/design/assessments/2-exam-builder.png). One form → AssessmentsController.Save
+    (submitAction = draft | publish | assign) or .Preview (new tab). v2 (same day): the exam is SECTIONS (fixed
+    picks and/or random rules per section; rules draw questions of one points value) + result BANDS. The
+    sections/bands editor and the summary card are wwwroot/js/assessment-builder.js; it writes everything as
+    JSON into StructureJson before submit. The picker data carries no answers. Once the exam has attempts the
+    structure + pass mark are disabled here and ignored by the server.
+*@
+@{
+    var isNew = Model.Id is null;
+    ViewData["Title"] = isNew ? L["بناء امتحان"].Value : L["تعديل امتحان"].Value;
+    var locked = Model.IsLocked;
+    var archived = Model.Status == AssessmentStatus.Archived;
+    var published = Model.Status == AssessmentStatus.Published;
+    ViewData["OpenAssign"] = Model.OpenAssign;
+    var bank = Model.BankQuestions.Select(q => new
+    {
+        id = q.Id, reference = q.Reference, text = q.Text, kind = AssessmentLabels.Kind(q.Kind), categoryId = q.CategoryId,
+        category = q.CategoryName, image = q.HasImage, active = q.IsActive, points = q.Points, skill = q.SkillType.ToString(), redLine = q.HasRedLine
+    });
+    var cats = Model.BankCategories.Select(c => new { id = c.Id, name = c.Name, active = c.IsActive, available = c.AvailableByPoints, skills = c.SkillByPoints.ToDictionary(x => x.Key, x => x.Value.ToString()) });
+    var structure = JsonSerializer.Serialize(new { sections = Model.Sections, bands = Model.Bands }, AssessmentLabels.Json);
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["التقييمات"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@(isNew ? L["بناء امتحان"] : L["تعديل امتحان"])</span>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@(isNew ? L["بناء امتحان"] : Model.Name)</h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1 flex items-center gap-2">
+            @(isNew ? L["امتحان جديد"] : L["امتحان #{0}", Model.Id!])
+            <span>·</span>
+            <span class="as-badge as-pill" style="--tone: var(@AssessmentLabels.StatusVar(Model.Status))">@AssessmentLabels.Status(Model.Status)</span>
+        </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        @if (!archived)
+        {
+            <button type="submit" form="as-builder" name="submitAction" value="assign" class="bh-btn bh-btn-primary py-2.5">
+                <i data-lucide="send" class="w-4 h-4"></i> @L["حفظ وإسناد"]
+            </button>
+            @if (published && Model.Assign is not null)
+            {
+                <button type="button" data-assign-open class="bh-btn bh-btn-ghost py-2.5">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i> @L["إسناد"]
+                </button>
+            }
+            <button type="submit" form="as-builder" name="submitAction" value="draft" class="bh-btn bh-btn-ghost py-2.5">
+                <i data-lucide="save" class="w-4 h-4"></i> @(published ? L["حفظ"] : L["حفظ كمسودة"])
+            </button>
+        }
+        <button type="submit" form="as-builder" formaction="@Url.Action("Preview")" formtarget="_blank" class="bh-btn bh-btn-ghost py-2.5">
+            <i data-lucide="eye" class="w-4 h-4"></i> @L["معاينة كمدير فرع"]
+        </button>
+    </div>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages) { <li>@err</li> }
+        </ul>
+    </div>
+}
+
+@if (archived)
+{
+    <div class="alert-box alert-warning flex flex-wrap items-center justify-between gap-3">
+        <span>@L["الامتحان ده مؤرشف — مش بيتسند لحد. الإسنادات المفتوحة القديمة لسه ينفع تتحل."]</span>
+        <button type="submit" form="as-restore" class="bh-btn bh-btn-ghost">@L["استرجاع كمسودة"]</button>
+    </div>
+}
+@if (locked)
+{
+    <div class="alert-box alert-warning flex flex-wrap items-center justify-between gap-3">
+        <span class="flex items-start gap-2">
+            <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            @L["الامتحان ده عليه {0} محاولة — الأقسام والأسئلة والمستويات ودرجة النجاح بقوا للقراءة بس عشان النتايج تفضل قابلة للمقارنة. الاسم والتعليمات وباقي الإعدادات تقدر تعدّلها. لو محتاج تغيّرهم اعمل نسخة.", Model.AttemptCount]
+        </span>
+        <button type="submit" form="as-copy" class="bh-btn bh-btn-ghost"><i data-lucide="copy" class="w-4 h-4"></i> @L["نسخ الامتحان"]</button>
+    </div>
+}
+
+@* live warnings from the script (bands vs pass mark, coverage) *@
+<div class="alert-box alert-warning hidden" data-warnings role="status">
+    <i data-lucide="triangle-alert" class="w-4 h-4 shrink-0 mt-0.5"></i>
+    <ul class="space-y-1" data-warnings-list></ul>
+</div>
+
+<div class="as-builder">
+    <form asp-action="Save" method="post" id="as-builder" class="as-builder-main space-y-5">
+        <input type="hidden" name="Id" value="@Model.Id" />
+        <input type="hidden" name="StructureJson" value="" data-structure-json />
+
+        @* ---------------- data ---------------- *@
+        <section class="bh-card" aria-labelledby="as-b-data">
+            <h2 id="as-b-data" class="bh-card-title mb-4"><i data-lucide="file-text" class="w-4 h-4"></i> @L["بيانات الامتحان"]</h2>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="as-name" class="as-label">@L["اسم الامتحان"]</label>
+                    <input id="as-name" name="Name" value="@Model.Name" required maxlength="200" class="as-input" />
+                </div>
+                <div>
+                    <label for="as-name-en" class="as-label">@L["الاسم بالإنجليزية (اختياري)"]</label>
+                    <input id="as-name-en" name="NameEn" value="@Model.NameEn" maxlength="200" dir="ltr" class="as-input" />
+                </div>
+            </div>
+            <div class="mt-4">
+                <label for="as-instr" class="as-label">@L["تعليمات تظهر قبل البدء"]</label>
+                <textarea id="as-instr" name="Instructions" rows="2" maxlength="2000" class="as-input">@Model.Instructions</textarea>
+            </div>
+        </section>
+
+        @* ---------------- settings ---------------- *@
+        <section class="bh-card" aria-labelledby="as-b-settings">
+            <h2 id="as-b-settings" class="bh-card-title mb-4"><i data-lucide="timer" class="w-4 h-4"></i> @L["الإعدادات"]</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <label class="as-tile">
+                    <span class="as-tile-label">@L["درجة النجاح"]</span>
+                    <span class="as-tile-value"><input type="number" name="PassingPercent" value="@Model.PassingPercent" min="1" max="100" required disabled="@locked" data-sum-pass /><span>%</span></span>
+                </label>
+                <label class="as-tile">
+                    <span class="as-tile-label">@L["الوقت"]</span>
+                    <span class="as-tile-value"><input type="number" name="TimeLimitMinutes" value="@Model.TimeLimitMinutes" min="1" max="600" placeholder="∞" data-sum-time /><span>@L["دقيقة"]</span></span>
+                    <span class="as-tile-hint">@L["فاضي = من غير حد"]</span>
+                </label>
+                <label class="as-tile">
+                    <span class="as-tile-label">@L["عدد المحاولات"]</span>
+                    <span class="as-tile-value"><input type="number" name="MaxAttempts" value="@Model.MaxAttempts" min="1" max="10" required data-sum-attempts /><span>@L["محاولة"]</span></span>
+                </label>
+                <label class="as-tile">
+                    <span class="as-tile-label">@L["بين المحاولات"]</span>
+                    <span class="as-tile-value"><input type="number" name="CooldownHours" value="@Model.CooldownHours" min="0" max="720" required /><span>@L["ساعة"]</span></span>
+                </label>
+            </div>
+            @if (locked)
+            {
+                <input type="hidden" name="PassingPercent" value="@Model.PassingPercent" />
+            }
+
+            <div class="mt-4 divide-y divide-[rgb(var(--rgb-border))]">
+                @{
+                    var toggles = new[]
+                    {
+                        ("ShowAnswersAfterSubmit", Model.ShowAnswersAfterSubmit, L["عرض الإجابات الصحيحة بعد التسليم"].Value, L["مع شرح كل سؤال — بيساعد على التعلّم"].Value),
+                        ("ShuffleQuestionsAndOptions", Model.ShuffleQuestionsAndOptions, L["ترتيب عشوائي للأسئلة والاختيارات"].Value, L["جوه كل قسم — الأقسام نفسها بترتيبها"].Value),
+                        ("ShowResultImmediately", Model.ShowResultImmediately, L["إظهار النتيجة فورًا"].Value, L["لو اتقفل، النتيجة تظهر بعد ما مدير الجودة يعتمدها. الأسئلة المكتوبة دايمًا مستنية التصحيح."].Value)
+                    };
+                }
+                @foreach (var (field, on, title, hint) in toggles)
+                {
+                    <label class="flex items-center justify-between gap-4 py-4 cursor-pointer">
+                        <span>
+                            <span class="block text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@title</span>
+                            <span class="block text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">@hint</span>
+                        </span>
+                        <input type="checkbox" name="@field" value="true" checked="@on" class="as-switch" />
+                        <input type="hidden" name="@field" value="false" />
+                    </label>
+                }
+            </div>
+        </section>
+
+        @* ---------------- sections ---------------- *@
+        <section class="bh-card" aria-labelledby="as-b-sections">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 id="as-b-sections" class="bh-card-title"><i data-lucide="layers" class="w-4 h-4"></i> @L["الأقسام والأسئلة"]</h2>
+                <span class="text-sm text-[rgb(var(--rgb-text-muted))]">@L["الدرجة الكلية"] <b class="text-[rgb(var(--rgb-text-heading))] text-base" dir="ltr" data-sum-out="max">0</b></span>
+            </div>
+            <ol class="space-y-4" data-sections></ol>
+            @if (!locked)
+            {
+                <button type="button" data-section-add class="mt-4 text-sm font-bold text-[rgb(var(--rgb-accent-text))] inline-flex items-center gap-1">
+                    <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة قسم"]
+                </button>
+            }
+        </section>
+
+        @* ---------------- bands ---------------- *@
+        <section class="bh-card" aria-labelledby="as-b-bands">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <h2 id="as-b-bands" class="bh-card-title"><i data-lucide="award" class="w-4 h-4"></i> @L["مستويات التقييم"]</h2>
+                <span class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["لازم تغطي من 0 لـ 100 من غير فجوات أو تداخل"]</span>
+            </div>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mb-4">@L["المستوى اللي «محتاج إعادة» بيعمل مهمة تدريب تلقائية للمدير لما النتيجة تتعتمد. الإخفاق في سؤال خط أحمر بينزل المستوى لأقل مستوى محتاج إعادة."]</p>
+            <ol class="space-y-2" data-bands></ol>
+            @if (!locked)
+            {
+                <button type="button" data-band-add class="mt-3 text-sm font-bold text-[rgb(var(--rgb-accent-text))] inline-flex items-center gap-1">
+                    <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة مستوى"]
+                </button>
+            }
+        </section>
+    </form>
+
+    @* ---------------- summary ---------------- *@
+    <aside class="as-builder-side">
+        <section class="as-summary" aria-labelledby="as-sum-title">
+            <h2 id="as-sum-title" class="flex items-center gap-2 text-base font-black mb-3"><i data-lucide="graduation-cap" class="w-4 h-4"></i> @L["ملخص الامتحان"]</h2>
+            <dl class="divide-y divide-white/10 text-sm">
+                <div class="as-sum-row"><dt>@L["عدد الأسئلة"]</dt><dd data-sum-out="count">0</dd></div>
+                <div class="as-sum-row"><dt>@L["الدرجة الكلية"]</dt><dd data-sum-out="max2" dir="ltr">0</dd></div>
+                <div class="as-sum-row"><dt>@L["الوقت"]</dt><dd data-sum-out="time"></dd></div>
+                <div class="as-sum-row"><dt>@L["درجة النجاح"]</dt><dd data-sum-out="pass"></dd></div>
+                <div class="as-sum-row"><dt>@L["المحاولات"]</dt><dd data-sum-out="attempts"></dd></div>
+            </dl>
+            <ul class="mt-3 space-y-1.5 text-xs" data-sum-sections></ul>
+            <div class="as-mix mt-4" data-sum-mix aria-hidden="true"></div>
+            <ul class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] as-sum-muted" data-sum-legend></ul>
+            <p class="mt-3 text-xs as-sum-muted" data-sum-skills></p>
+
+            @if (Model.SuggestionText is not null)
+            {
+                <div class="mt-4 rounded-xl bg-black/20 p-3 text-xs leading-relaxed flex gap-2">
+                    <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 text-[rgb(251_191_36)]"></i>
+                    <span><b>@L["اقتراح:"]</b> @Model.SuggestionText</span>
+                </div>
+            }
+        </section>
+
+        @if (!isNew && !archived)
+        {
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" form="as-copy" class="bh-btn bh-btn-ghost flex-1 justify-center"><i data-lucide="copy" class="w-4 h-4"></i> @L["نسخ الامتحان"]</button>
+                <button type="submit" form="as-archive" class="bh-btn bh-btn-ghost flex-1 justify-center text-[rgb(var(--rgb-danger-text))]"><i data-lucide="archive" class="w-4 h-4"></i> @L["أرشفة"]</button>
+            </div>
+            @if (published)
+            {
+                <a asp-controller="AssessmentResults" asp-action="Index" asp-route-assessmentId="@Model.Id" class="bh-link inline-flex items-center gap-1">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> @L["نتائج الامتحان ده"]
+                </a>
+            }
+        }
+    </aside>
+</div>
+
+@if (!isNew)
+{
+    <form id="as-copy" asp-action="Copy" asp-route-id="@Model.Id" method="post"></form>
+    <form id="as-archive" asp-action="Archive" asp-route-id="@Model.Id" method="post" data-confirm="@L["أرشفة الامتحان؟ مش هيتسند تاني لحد ما ترجّعه، والنتايج القديمة زي ما هي."]"></form>
+    <form id="as-restore" asp-action="Restore" asp-route-id="@Model.Id" method="post"></form>
+}
+
+@if (Model.Assign is not null)
+{
+    <partial name="_AssignModal" model="Model.Assign" />
+}
+
+@section Scripts {
+    <script>
+        window.assessmentBuilder = {
+            locked: @Json.Serialize(locked),
+            bank: @Json.Serialize(bank),
+            cats: @Json.Serialize(cats),
+            structure: @Html.Raw(structure),
+            tones: @Json.Serialize(Enum.GetValues<AssessmentBandTone>().ToDictionary(t => t.ToString(), t => AssessmentLabels.Tone(t))),
+            skills: @Json.Serialize(Enum.GetValues<AssessmentSkillType>().ToDictionary(t => t.ToString(), t => AssessmentLabels.Skill(t))),
+            t: {
+                sectionName: @Json.Serialize(L["اسم القسم"].Value),
+                sectionNameEn: @Json.Serialize(L["بالإنجليزية (اختياري)"].Value),
+                sectionN: @Json.Serialize(L["القسم {0}"].Value),
+                minPercent: @Json.Serialize(L["حد أدنى للقسم %"].Value),
+                minHint: @Json.Serialize(L["اختياري"].Value),
+                sectionMax: @Json.Serialize(L["{0} درجة"].Value),
+                fixed: @Json.Serialize(L["أسئلة ثابتة"].Value),
+                random: @Json.Serialize(L["عشوائي من تصنيف"].Value),
+                addFromBank: @Json.Serialize(L["أسئلة من البنك"].Value),
+                addRule: @Json.Serialize(L["قاعدة عشوائية"].Value),
+                search: @Json.Serialize(L["ابحث في البنك بالنص أو الرقم أو التصنيف..."].Value),
+                noResults: @Json.Serialize(L["مفيش نتايج"].Value),
+                add: @Json.Serialize(L["ضيف"].Value),
+                added: @Json.Serialize(L["مضاف"].Value),
+                usedElsewhere: @Json.Serialize(L["في قسم تاني"].Value),
+                remove: @Json.Serialize(L["شيل"].Value),
+                removeSection: @Json.Serialize(L["حذف القسم"].Value),
+                up: @Json.Serialize(L["لفوق"].Value),
+                down: @Json.Serialize(L["لتحت"].Value),
+                inactive: @Json.Serialize(L["موقوف — مش هيظهر في المحاولات"].Value),
+                questionsFrom: @Json.Serialize(L["أسئلة من"].Value),
+                worth: @Json.Serialize(L["بدرجة"].Value),
+                available: @Json.Serialize(L["متاح {0}"].Value),
+                tooMany: @Json.Serialize(L["أكتر من المتاح"].Value),
+                noPoints: @Json.Serialize(L["مفيش أسئلة"].Value),
+                empty: @Json.Serialize(L["القسم فاضي — ضيف أسئلة ثابتة أو قاعدة عشوائية."].Value),
+                redLine: @Json.Serialize(L["خط أحمر"].Value),
+                noLimit: @Json.Serialize(L["بدون حد"].Value),
+                minutes: @Json.Serialize(L["{0} دقيقة"].Value),
+                passOf: @Json.Serialize(L["{0}% ({1} من {2})"].Value),
+                bandFrom: @Json.Serialize(L["من"].Value),
+                bandTo: @Json.Serialize(L["لـ"].Value),
+                bandLabel: @Json.Serialize(L["اسم المستوى"].Value),
+                bandDesc: @Json.Serialize(L["وصف / الإجراء (اختياري)"].Value),
+                bandTone: @Json.Serialize(L["اللون"].Value),
+                bandRetake: @Json.Serialize(L["محتاج إعادة + تدريب"].Value),
+                bandRemove: @Json.Serialize(L["حذف المستوى"].Value),
+                warnNoRetake: @Json.Serialize(L["درجة النجاح {0}% بس المستوى «{1}» ({2}–{3}) مش محتاج إعادة — يعني {2}–{4} هيتحسبوا راسبين وهما في مستوى «{1}»."].Value),
+                warnRetake: @Json.Serialize(L["المستوى «{0}» محتاج إعادة بس بيغطي {1}–{2} وده فوق درجة النجاح {3}% — هيتحسبوا ناجحين ومعاهم مهمة تدريب."].Value),
+                bandGap: @Json.Serialize(L["فيه فجوة في المستويات عند {0}%."].Value),
+                bandOverlap: @Json.Serialize(L["فيه مستويين بيتداخلوا عند {0}%."].Value),
+                bandStart: @Json.Serialize(L["المستويات لازم تبدأ من 0."].Value),
+                bandEnd: @Json.Serialize(L["المستويات لازم توصل لـ 100."].Value),
+                skillsMix: @Json.Serialize(L["التركيبة حسب المهارة:"].Value)
+            }
+        };
+        document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+            f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+        });
+    </script>
+    <script src="~/js/assessment-builder.js" asp-append-version="true"></script>
+}

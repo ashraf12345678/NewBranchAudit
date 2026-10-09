@@ -1,0 +1,170 @@
+@model SupervisorHomeViewModel
+@{
+    ViewData["Title"] = L["الرئيسية"].Value;
+    // 2026-09-19: AppClock.Today — see its own doc comment for why not DateTime.UtcNow.
+    var todayDateOnly = AppClock.Today;
+}
+@functions {
+    string RecurrenceLabel(string recurrenceType) => recurrenceType switch
+    {
+        "Weekly" => L["أسبوعي"],
+        "Monthly" => L["شهري"],
+        _ => L["مرة واحدة"]
+    };
+}
+
+<div class="bg-gradient-to-r from-[rgb(var(--rgb-surface))] via-[rgb(var(--rgb-surface))] to-[rgb(var(--rgb-accent-950)/20%)] border border-[rgb(var(--rgb-accent-900)/40%)] rounded-2xl p-6 flex items-center gap-4">
+    <div class="w-12 h-12 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+        <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+    </div>
+    <div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["لوحة تحكم المشرف"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["المهام اليومية والمتابعة الميدانية لفروعك"]</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-medium">@L["الفروع المتاحة للزيارة"]</div>
+        <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@Model.ActiveBranchesCount</div>
+        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-2 flex items-center gap-1"><i data-lucide="store" class="w-3.5 h-3.5"></i> @L["أي فرع نشط ممكن تزوره"]</div>
+    </div>
+
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-medium">@L["زيارات هذا الشهر"]</div>
+        <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@Model.VisitsThisMonthCount</div>
+        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-2 flex items-center gap-1"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i> @L["زيارة مكتملة"]</div>
+    </div>
+
+    <a asp-controller="Visits" asp-action="Calendar"
+       class="group bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/40%)] rounded-2xl p-4 no-underline transition">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-medium">@L["زيارات مجدولة قادمة"]</div>
+        <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1 group-hover:text-[rgb(var(--rgb-accent-text))] transition">@Model.UpcomingVisitsCount</div>
+        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-2 flex items-center gap-1"><i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> @L["حددها مدير الجودة"]</div>
+    </a>
+
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-medium">@L["متوسط آخر تدقيقاتك"]</div>
+        @if (Model.RecentAverageScore.HasValue)
+        {
+            <div class="mt-1"><span class="score-badge @Model.AverageScoreCssClass">@Model.RecentAverageScore%</span></div>
+        }
+        else
+        {
+            <div class="text-2xl font-black text-[rgb(var(--rgb-text-subtle))] mt-1">-</div>
+        }
+        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-2">@(Model.AuditsConsideredForAverage == 1 ? L["متوسط آخر تدقيق"] : L["متوسط آخر {0} تدقيقات", Model.AuditsConsideredForAverage])</div>
+    </div>
+</div>
+
+@* 2026-09-19 visits/scheduling rework: upcoming scheduled visits, soonest first — "ابدأ
+   التدقيق" is only enabled the exact day it's due (compared to todayDateOnly above); any other
+   day it's a disabled, greyed-out label instead, since auditing a different branch/day is still
+   freely allowed via "بدء زيارة جديدة" below, just not the point of this shortcut. *@
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["زياراتك المجدولة القادمة"]</h2>
+        <a asp-controller="Visits" asp-action="Calendar" class="text-xs text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline hover:underline">@L["عرض الكل"]</a>
+    </div>
+    <div class="divide-y divide-[rgb(var(--rgb-border))]">
+        @foreach (var v in Model.UpcomingVisits)
+        {
+            var isToday = v.ScheduledDate == todayDateOnly;
+            <div class="p-4 flex items-center justify-between gap-3 flex-wrap @(isToday ? "bg-[rgb(var(--rgb-accent-600)/10%)]" : "")">
+                <a asp-controller="Visits" asp-action="Details" asp-route-id="@v.Id" class="flex items-center gap-3 no-underline group">
+                    <div class="w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex flex-col items-center justify-center shrink-0 font-mono">
+                        <span class="text-[10px] leading-none">@v.ScheduledDate.ToString("MMM")</span>
+                        <span class="text-sm font-black leading-tight">@v.ScheduledDate.Day</span>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))] transition">@v.BranchName</div>
+                        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] flex items-center gap-1.5 flex-wrap">
+                            <span>@v.ScheduledDate.ToString("yyyy-MM-dd") @(isToday ? L["— النهاردة"] : "")</span>
+                            <span class="badge-status status-open">@RecurrenceLabel(v.RecurrenceType)</span>
+                            <span class="text-[rgb(var(--rgb-text-subtle))]">@L["القالب: {0}", v.TemplateName]</span>
+                            @if (v.VisitGroupId.HasValue)
+                            {
+                                @* 2026-10-09: part of a «زيارة مجمّعة» — the other inspectors + progress *@
+                                <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))] font-bold"><i data-lucide="layers" class="w-3 h-3"></i>@VisitGroupContext.Line(v)</span>
+                            }
+                        </div>
+                    </div>
+                </a>
+                @if (isToday)
+                {
+                    <a asp-controller="Audits" asp-action="Create" asp-route-visitId="@v.Id"
+                       class="flex items-center gap-2 text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition no-underline shrink-0">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i> @L["ابدأ التدقيق"]
+                    </a>
+                }
+                else
+                {
+                    <span title="@L["متاح يوم {0}", v.ScheduledDate.ToString("yyyy-MM-dd")]"
+                          class="flex items-center gap-2 text-xs font-bold px-3.5 py-2 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-faint))] cursor-not-allowed shrink-0">
+                        <i data-lucide="lock" class="w-4 h-4"></i> @L["متاح يوم {0}", v.ScheduledDate.ToString("yyyy-MM-dd")]
+                    </span>
+                }
+            </div>
+        }
+        @if (!Model.UpcomingVisits.Any())
+        {
+            <div class="p-6 text-center text-[rgb(var(--rgb-text-faint))] text-xs">@L["لا توجد زيارات مجدولة لك حاليًا."]</div>
+        }
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="lg:col-span-2 bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["أحدث الزيارات"]</h2>
+            <a asp-controller="Audits" asp-action="History" class="text-xs text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline hover:underline">@L["عرض الكل"]</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                    <tr>
+                        <th class="p-3.5 text-start">@L["الفرع"]</th>
+                        <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                        <th class="p-3.5 text-start">@L["السكور"]</th>
+                        <th class="p-3.5 text-start"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var v in Model.RecentVisits)
+                    {
+                        var scoreClass = ScoreRating.Of(v.TotalScore, 2).CssClass;
+                        <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                            <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@v.BranchName</td>
+                            <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@v.VisitDate.ToString("yyyy-MM-dd")</td>
+                            <td class="p-3.5"><span class="score-badge @scoreClass">@v.TotalScore%</span></td>
+                            <td class="p-3.5">
+                                <a asp-controller="Audits" asp-action="Report" asp-route-auditId="@v.AuditId"
+                                   class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline hover:underline inline-flex items-center gap-1">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i> @L["عرض"]
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.RecentVisits.Any())
+                    {
+                        <tr><td colspan="4" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لسه ما عملتش أي زيارة."]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-2.5">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] mb-1">@L["إجراءات سريعة"]</h2>
+        @* 2026-09-19: "بدء زيارة جديدة" (free branch pick) removed — التدقيق بقى ما بيبدأش إلا من
+           خلال زيارة مخصصة لك، من قسم "زياراتك المجدولة القادمة" فوق. *@
+        <a asp-controller="Visits" asp-action="Calendar"
+           class="flex items-center gap-2 text-xs font-bold px-3.5 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition no-underline">
+            <i data-lucide="calendar-clock" class="w-4 h-4"></i> @L["عرض كل زياراتي المجدولة"]
+        </a>
+        <a asp-controller="Audits" asp-action="History"
+           class="flex items-center gap-2 text-xs font-bold px-3.5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">
+            <i data-lucide="history" class="w-4 h-4"></i> @L["عرض كل تدقيقاتي السابقة"]
+        </a>
+    </div>
+</div>

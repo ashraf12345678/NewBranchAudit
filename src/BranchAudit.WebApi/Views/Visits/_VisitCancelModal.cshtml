@@ -1,0 +1,61 @@
+@using BranchAudit.Application.Visits.Commands.CancelVisit
+@*
+    2026-10-01: "حذف زيارة" = soft cancel (VisitsController.Cancel → CancelVisitCommandHandler, which
+    owns every rule). openCancelVisitModal(button) in Visits/Index fills the id, the summary line and
+    N from the row's data-* attributes; the scope radios only show for a recurring visit. Never
+    opened for a completed visit (no button), and the handler rejects one anyway.
+*@
+<div id="visit-cancel-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeVisitModal('visit-cancel-overlay')">
+    <div role="dialog" aria-modal="true" aria-labelledby="visit-cancel-title"
+         class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-start gap-3">
+            <span class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center bg-[rgb(var(--rgb-danger)/12%)] text-[rgb(var(--rgb-danger-text))]">
+                <i data-lucide="trash-2" class="w-5 h-5"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <h3 id="visit-cancel-title" class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["حذف الزيارة"]</h3>
+                <p id="visit-cancel-summary" class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1"></p>
+            </div>
+            <button type="button" onclick="closeVisitModal('visit-cancel-overlay')" aria-label="@L["إغلاق"]" class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-text-heading))] transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <form id="visit-cancel-form" asp-controller="Visits" asp-action="Cancel" method="post" class="space-y-4" data-default-action="@Url.Action("Cancel", "Visits")">
+            <input type="hidden" id="visit-cancel-id" name="id" value="" />
+            <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+
+            <fieldset id="visit-cancel-scope" class="hidden space-y-2">
+                <legend class="text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-2">@L["دي زيارة متكررة — تحذف إيه؟"]</legend>
+                <label class="flex items-start gap-2.5 p-3 rounded-xl border border-[rgb(var(--rgb-border))] cursor-pointer has-[:checked]:border-[rgb(var(--rgb-danger)/60%)] has-[:checked]:bg-[rgb(var(--rgb-danger)/6%)]">
+                    <input type="radio" name="scope" value="@CancelVisitScope.ThisOnly" checked class="mt-0.5 accent-[rgb(var(--rgb-danger))]" />
+                    <span class="text-xs">
+                        <span class="block font-bold text-[rgb(var(--rgb-text-heading))]">@L["الزيارة دي بس"]</span>
+                        <span class="block text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["باقي زيارات السلسلة تفضل زي ما هي."]</span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-2.5 p-3 rounded-xl border border-[rgb(var(--rgb-border))] cursor-pointer has-[:checked]:border-[rgb(var(--rgb-danger)/60%)] has-[:checked]:bg-[rgb(var(--rgb-danger)/6%)]">
+                    <input type="radio" name="scope" value="@CancelVisitScope.ThisAndFollowing" class="mt-0.5 accent-[rgb(var(--rgb-danger))]" />
+                    <span class="text-xs">
+                        <span class="block font-bold text-[rgb(var(--rgb-text-heading))]">@L["دي وكل اللي بعدها"] (<span id="visit-cancel-following"></span> @L["زيارات"])</span>
+                        <span class="block text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["التكرار بيقف ومش هيتولد زيارات جديدة. الزيارات اللي قبلها مش هتتأثر."]</span>
+                    </span>
+                </label>
+            </fieldset>
+
+            <ul class="text-[11px] text-[rgb(var(--rgb-text-faint))] space-y-1 list-disc ps-4">
+                <li>@L["المشرف هيوصله إشعار بالإلغاء."]</li>
+                <li>@L["الزيارات اللي اتنفذت مينفعش تتحذف."]</li>
+            </ul>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeVisitModal('visit-cancel-overlay')"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
+                <button type="submit"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-danger))] hover:bg-[rgb(var(--rgb-danger)/85%)] text-white transition flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> @L["حذف"]
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

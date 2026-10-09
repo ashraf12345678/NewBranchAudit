@@ -1,22 +1,107 @@
 @{
-    ViewData["Title"] = "الرئيسية";
+    // 2026-10-01: standalone dark landing page (رقيب) — no app sidebar/header, always dark.
+    // Both CTAs go through HomeController.Start: anonymous → Login, signed in → the role's dashboard.
+    Layout = null;
+    var nextLang = UiLanguage.IsEnglish ? UiLanguage.Arabic : UiLanguage.English;
 }
+<!DOCTYPE html>
+<html lang="@UiLanguage.Lang" dir="@UiLanguage.Dir">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a1d1b" />
+    <title>@L["رقيب"]</title>
+    <link rel="icon" href="~/favicon.ico" sizes="any" asp-append-version="true">
+    <link rel="icon" type="image/svg+xml" href="~/img/brand/raqib-app-icon.svg" asp-append-version="true">
+    <link rel="apple-touch-icon" href="~/apple-touch-icon.png" asp-append-version="true">
 
-<div class="rounded-2xl border border-emerald-900/40 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/20 p-8 text-center space-y-4">
-    <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 mx-auto">
-        <i data-lucide="shield-check" class="w-8 h-8"></i>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700;800;900&display=swap" />
+
+    <style>
+        html, body { min-height: 100%; }
+        body {
+            font-family: 'Alexandria', 'Segoe UI', Tahoma, system-ui, sans-serif;
+            background-color: #1a1d1b;
+            background-image: radial-gradient(ellipse 60% 50% at 50% 50%, rgb(42 92 64 / 0.22), transparent 70%);
+            background-attachment: fixed;
+            color: #fff;
+        }
+        .landing-shell {
+            padding-top: max(1.25rem, env(safe-area-inset-top));
+            padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+            padding-inline-start: max(1rem, env(safe-area-inset-left));
+            padding-inline-end: max(1rem, env(safe-area-inset-right));
+        }
+        .landing-focus:focus-visible {
+            outline: 2px solid #e9b95a;
+            outline-offset: 3px;
+        }
+        .landing-cta {
+            background-image: linear-gradient(to bottom, #3a7a56, #2a5c40);
+            box-shadow: 0 12px 30px -8px rgb(0 0 0 / 0.55), 0 4px 14px -4px rgb(58 122 86 / 0.45);
+        }
+        .landing-cta:hover { background-image: linear-gradient(to bottom, #43895f, #2f6647); }
+        .landing-symbol { color: #fff; }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="landing-shell min-h-screen min-h-[100dvh] flex flex-col max-w-7xl mx-auto">
+
+        <header class="flex items-center justify-between gap-3">
+            @* Start side: Raqib symbol (same inline SVG as _RaqibLogo) + the brand word, never localized. *@
+            <a href="@Url.Action("Index", "Home")" class="landing-focus flex items-center gap-2.5 rounded-xl no-underline" aria-label="رقيب">
+                <partial name="_RaqibSymbol" model='new RaqibSymbolModel(44, "landing-symbol")' />
+                <span class="text-2xl sm:text-3xl font-black text-white" lang="ar">رقيب</span>
+            </a>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                @* Same switch as the "EN" button in _Layout (CultureController.Set). *@
+                <form asp-controller="Culture" asp-action="Set" method="post" class="inline-flex">
+                    <input type="hidden" name="lang" value="@nextLang" />
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    <button type="submit" title="@L["تغيير اللغة"]"
+                            class="landing-focus inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 sm:px-4 py-2 text-sm font-bold text-white/90 transition">
+                        <i data-lucide="languages" class="w-4 h-4"></i>
+                        <span>@(UiLanguage.IsEnglish ? "عربي" : "English")</span>
+                    </button>
+                </form>
+                <a href="@Url.Action("Start", "Home")"
+                   class="landing-focus inline-flex items-center rounded-xl bg-[#3a7a56] hover:bg-[#43895f] px-3 sm:px-5 py-2 text-sm font-bold text-white no-underline transition">
+                    @L["دخول المنصة"]
+                </a>
+            </div>
+        </header>
+
+        <main class="flex-1 flex flex-col items-center justify-center text-center py-12 sm:py-16">
+            <span class="inline-flex items-center rounded-full border border-[#7fd1a0]/40 bg-[#2a5c40]/35 px-4 py-1.5 text-xs sm:text-sm font-bold text-[#9be0b5]">
+                @L["المرحلة الأولى — الأساس والحوكمة"]
+            </span>
+
+            <h1 class="mt-7 sm:mt-8 font-black leading-[1.25] tracking-tight text-[2.6rem] sm:text-6xl lg:text-7xl">
+                <span class="block text-white">@L["عينك على كل فرع"]</span>
+                <span class="block text-[#e9b95a]">@L["في كل وقت."]</span>
+            </h1>
+
+            <p class="mt-6 sm:mt-8 max-w-2xl text-base sm:text-xl leading-relaxed sm:leading-loose text-[#e8e6df]/85">
+                <span class="block">@L["منظومة التشغيل لقطاع الأغذية والضيافة،"]</span>
+                <span class="block">@L["تضمن الرقابة الميدانية ومتابعة الجودة"]</span>
+                <span class="block">@L["وإدارة المهام والتذاكر عبر كافة الفروع."]</span>
+            </p>
+
+            <a href="@Url.Action("Start", "Home")"
+               class="landing-cta landing-focus mt-9 sm:mt-10 inline-flex items-center gap-3 rounded-2xl border border-[#7fd1a0]/45 px-10 sm:px-14 py-3.5 sm:py-4 text-base sm:text-lg font-extrabold text-white no-underline transition">
+                <span>@L["ابدأ الآن"]</span>
+                @* Points "forward": left in Arabic (RTL), right in English. *@
+                <i data-lucide="@(UiLanguage.IsEnglish ? "arrow-right" : "arrow-left")" class="w-5 h-5"></i>
+            </a>
+        </main>
     </div>
-    <h1 class="text-2xl font-black text-white">نظام زيارات الفروع وضمان الجودة</h1>
 
-    @if (User.Identity?.IsAuthenticated == true)
-    {
-        <p class="text-sm text-slate-400">أهلاً <span class="text-emerald-400 font-bold">@User.Identity!.Name</span>، اختار من القائمة الجانبية حسب دورك.</p>
-    }
-    else
-    {
-        <p class="text-sm text-slate-400">سجّل دخولك للمتابعة.</p>
-        <a asp-controller="Account" asp-action="Login" class="inline-block bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-6 py-2.5 rounded-xl transition no-underline">
-            تسجيل الدخول
-        </a>
-    }
-</div>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

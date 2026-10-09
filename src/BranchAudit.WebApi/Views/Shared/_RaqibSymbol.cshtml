@@ -1,0 +1,30 @@
+@model RaqibSymbolModel
+@{
+    // 2026-09-30: the Raqib symbol, inlined from wwwroot/img/brand/raqib-symbol.svg so the eye can follow
+    // currentColor. Gradient ids get a per-render suffix — two copies on one page (sidebar + top bar)
+    // would otherwise share ids and one of them loses its gradients.
+    var uid = Guid.NewGuid().ToString("N")[..8];
+    var height = (int)Math.Round(Model.Width * 64 / 80.0);
+}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 0 80 64" width="@Model.Width" height="@height"
+     class="raqib-symbol @Model.Class" aria-hidden="true" focusable="false">
+    <defs>
+        <linearGradient id="raqib-wisp-@uid" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="var(--raqib-gold-2, #c8962a)" />
+            <stop offset="1" stop-color="var(--raqib-gold-1, #e0b04a)" />
+        </linearGradient>
+        <linearGradient id="raqib-pupil-@uid" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2fd3b3" />
+            <stop offset="1" stop-color="#0b6b5a" />
+        </linearGradient>
+    </defs>
+    <g fill="none" stroke="url(#raqib-wisp-@uid)" stroke-width="2.6" stroke-linecap="round">
+        <path d="M13.7 54C11 42 20 32 27 25C31 21 33 15 31.5 10" />
+        <path d="M22.5 60C20 48 30 36 37 29C41 25 41.5 18 40 12" />
+        <path d="M40.6 20.2L44.2 17.4" />
+    </g>
+    <circle cx="33.2" cy="5.4" r="2" fill="var(--raqib-gold-1, #e0b04a)" />
+    <path d="M28 44C36 34 46 30.5 56 30.5S76 34 84 44C76 54 66 57.5 56 57.5S36 54 28 44Z" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" />
+    <circle cx="56" cy="44" r="9.4" fill="url(#raqib-pupil-@uid)" />
+    <path d="M51.7 44.4l3.1 3.1 5.7-6.1" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

@@ -1,0 +1,39 @@
+@model AuditReportPageViewModel
+@{
+    ViewData["Title"] = L["تقرير الزيارة"].Value;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/audit-report-design-b.css" asp-append-version="true" />
+}
+
+@* lg:max-w-5xl lg:mx-auto — انظر تعليق Report.cshtml؛ تحت lg مفيش أي تغيير.
+   2026-09-22: نفس تصميم "B — أخضر زمردي" بتاع Report.cshtml — شوف _AuditReportDesignB.cshtml. *@
+<div id="audit-report" class="space-y-6 lg:max-w-5xl lg:mx-auto">
+    <div class="flex items-center gap-2 text-xs no-print">
+        <a asp-controller="Dashboard" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["الرئيسية"]
+        </a>
+        <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+        <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["تقرير زيارة {0}", Model.Summary.BranchName]</span>
+    </div>
+
+    <partial name="_AuditReportDesignB" model="Model.Design" />
+
+    @* 2026-10-09 — TEMPORARY «إعادة الزيارة» for the QualityManager (Policies.RevisitAnyVisit): set only when
+       allowed right now (AuditsController.Details); the visit stays in the supervisor's name. *@
+    @if (Model.RevisitVisitId.HasValue)
+    {
+        <div class="no-print flex flex-wrap items-center gap-3">
+            <a asp-controller="Audits" asp-action="Revisit" asp-route-visitId="@Model.RevisitVisitId"
+               class="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] transition no-underline">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة الزيارة / تعديل"]
+            </a>
+            <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التعديل بيفضل باسم المشرف."]</span>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <partial name="_AuditReportScripts" model="Model.Summary" />
+}

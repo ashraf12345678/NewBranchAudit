@@ -10,6 +10,13 @@ public class AuditAnswerConfiguration : IEntityTypeConfiguration<AuditAnswer>
     {
         builder.Property(a => a.Notes).HasMaxLength(1000);
 
+        // 2026-10-01: "تم التصحيح في الموقع" — صفوف الإجابات القديمة بتاخد false.
+        builder.Property(a => a.CorrectedOnSite).HasDefaultValue(false);
+        builder.Property(a => a.CorrectionNote).HasMaxLength(500);
+
+        // 2026-10-09: خصم سؤال العدّاد وقت الإرسال — null للصفوف القديمة (القاعدة القديمة).
+        builder.Property(a => a.CountDeduction).HasColumnType("decimal(9,2)");
+
         builder.HasOne(a => a.Audit)
             .WithMany(au => au.Answers)
             .HasForeignKey(a => a.AuditId)

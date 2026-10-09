@@ -1,0 +1,77 @@
+@model SidebarNavModel
+@*
+    2026-10-07: the grouped sidebar, rendered for every role from Services/SidebarNavigation.cs (one
+    definition; the model only holds what this user may see). A group with one visible item is a plain
+    link. Group header = <button aria-expanded> + chevron. Accordion (2026-10-07): one group open at a
+    time — the active group, else the last group the user opened (localStorage "sidebar-group"), applied
+    by the inline script below before first paint. The header badge (sum of the items' badges) shows
+    only while its group is closed (CSS on aria-expanded). In the desktop icon rail (html.sidebar-collapsed) a group header opens a flyout
+    instead (site.js). CSS: .side-group* / .side-fly* in site.css.
+*@
+@{
+    void Badge(int? count, bool soft, string extraClass = "")
+    {
+        if (count > 0)
+        {
+            <span class="side-badge @(soft ? "soft" : null) @extraClass">@count</span>
+        }
+    }
+}
+<nav class="side-tree no-anim" aria-label="@L["القائمة الرئيسية"]" data-side-tree>
+    @foreach (var group in Model.Groups)
+    {
+        if (group.IsSingle)
+        {
+            var item = group.Items[0];
+            <a href="@Url.Action(item.Action, item.Controller)" class="side-nav @(item.Active ? "on" : null)"
+               aria-current="@(item.Active ? "page" : null)" title="@L[item.Label]">
+                <i data-lucide="@item.Icon"></i><span class="side-label truncate">@L[item.Label]</span>
+                @{ Badge(item.Badge, item.SoftBadge); }
+            </a>
+            continue;
+        }
+
+        var open = group.Active;
+        <div class="side-group @(group.Active ? "has-active" : null)" data-nav-group="@group.Key" data-active="@(group.Active ? "true" : "false")" data-open="@(open ? "true" : "false")">
+            <button type="button" class="side-nav side-group-btn" id="sgb-@group.Key" aria-controls="sg-@group.Key"
+                    aria-expanded="@(open ? "true" : "false")" title="@L[group.Label]">
+                <i data-lucide="@group.Icon"></i><span class="side-label truncate">@L[group.Label]</span>
+                @{ Badge(group.BadgeSum, group.BadgeSoft, "side-group-badge"); }
+                <i data-lucide="chevron-down" class="side-chev"></i>
+            </button>
+            <div class="side-group-panel" id="sg-@group.Key" role="group" aria-labelledby="sgb-@group.Key">
+                <div class="side-group-inner">
+                    <div class="side-fly-title" aria-hidden="true">@L[group.Label]</div>
+                    @foreach (var item in group.Items)
+                    {
+                        <a href="@Url.Action(item.Action, item.Controller)" class="side-sub @(item.Active ? "on" : null)"
+                           aria-current="@(item.Active ? "page" : null)">
+                            <i data-lucide="@item.Icon"></i><span class="truncate">@L[item.Label]</span>
+                            @{ Badge(item.Badge, item.SoftBadge); }
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</nav>
+<script>
+    // Applied before first paint: only ONE group opens — the group of the current page; on a page outside
+    // every group, the last group the user opened (localStorage "sidebar-group"); otherwise none.
+    (function () {
+        var groups = document.querySelectorAll('[data-nav-group]');
+        var last = null;
+        try { last = localStorage.getItem('sidebar-group'); localStorage.removeItem('sidebar-groups'); } catch (e) { last = null; }
+        var openKey = null;
+        groups.forEach(function (g) { if (!openKey && g.getAttribute('data-active') === 'true') openKey = g.getAttribute('data-nav-group'); });
+        if (!openKey) openKey = last;
+        // icon rail (desktop only): headers start closed, so each group icon shows its badge sum
+        var rail = document.documentElement.classList.contains('sidebar-collapsed') && window.matchMedia('(min-width: 768px)').matches;
+        groups.forEach(function (g) {
+            var open = openKey !== null && g.getAttribute('data-nav-group') === openKey;
+            g.setAttribute('data-open', open ? 'true' : 'false');
+            var btn = g.querySelector('.side-group-btn');
+            if (btn) btn.setAttribute('aria-expanded', open && !rail ? 'true' : 'false');
+        });
+    })();
+</script>

@@ -1,0 +1,80 @@
+@model ExamStartViewModel
+@*
+    2026-10-02: instructions screen before an attempt starts (or why it can't start right now).
+    «ابدأ الامتحان» POSTs to MyAssessmentsController.Start, which re-checks everything server-side.
+*@
+@{
+    ViewData["Title"] = Model.ExamName;
+}
+
+<div class="max-w-2xl mx-auto space-y-5">
+    <a asp-action="Index" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5 flip-ltr"></i> @L["تقييماتي"]
+    </a>
+
+    <section class="bh-card as-home space-y-5">
+        <div class="flex items-start gap-4">
+            <span class="as-home-icon" aria-hidden="true"><i data-lucide="graduation-cap" class="w-5 h-5"></i></span>
+            <div class="min-w-0">
+                <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.ExamName</h1>
+                <p class="text-sm mt-1 @(Model.IsOverdue ? "text-[rgb(var(--rgb-danger-text))] font-bold" : "text-[rgb(var(--rgb-text-muted))]")">
+                    @if (Model.IsOverdue)
+                    {
+                        @L["من {0} · كان مطلوب قبل {1} — متأخر، بس لسه تقدر تمتحن", Model.AssignerName, AssessmentProgress.DayMonth(Model.DueDate)]
+                    }
+                    else
+                    {
+                        @L["من {0} · مطلوب قبل {1}", Model.AssignerName, AssessmentProgress.DayMonth(Model.DueDate)]
+                    }
+                </p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div class="as-mini"><b>@Model.QuestionCount</b><span>@L["سؤال"]</span></div>
+            <div class="as-mini"><b dir="ltr">@AssessmentLabels.Points(Model.MaxPoints)</b><span>@L["درجة"]</span></div>
+            <div class="as-mini"><b>@(Model.TimeLimitMinutes?.ToString() ?? "∞")</b><span>@L["دقيقة"]</span></div>
+            <div class="as-mini"><b dir="ltr">@Model.PassingPercent%</b><span>@L["للنجاح"]</span></div>
+            <div class="as-mini"><b dir="ltr">@Model.AttemptsUsed/@Model.MaxAttempts</b><span>@L["محاولات مستخدمة"]</span></div>
+        </div>
+
+        <div class="rounded-xl bg-[rgb(var(--rgb-surface-2)/50%)] p-4 space-y-2 text-sm leading-relaxed">
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="info" class="w-4 h-4"></i> @L["قبل ما تبدأ"]</div>
+            @if (!string.IsNullOrWhiteSpace(Model.Instructions))
+            {
+                <p class="whitespace-pre-line text-[rgb(var(--rgb-text-secondary))]">@Model.Instructions</p>
+            }
+            <ul class="list-disc ps-5 text-[rgb(var(--rgb-text-muted))] space-y-1">
+                <li>@L["سؤال واحد في كل شاشة، وتقدر ترجع لأي سؤال قبل التسليم."]</li>
+                <li>@L["إجاباتك بتتحفظ تلقائيًا — لو النت قطع أو قفلت الصفحة، هتكمّل من نفس المكان."]</li>
+                @if (Model.TimeLimitMinutes is int tl)
+                {
+                    <li>@L["الوقت {0} دقيقة بيبدأ من لحظة ما تدوس «ابدأ»، والامتحان بيتسلّم تلقائيًا لما يخلص — حتى لو قفلت المتصفح.", tl]</li>
+                }
+                <li>@L["سؤال «أكثر من إجابة» بيتحسب صح بس لو اخترت كل الإجابات الصحيحة ومفيش غلط."]</li>
+                <li>@L["الأسئلة المكتوبة بيصححها مدير الجودة يدويًا — النتيجة النهائية بتظهر بعد التصحيح."]</li>
+                @if (Model.SectionCount > 1) { <li>@L["الامتحان {0} أقسام، والأسئلة متجمعة حسب القسم.", Model.SectionCount]</li> }
+                @if (Model.HasRedLines) { <li class="text-[rgb(var(--rgb-danger-text))] font-bold">@L["فيه أسئلة «خط أحمر»: الإجابة الغلط فيها معناها عدم اجتياز القسم مهما كانت درجتك."]</li> }
+                @if (Model.ShowAnswersAfterSubmit)
+                {
+                    <li>@L["بعد التسليم هتشوف الإجابات الصحيحة مع الشرح."]</li>
+                }
+            </ul>
+        </div>
+
+        @if (Model.BlockedReason is not null)
+        {
+            <div class="alert-box alert-warning flex items-center gap-2"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i> @Model.BlockedReason</div>
+            @if (Model.LastAttemptId is int last)
+            {
+                <a asp-action="Result" asp-route-id="@last" class="bh-btn bh-btn-ghost no-underline w-full justify-center py-3">@L["عرض آخر نتيجة"]</a>
+            }
+        }
+        else
+        {
+            <form asp-action="Start" asp-route-id="@Model.AssignmentId" method="post">
+                <button type="submit" class="as-home-btn"><i data-lucide="play" class="w-4 h-4"></i> @(Model.AttemptsUsed > 0 ? L["إعادة المحاولة"] : L["ابدأ الامتحان"])</button>
+            </form>
+        }
+    </section>
+</div>

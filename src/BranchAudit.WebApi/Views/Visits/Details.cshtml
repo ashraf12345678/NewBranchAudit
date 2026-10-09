@@ -1,106 +1,117 @@
-@model VisitDetailsViewModel
+@model SupervisorVisitDetailsViewModel
 @{
-    ViewData["Title"] = "تقرير الزيارة";
+    ViewData["Title"] = L["تفاصيل الزيارة"].Value;
+    // 2026-09-19: AppClock.Today — see its own doc comment for why not DateTime.UtcNow.
+    var today = AppClock.Today;
+    var isToday = Model.ScheduledDate == today;
+}
+@functions {
+    string RecurrenceLabel(string recurrenceType) => recurrenceType switch
+    {
+        "Weekly" => L["أسبوعي"],
+        "Monthly" => L["شهري"],
+        _ => L["مرة واحدة"]
+    };
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="Index" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> الرئيسية
+    <a asp-controller="Visits" asp-action="Calendar" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["زياراتي"]
     </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">تقرير زيارة @Model.BranchName</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["تفاصيل الزيارة"]</span>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-3">
-    <h2 class="text-lg font-black text-white">تقرير الزيارة</h2>
-    <p class="text-sm text-slate-400">
-        الفرع: <strong class="text-white">@Model.BranchName</strong>
-        — المشرف: <strong class="text-white">@Model.SupervisorName</strong>
-        — تاريخ: <span class="font-mono">@Model.VisitDate.ToString("yyyy-MM-dd")</span>
-    </p>
-
-    <div class="flex items-center gap-2 text-sm text-slate-400">
-        السكور الإجمالي:
-        <span class="score-badge @Model.ScoreCssClass">@Model.TotalScore%</span>
-    </div>
-
-    @if (Model.GeneratedTicketsCount > 0)
-    {
-        <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3 flex items-center gap-2">
-            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
-            تم فتح @Model.GeneratedTicketsCount تذكرة تلقائيًا بناءً على الإجابات السلبية.
+@* قسم 1: معلومات الفرع ومديره *@
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="store" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["معلومات الفرع"]
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-1.5">
+            <div class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@Model.BranchName</div>
+            @if (!string.IsNullOrWhiteSpace(Model.BranchCode))
+            {
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الكود:"] <span class="font-mono">@Model.BranchCode</span></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.BranchCity))
+            {
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> @Model.BranchCity</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.BranchAddress))
+            {
+                <div class="text-xs text-[rgb(var(--rgb-text-faint))]">@Model.BranchAddress</div>
+            }
         </div>
+        <div class="bg-[rgb(var(--rgb-page)/60%)] border border-[rgb(var(--rgb-border))] rounded-xl p-4 space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[rgb(var(--rgb-text-faint))]">@L["مدير الفرع"]</div>
+            @if (!string.IsNullOrWhiteSpace(Model.BranchManagerName))
+            {
+                <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@Model.BranchManagerName</div>
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-mono" dir="ltr">@Model.BranchManagerEmail</div>
+            }
+            else
+            {
+                <div class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["غير محدد"]</div>
+            }
+        </div>
+    </div>
+</div>
+
+@* قسم 2: معلومات الزيارة *@
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="calendar-clock" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["معلومات الزيارة"]
+    </h2>
+    @if (Model.GroupLine is not null)
+    {
+        @* 2026-10-09: this visit is your part of a «زيارة مجمّعة» *@
+        <p class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] flex items-center gap-1.5"><i data-lucide="layers" class="w-3.5 h-3.5"></i> @Model.GroupLine</p>
     }
-</div>
-
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-800">
-        <h3 class="text-sm font-bold text-white">تفصيل حسب القسم</h3>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["القالب"]</div>
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))]">@Model.TemplateName</div>
+        </div>
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التاريخ"]</div>
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))] font-mono">@Model.ScheduledDate.ToString("yyyy-MM-dd") @(isToday ? L["— النهاردة"] : "")</div>
+        </div>
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التكرار"]</div>
+            <span class="badge-status status-open">@RecurrenceLabel(Model.RecurrenceType)</span>
+        </div>
     </div>
-    <table class="w-full text-xs text-slate-300">
-        <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
-            <tr><th class="p-3.5 text-start">القسم</th><th class="p-3.5 text-start">النتيجة</th></tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800">
-            @foreach (var c in Model.CategoryScores)
-            {
-                <tr>
-                    <td class="p-3.5 font-semibold text-white">@c.CategoryName</td>
-                    <td class="p-3.5 font-mono font-bold text-emerald-400">@c.Score%</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-        <h3 class="text-sm font-bold text-white">إجابات الأسئلة</h3>
-        <span class="text-xs text-slate-400">@Model.Answers.Count سؤال</span>
-    </div>
-    <div class="divide-y divide-slate-800">
-        @foreach (var group in Model.Answers.GroupBy(a => a.CategoryName))
+    <div class="pt-2">
+        @if (Model.IsCancelled)
         {
-            <div class="px-5 py-3 bg-slate-900/50">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">@group.Key</span>
+            @* 2026-10-01: cancelled by an admin — old notification links land here (never a 404). *@
+            <div class="alert-box alert-danger flex items-center gap-2">
+                <i data-lucide="calendar-x" class="w-4 h-4 shrink-0"></i>
+                <span><b>@L["تم إلغاء هذه الزيارة"]</b> — @L["مش محتاج تعمل حاجة، ومش هتقدر تبدأ تدقيق عليها."]</span>
             </div>
-            @foreach (var a in group)
-            {
-                <div class="p-4 flex flex-col md:flex-row md:items-start justify-between gap-3">
-                    <div class="flex-1 space-y-1.5">
-                        <div class="text-sm text-slate-200">@a.QuestionText</div>
-                        @if (!string.IsNullOrWhiteSpace(a.Notes))
-                        {
-                            <div class="text-xs text-slate-400">ملاحظات: @a.Notes</div>
-                        }
-                        @if (a.PhotoUrls.Any())
-                        {
-                            <div class="flex flex-wrap gap-2 mt-1.5">
-                                @foreach (var url in a.PhotoUrls)
-                                {
-                                    <a href="@url" target="_blank" rel="noopener">
-                                        <img src="@url" alt="صورة مرفقة" class="w-16 h-16 object-cover rounded-lg border border-slate-800" />
-                                    </a>
-                                }
-                            </div>
-                        }
-                    </div>
-                    <div class="shrink-0">
-                        @if (a.IsChecked)
-                        {
-                            <span class="badge-status status-open">نعم</span>
-                        }
-                        else
-                        {
-                            <span class="badge-status status-rejected">لا</span>
-                        }
-                    </div>
-                </div>
-            }
         }
-        @if (!Model.Answers.Any())
+        else if (Model.IsCompleted)
         {
-            <div class="p-6 text-center text-slate-500">لا توجد إجابات مسجلة لهذه الزيارة.</div>
+            <a asp-controller="Audits" asp-action="Report" asp-route-auditId="@Model.AuditId"
+               class="inline-flex items-center gap-2 badge-status status-resolved no-underline hover:underline text-sm px-4 py-2">
+                <i data-lucide="file-text" class="w-4 h-4"></i> @L["تمت الزيارة — عرض التقرير"]
+            </a>
+        }
+        else if (isToday)
+        {
+            <a asp-controller="Audits" asp-action="Create" asp-route-visitId="@Model.VisitId"
+               class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+                <i data-lucide="play-circle" class="w-4 h-4"></i> @L["ابدأ التدقيق"]
+            </a>
+        }
+        else
+        {
+            <span title="@L["متاح يوم {0}", Model.ScheduledDate.ToString("yyyy-MM-dd")]"
+                  class="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-faint))] cursor-not-allowed">
+                <i data-lucide="lock" class="w-4 h-4"></i> @L["متاح يوم {0}", Model.ScheduledDate.ToString("yyyy-MM-dd")]
+            </span>
         }
     </div>
 </div>

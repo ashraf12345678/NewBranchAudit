@@ -23,9 +23,27 @@ public static class DependencyInjection
             {
                 options.Password.RequiredLength = 8;
                 options.User.RequireUniqueEmail = true;
+
+                // 2026-10-02: 5 wrong passwords → locked for 15 minutes (AccountController.Login
+                // signs in with lockoutOnFailure: true; admins can unlock from Employees/Index).
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.AllowedForNewUsers = true;
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            // 2026-10-02: MustChangePassword travels in the cookie as a claim.
+            .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
+
+        // 2026-10-02: invite / reset links (password-reset tokens) are valid for 3 days. They're also
+        // single-use: the token is bound to the security stamp, which changes once the password is set.
+        services.Configure<DataProtectionTokenProviderOptions>(options =>
+            options.TokenLifespan = TimeSpan.FromDays(3));
+
+        // An admin reset (Employees → «إرسال رابط إعادة تعيين» / «تعيين كلمة سر مؤقتة») changes the
+        // security stamp; signed-in sessions notice on the next validation. Default is 30 minutes.
+        services.Configure<SecurityStampValidatorOptions>(options =>
+            options.ValidationInterval = TimeSpan.FromMinutes(5));
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();

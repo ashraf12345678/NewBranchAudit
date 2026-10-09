@@ -1,0 +1,56 @@
+@model QualityManagerDashboardViewModel
+@using System.Globalization
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@* 2026-09-30: top violations, follows ?range — refreshed without a page reload. *@
+@{
+    var card = Card; var muted = Muted; var faint = Faint; var heading = Heading; var chip = Chip;
+    var periodText = PeriodText(Model.RangeDays);
+    var maxViolation = Model.TopViolations.Any() ? Model.TopViolations.Max(v => v.Count) : 0;
+}
+        <div data-qm-part="violations" class="lg:col-span-5 @card p-5 min-w-0">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-black @heading">@L["أكثر المخالفات تكرارًا"]</h3>
+                <span class="text-[11px] @faint">@periodText</span>
+            </div>
+            @if (!Model.TopViolations.Any())
+            {
+                <div class="text-center py-10 space-y-2">
+                    <i data-lucide="shield-check" class="w-7 h-7 mx-auto text-[rgb(var(--rgb-success))]"></i>
+                    <div class="text-xs @muted">@L["مفيش مخالفات في المدة دي"]</div>
+                </div>
+            }
+            else
+            {
+                <div class="overflow-x-auto -mx-5 px-5">
+                    <table class="w-full min-w-[420px] text-sm">
+                        <thead>
+                            <tr class="text-[11px] @faint border-b border-[rgb(var(--rgb-border))]">
+                                <th class="text-start font-medium py-2 pe-2">@L["رقم"]</th>
+                                <th class="text-start font-medium py-2 px-2">@L["السؤال"]</th>
+                                <th class="text-start font-medium py-2 px-2">@L["المرات"]</th>
+                                <th class="text-end font-medium py-2 ps-2">@L["فروع"]</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                            @foreach (var v in Model.TopViolations)
+                            {
+                                <tr>
+                                    <td class="py-3 pe-2"><span dir="ltr" class="inline-block @chip font-mono">@v.Reference</span></td>
+                                    <td class="py-3 px-2">
+                                        <div class="font-bold @heading text-xs leading-relaxed">@v.Text</div>
+                                        <div class="text-[11px] @faint">@v.CategoryName</div>
+                                    </td>
+                                    <td class="py-3 px-2">
+                                        <div class="flex items-center gap-2">
+                                            <b class="text-xs @heading w-5">@v.Count</b>
+                                            <div class="w-24 h-1.5 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden"><div class="h-full rounded-full" style="width:@((100.0 * v.Count / maxViolation).ToString("0.##", CultureInfo.InvariantCulture))%; background: rgb(var(--rgb-sev-medium))"></div></div>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 ps-2 text-end text-xs @faint">@v.BranchCount</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>

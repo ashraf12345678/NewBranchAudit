@@ -1,0 +1,27 @@
+@model BranchAudit.WebApi.Services.AssetMaintenanceMetrics
+@inject IMaintenanceSettingsService MaintSettings
+@{
+    // 2026-10-06 (phase 3): the asset "note" — real facts only: the 60% message (only with a replacement cost),
+    // the recurring-failure count, and the warranty date (only when filled). Nothing else is invented.
+    var s = await MaintSettings.GetAsync();
+    var any = false;
+}
+@if (Model.RepairCostOverLimit)
+{
+    any = true;
+    <div class="text-[rgb(var(--rgb-danger-text))]">@L["تكلفة الإصلاح في 12 شهر ({0}) تخطت 60% من سعر الاستبدال ({1})", MaintenanceText.Money(Model.RepairCostLast12Months, s), MaintenanceText.Money(Model.ReplacementCost!.Value, s)]</div>
+}
+@if (Model.IsRecurring)
+{
+    any = true;
+    <div class="text-[rgb(var(--rgb-danger-text))]">@L["{0} أعطال في آخر 90 يوم", Model.WorkOrdersLast90Days]</div>
+}
+@if (Model.WarrantyUntil is DateOnly w)
+{
+    any = true;
+    <div>@(w >= AppClock.Today ? L["ضمان حتى {0}", w.ToString("yyyy-MM-dd")] : L["انتهى الضمان {0}", w.ToString("yyyy-MM-dd")])</div>
+}
+@if (!any)
+{
+    <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+}

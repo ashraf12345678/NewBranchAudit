@@ -1,0 +1,36 @@
+@model AuditReportPageViewModel
+@{
+    ViewData["Title"] = L["تقرير الزيارة"].Value;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/audit-report-design-b.css" asp-append-version="true" />
+}
+
+@* lg:max-w-5xl lg:mx-auto — المحتوى متمركز ومحدود العرض على الشاشات الكبيرة بس؛ تحت lg (موبايل/تابلت)
+   الـ wrapper ده مجرد div عادي بنفس space-y-6 اللي كان بيطبّقه الـ layout، فمفيش أي تغيير هناك.
+   2026-09-22: الصفحة دي بقت بتاخد تصميم "B — أخضر زمردي" بالكامل (_AuditReportDesignB) بدل تصميم
+   التطبيق الداكن/الفاتح — شوف التعليق في _AuditReportDesignB.cshtml. *@
+<div id="audit-report" class="space-y-6 lg:max-w-5xl lg:mx-auto">
+    <partial name="_AuditReportDesignB" model="Model.Design" />
+
+    @* 2026-09-19: كانت بتروح لـ SelectBranch (اختيار فرع حر) — اتشالت؛ التدقيق الجاي لازم يبدأ من
+       زيارة مخصصة ومستحقة، فالزرار بيوديك لقائمة زياراتك بدل ما "يبدأ زيارة" مباشرة. *@
+    <div class="no-print flex flex-wrap items-center gap-3">
+        <a asp-controller="Visits" asp-action="Calendar" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+            <i data-lucide="calendar-clock" class="w-4 h-4"></i> @L["زياراتي"]
+        </a>
+        @* 2026-10-09 — TEMPORARY «إعادة الزيارة»: set only when allowed right now (AuditsController.Report). *@
+        @if (Model.RevisitVisitId.HasValue)
+        {
+            <a asp-controller="Audits" asp-action="Revisit" asp-route-visitId="@Model.RevisitVisitId"
+               class="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] transition no-underline">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة الزيارة"]
+            </a>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_AuditReportScripts" model="Model.Summary" />
+}

@@ -1,0 +1,361 @@
+@model MaintenanceReportViewModel
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@{
+    ViewData["Title"] = L["تقرير الصيانة والمصروفات"].Value;
+    // 2026-10-06: maintenance phase 5 — design 6 (docs/design/maintenance/6-weekly-monthly-report.png). Every number
+    // comes from IMaintenanceReportService → IMaintenanceMetricsService (same as the home and «الفروع والأصول»).
+    // Filters are in the query string (shareable link). «تحميل PDF» = window.print() with the print stylesheet below
+    // (light, no sidebar/header, sections kept whole, RTL) — no server-side PDF library.
+    // 2026-10-06 (later) — FIXED LAYOUT: every card and section is always shown; no data → «—» / 0 / a short
+    // message (no previous data → «عن الفترة السابقة: —», no target → «لم يُحدد هدف», empty chart / tables / «توصيات»).
+    // Never an invented number.
+    var s = Model.Settings;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    var p = Model.Period;
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl";
+    const string field = "bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    string Q(string period, DateOnly? from = null, DateOnly? to = null, int? branch = -1) =>
+        Url.Action("Index", new { period, from = from?.ToString("yyyy-MM-dd"), to = to?.ToString("yyyy-MM-dd"), branchId = branch == -1 ? Model.BranchId : branch })!;
+    var exportUrl = Url.Action("Export", new { period = p.Kind, from = p.From.ToString("yyyy-MM-dd"), to = p.Kind == "custom" ? p.To.ToString("yyyy-MM-dd") : null, branchId = Model.BranchId })!;
+    // Previous / next period links (week & month only).
+    DateOnly? prevAnchor = p.Kind == "week" ? p.From.AddDays(-7) : p.Kind == "month" ? p.From.AddMonths(-1) : null;
+    DateOnly? nextAnchor = p.Kind == "week" ? p.From.AddDays(7) : p.Kind == "month" ? p.From.AddMonths(1) : null;
+    var hasNext = nextAnchor is DateOnly na && na <= AppClock.Today;
+
+    // Change vs the previous period. "upIsGood" picks the color.
+    IHtmlContent? Change(decimal current, decimal? previous, bool upIsGood, bool percent)
+    {
+        // 2026-10-06 (fixed layout): no previous data → a «—» line instead of nothing.
+        if (previous is not decimal prev || prev == 0)
+            return new HtmlString($"<div class=\"text-[11px] mt-0.5 text-[rgb(var(--rgb-text-faint))]\">{System.Net.WebUtility.HtmlEncode(L["عن الفترة السابقة: —"].Value)}</div>");
+        var diff = percent ? Math.Round((current - prev) / prev * 100) : current - prev;
+        if (diff == 0) return new HtmlString($"<div class=\"text-[11px] mt-0.5 text-[rgb(var(--rgb-text-faint))]\">{L["زي الفترة السابقة"].Value}</div>");
+        var good = diff > 0 == upIsGood;
+        var text = (diff > 0 ? "▲ " : "▼ ") + Math.Abs(diff).ToString("0.#", inv) + (percent ? "%" : string.Empty);
+        return new HtmlString($"<div class=\"text-[11px] mt-0.5 {(good ? "text-[rgb(var(--rgb-success))]" : "text-[rgb(var(--rgb-danger-text))]")}\">{System.Net.WebUtility.HtmlEncode(L["{0} عن الفترة السابقة", text].Value)}</div>");
+    }
+
+    var palette = new[] { "--rgb-info", "--rgb-accent", "--rgb-warning", "--rgb-danger", "--rgb-gold", "--rgb-sev-low", "--rgb-side-accent" };
+    var categoryTotal = Model.ByCategory.Sum(c => c.Amount);
+    var maxBranch = Model.ByBranch.Any() ? Model.ByBranch.Max(b => b.Amount) : 0;
+}
+
+@section Styles {
+    <style>
+        .mr-print-only { display: none; }
+        @@media print {
+            body.report-print .mr-print-only { display: block !important; }
+            body.report-print .mr-section { break-inside: avoid; page-break-inside: avoid; }
+            body.report-print .mr-page-break { break-before: page; page-break-before: always; }
+            body.report-print canvas { max-width: 100% !important; }
+        }
+    </style>
+}
+
+<div id="maintenance-report" class="space-y-5">
+    @* ---- Print-only title (the page header/sidebar are hidden when printing) ---- *@
+    <div class="mr-print-only">
+        <div class="text-lg font-black">@L["تقرير الصيانة والمصروفات"]</div>
+        <div class="text-xs">@Model.Title · @(Model.BranchName ?? L["كل الفروع"].Value) · @L["العملة: {0}", MaintenanceText.Currency(s)] · @L["طُبع {0}", AppClock.Now.ToString("yyyy-MM-dd HH:mm", inv)]</div>
+    </div>
+
+    @* ---- Header + filters ---- *@
+    <div class="flex flex-wrap items-start justify-between gap-3 no-print">
+        <div>
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+            <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["تقرير الصيانة والمصروفات"]</h1>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1 flex items-center gap-2">
+                @if (prevAnchor is DateOnly pa)
+                {
+                    <a href="@Q(p.Kind, pa)" class="no-underline text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))]" title="@L["الفترة السابقة"]"><i data-lucide="chevron-right" class="w-4 h-4 flip-ltr"></i></a>
+                }
+                <span>@Model.Title · @(Model.BranchName ?? L["كل الفروع"].Value)</span>
+                @if (hasNext)
+                {
+                    <a href="@Q(p.Kind, nextAnchor)" class="no-underline text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))]" title="@L["الفترة التالية"]"><i data-lucide="chevron-left" class="w-4 h-4 flip-ltr"></i></a>
+                }
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1 rounded-xl border border-[rgb(var(--rgb-border))] p-1 text-xs font-semibold">
+                <a href="@Q("week")" class="no-underline px-3 py-1.5 rounded-lg @(p.Kind == "week" ? "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-heading))]" : "text-[rgb(var(--rgb-text-muted))]")">@L["أسبوعي"]</a>
+                <a href="@Q("month")" class="no-underline px-3 py-1.5 rounded-lg @(p.Kind == "month" ? "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-heading))]" : "text-[rgb(var(--rgb-text-muted))]")">@L["شهري"]</a>
+                <button type="button" onclick="document.getElementById('mr-custom').classList.toggle('hidden')" class="px-3 py-1.5 rounded-lg @(p.Kind == "custom" ? "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-heading))]" : "text-[rgb(var(--rgb-text-muted))]")">@L["مخصص"]</button>
+            </div>
+            <form method="get" asp-action="Index" class="flex items-center gap-1">
+                <input type="hidden" name="period" value="@p.Kind" />
+                <input type="hidden" name="from" value="@p.From.ToString("yyyy-MM-dd")" />
+                @if (p.Kind == "custom") { <input type="hidden" name="to" value="@p.To.ToString("yyyy-MM-dd")" /> }
+                <select name="branchId" onchange="this.form.submit()" class="@field" aria-label="@L["الفرع"]">
+                    <option value="">@L["كل الفروع"]</option>
+                    @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option> }
+                </select>
+            </form>
+            <a href="@exportUrl" class="no-underline rounded-xl border border-[rgb(var(--rgb-border))] px-3 py-2 text-xs font-bold text-[rgb(var(--rgb-text-secondary))] hover:border-[rgb(var(--rgb-accent))]">Excel (CSV)</a>
+            <button type="button" onclick="window.print()" class="rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> @L["تحميل PDF"]</button>
+        </div>
+    </div>
+    <form id="mr-custom" method="get" asp-action="Index" class="@(p.Kind == "custom" ? null : "hidden") no-print @card p-3 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="period" value="custom" />
+        <input type="hidden" name="branchId" value="@Model.BranchId" />
+        <label class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["من"] <input type="date" name="from" required value="@p.From.ToString("yyyy-MM-dd")" class="@field" /></label>
+        <label class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["إلى"] <input type="date" name="to" required value="@p.To.ToString("yyyy-MM-dd")" class="@field" /></label>
+        <button type="submit" class="rounded-xl bg-[rgb(var(--rgb-accent-600))] text-white px-3 py-2 text-xs font-bold">@L["عرض"]</button>
+        <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["حتى {0} يوم.", MaintenanceReportPeriod.MaxCustomDays]</span>
+    </form>
+
+    @* ---- KPI cards — 2026-10-06 (fixed layout): always 5 cards; no data → «—» and a «—» change line. ---- *@
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mr-section">
+        <div class="@card p-4 border-s-4 min-h-[7.5rem]" style="border-inline-start-color: rgb(var(--rgb-warning))">
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["إجمالي المصروف"]</div>
+            <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1 whitespace-nowrap">@MaintenanceText.Money(Model.Spend, s)</div>
+            @Change(Model.Spend, Model.PrevSpend, upIsGood: false, percent: true)
+        </div>
+        <div class="@card p-4 border-s-4 min-h-[7.5rem]" style="border-inline-start-color: rgb(var(--rgb-accent))">
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["أوامر مغلقة"]</div>
+            <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@Model.Closed</div>
+            @Change(Model.Closed, Model.PrevClosed, upIsGood: true, percent: false)
+        </div>
+        <div class="@card p-4 border-s-4 min-h-[7.5rem]" style="border-inline-start-color: rgb(var(--rgb-info))">
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الالتزام بالـSLA"]</div>
+            <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1"><span dir="ltr" class="inline-block">@(Model.SlaPercent is int sla ? sla + "%" : "—")</span></div>
+            @if (Model.SlaTarget is int target)
+            {
+                <div class="text-[11px] mt-0.5 @(Model.SlaPercent is int sv && sv >= target ? "text-[rgb(var(--rgb-success))]" : Model.SlaPercent is null ? "text-[rgb(var(--rgb-text-faint))]" : "text-[rgb(var(--rgb-warning-text))]")">@L["الهدف {0}%", target]</div>
+            }
+            else
+            {
+                <div class="text-[11px] mt-0.5 text-[rgb(var(--rgb-text-faint))]">@L["لم يُحدد هدف"]</div>
+            }
+        </div>
+        <div class="@card p-4 border-s-4 min-h-[7.5rem]" style="border-inline-start-color: rgb(var(--rgb-gold))">
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["متوسط تكلفة الأمر"]</div>
+            <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1 whitespace-nowrap">@(Model.AverageCost is decimal avg ? MaintenanceText.Money(avg, s) : "—")</div>
+            @Change(Model.AverageCost ?? 0, Model.AverageCost is null ? null : Model.PrevAverageCost, upIsGood: false, percent: true)
+        </div>
+        <div class="@card p-4 border-s-4 min-h-[7.5rem]" style="border-inline-start-color: rgb(var(--rgb-danger))">
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["أعطال متكررة"]</div>
+            <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@L["{0} أصول", Model.Recurring.Count]</div>
+            <div class="text-[11px] mt-0.5 text-[rgb(var(--rgb-text-faint))]">@L["مرشحة للاستبدال (آخر 90 يوم)"]</div>
+        </div>
+    </div>
+
+    @* ---- Row: monthly chart · by category · by branch — always shown, empty states inside ---- *@
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-stretch">
+        <div class="@card p-5 mr-section flex flex-col">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] mb-3">@L["المصروف آخر 6 شهور"] <span class="text-xs font-normal text-[rgb(var(--rgb-text-faint))]">(@MaintenanceText.Currency(s))</span></h2>
+            @if (Model.Monthly.Any())
+            {
+                <div class="h-56"><canvas id="mr-monthly"></canvas></div>
+                <p class="text-[10px] text-[rgb(var(--rgb-text-faint))] mt-2">@L["الشهور اللي فيها مصروف بس."]</p>
+            }
+            else
+            {
+                <div class="h-56 flex items-center justify-center text-xs text-[rgb(var(--rgb-text-faint))] text-center">@L["لا يوجد مصروف معتمد في آخر 6 شهور."]</div>
+            }
+        </div>
+
+        <div class="@card p-5 space-y-3 mr-section">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["حسب التصنيف"]</h2>
+            <div class="h-3 rounded-full overflow-hidden flex bg-[rgb(var(--rgb-surface-2))]">
+                @for (var i = 0; i < Model.ByCategory.Count; i++)
+                {
+                    var c = Model.ByCategory[i];
+                    var w = categoryTotal > 0 ? (double)(c.Amount / categoryTotal * 100) : 0;
+                    <span class="h-full" style="width: @w.ToString("0.##", inv)%; background: rgb(var(@palette[i % palette.Length]))" title="@c.Name"></span>
+                }
+            </div>
+            @for (var i = 0; i < Model.ByCategory.Count; i++)
+            {
+                var c = Model.ByCategory[i];
+                var pct = categoryTotal > 0 ? Math.Round(c.Amount / categoryTotal * 100) : 0;
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="inline-flex items-center gap-1.5 text-[rgb(var(--rgb-text-secondary))]"><span class="w-2.5 h-2.5 rounded-full" style="background: rgb(var(@palette[i % palette.Length]))"></span>@c.Name</span>
+                    <span><span class="font-bold text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(c.Amount, s)</span> <span class="text-[10px] text-[rgb(var(--rgb-text-faint))]">@pct.ToString(inv)%</span></span>
+                </div>
+            }
+            @if (!Model.ByCategory.Any())
+            {
+                <p class="text-xs text-[rgb(var(--rgb-text-faint))] text-center py-10">@L["لا يوجد مصروف في الفترة دي."]</p>
+            }
+        </div>
+
+        <div class="@card p-5 space-y-3 mr-section">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["حسب الفرع"]</h2>
+            @foreach (var b in Model.ByBranch)
+            {
+                var w = maxBranch > 0 ? (double)(b.Amount / maxBranch * 100) : 0;
+                <div class="grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
+                    <span class="text-[rgb(var(--rgb-text-secondary))] truncate">@b.BranchName</span>
+                    <span class="h-1.5 rounded-full bg-[rgb(var(--rgb-surface-2))] overflow-hidden"><span class="block h-full rounded-full bg-[rgb(var(--rgb-accent))]" style="width: @w.ToString("0.#", inv)%"></span></span>
+                    <span class="font-bold text-[rgb(var(--rgb-text-heading))] whitespace-nowrap">@MaintenanceText.Money(b.Amount, s)</span>
+                </div>
+            }
+            @if (!Model.ByBranch.Any())
+            {
+                <p class="text-xs text-[rgb(var(--rgb-text-faint))] text-center py-10">@L["لا توجد فروع نشطة."]</p>
+            }
+            <p class="text-[11px] text-[rgb(var(--rgb-text-muted))] pt-2 border-t border-[rgb(var(--rgb-border))]">
+                @if (Model.TopBranch is { } tb)
+                {
+                    @L["{0} = {1}% من المصروف", tb.BranchName, Model.TopBranchShare]@if (Model.TopBranchWorkOrder is { } tw)
+                    {
+                        <span> — @L["أعلى أمر: #{0} {1} ({2})", tw.TicketId, tw.AssetName ?? tw.Title, MaintenanceText.Money(tw.Amount, s)]</span>
+                    }
+                }
+                else
+                {
+                    <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                }
+            </p>
+        </div>
+    </div>
+
+    @* ---- Row: suppliers · top 3 + recommendations — always shown ---- *@
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start mr-page-break">
+        <div class="@card overflow-hidden mr-section">
+            <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))]">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["أداء الموردين"]</h2>
+                <p class="text-[10px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["أوامر = أوامر انتهى تنفيذها في الفترة؛ في الـSLA = انتهت قبل موعد استحقاقها."]</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                    <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                        <tr>
+                            <th class="p-3 text-start">@L["المورد"]</th>
+                            <th class="p-3 text-start">@L["أوامر"]</th>
+                            <th class="p-3 text-start">@L["المصروف"]</th>
+                            <th class="p-3 text-start">@L["في الـSLA"]</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                        @foreach (var sp in Model.Suppliers)
+                        {
+                            <tr>
+                                <td class="p-3 font-bold text-[rgb(var(--rgb-text-heading))]">@sp.Name</td>
+                                <td class="p-3 font-mono">@sp.CompletedWorkOrders</td>
+                                <td class="p-3 whitespace-nowrap">@(sp.Spend > 0 ? MaintenanceText.Money(sp.Spend, s) : "—")</td>
+                                <td class="p-3 font-semibold @(sp.SlaPercent < MaintenanceReportService.SupplierSlaReviewPercent ? "text-[rgb(var(--rgb-danger-text))]" : null)">@(sp.SlaPercent is int sl ? sl + "%" : "—")</td>
+                            </tr>
+                        }
+                        @if (!Model.Suppliers.Any())
+                        {
+                            <tr><td colspan="4" class="p-8 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد نشاط موردين في الفترة دي."]</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <div class="@card p-5 space-y-2 mr-section">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["أعلى {0} أوامر تكلفة", MaintenanceReportService.TopWorkOrders]</h2>
+                @foreach (var t in Model.Top)
+                {
+                    <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@t.WorkOrderId" class="no-underline flex items-center justify-between gap-2 py-2 border-b border-[rgb(var(--rgb-border))] last:border-0">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))] truncate"><span class="font-mono">#@t.TicketId</span> @t.Title</span>
+                            <span class="block text-[10px] text-[rgb(var(--rgb-text-faint))]">@t.BranchName@if (t.AssetName is not null) { <span> · @t.AssetName</span> }</span>
+                        </span>
+                        <span class="shrink-0 text-xs font-bold text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(t.Amount, s)</span>
+                    </a>
+                }
+                @if (!Model.Top.Any())
+                {
+                    <p class="text-xs text-[rgb(var(--rgb-text-faint))] text-center py-6">@L["لا توجد أوامر بفواتير معتمدة في الفترة دي."]</p>
+                }
+            </div>
+
+            @* Recommendations: fixed rules on real data (plan file → "Phase 5 built"); an empty state when none fires. *@
+            <div class="@card p-5 space-y-2 mr-section">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="lightbulb" class="w-4 h-4"></i> @L["توصيات"]</h2>
+                @if (Model.Recommendations.Any())
+                {
+                    <ul class="list-disc ps-5 space-y-1.5 text-xs text-[rgb(var(--rgb-text-secondary))]">
+                        @foreach (var r in Model.Recommendations) { <li>@r</li> }
+                    </ul>
+                }
+                else
+                {
+                    <p class="text-xs text-[rgb(var(--rgb-text-faint))] py-4">@L["مفيش توصيات للفترة دي — ولا قاعدة اتحققت."]</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>document.body.classList.add('report-print'); /* print-CSS hook (site.css @@media print) */</script>
+    @if (Model.Monthly.Any())
+    {
+        var labels = Model.Monthly.Select(m => new DateTime(m.Year, m.Month, 1).ToString("MMMM", culture)).ToList();
+        var data = Model.Monthly.Select(m => m.Amount).ToList();
+        var lastIsCurrent = Model.Monthly[^1].Year == p.To.Year && Model.Monthly[^1].Month == p.To.Month;
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                // Same setup as Dashboard/Branch: colors read from the theme tokens (site.css --rgb-*).
+                Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+                var labels = @Json.Serialize(labels), data = @Json.Serialize(data), lastIsCurrent = @Json.Serialize(lastIsCurrent);
+                var chart = null;
+                function token(name, alpha) {
+                    var rgb = getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(/\s+/).join(',');
+                    return alpha === undefined ? 'rgb(' + rgb + ')' : 'rgba(' + rgb + ',' + alpha + ')';
+                }
+                function draw(animate) {
+                    if (chart) chart.destroy();
+                    chart = new Chart(document.getElementById('mr-monthly'), {
+                        type: 'bar',
+                        data: { labels: labels, datasets: [{
+                            data: data,
+                            backgroundColor: data.map(function (_, i) { return i === data.length - 1 && lastIsCurrent ? token('--rgb-accent') : token('--rgb-surface-3'); }),
+                            borderRadius: 6
+                        }] },
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            animation: animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, ticks: { color: token('--rgb-text-muted') }, grid: { color: token('--rgb-border', .6) } },
+                                x: { ticks: { color: token('--rgb-text-muted') }, grid: { display: false } }
+                            }
+                        }
+                    });
+                }
+                draw(true);
+                document.fonts?.ready.then(function () { chart.update(); });
+
+                // Print / «حفظ كـPDF»: light theme for the paper, chart redrawn in the light colors, then restored.
+                var savedTheme = null;
+                window.addEventListener('beforeprint', function () {
+                    savedTheme = document.documentElement.getAttribute('data-theme');
+                    document.documentElement.setAttribute('data-theme', 'light');
+                    draw(false);
+                });
+                window.addEventListener('afterprint', function () {
+                    if (savedTheme === null) document.documentElement.removeAttribute('data-theme');
+                    else document.documentElement.setAttribute('data-theme', savedTheme);
+                    draw(false);
+                });
+            })();
+        </script>
+    }
+    else
+    {
+        <script>
+            (function () {
+                var savedTheme = null;
+                window.addEventListener('beforeprint', function () {
+                    savedTheme = document.documentElement.getAttribute('data-theme');
+                    document.documentElement.setAttribute('data-theme', 'light');
+                });
+                window.addEventListener('afterprint', function () {
+                    if (savedTheme === null) document.documentElement.removeAttribute('data-theme');
+                    else document.documentElement.setAttribute('data-theme', savedTheme);
+                });
+            })();
+        </script>
+    }
+}

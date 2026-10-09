@@ -1,0 +1,90 @@
+@model TemplatesIndexViewModel
+@{
+    ViewData["Title"] = L["القوالب"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <a asp-controller="Questions" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["الأسئلة والقوالب"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["إدارة القوالب"]</span>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إضافة قالب"]</h2>
+    <form asp-controller="Templates" asp-action="Create" method="post" class="flex flex-wrap gap-2">
+        <input type="text" name="name" required placeholder="@L["اسم قالب جديد"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
+               class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer" title="@L["لو اتشال، تدقيقات القالب ده بتظهر عادي لكن ما بتدخلش في أي سكور أو متوسط أو ترتيب فروع."]">
+            <input type="checkbox" name="includeInScoring" value="true" checked class="accent-emerald-500 w-4 h-4" />
+            <input type="hidden" name="includeInScoring" value="false" />
+            @L["يُحتسب في سكور الفرع والمؤشرات"]
+        </label>
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة قالب"]</button>
+    </form>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/60%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">@L["القالب"]</th>
+                    <th class="p-3.5 text-start">@L["التصنيفات"]</th>
+                    <th class="p-3.5 text-start">@L["الأسئلة الفعالة"]</th>
+                    <th class="p-3.5 text-start">@L["تدقيقات سابقة"]</th>
+                    <th class="p-3.5 text-start">@L["إجراءات"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var t in Model.Templates)
+                {
+                    <tr>
+                        <td class="p-3.5">
+                            <div class="font-semibold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2 flex-wrap">
+                                @UiLanguage.Pick(t.Name, t.NameEn)
+                                @if (!t.IncludeInScoring)
+                                {
+                                    <span class="text-[10px] font-bold bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-muted))] px-2 py-0.5 rounded-md border border-[rgb(var(--rgb-border-strong))]"
+                                          title="@L["تدقيقات القالب ده ما بتدخلش في السكور والمؤشرات."]">@L["غير محتسب"]</span>
+                                }
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(t.Description))
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@t.Description</div>
+                            }
+                        </td>
+                        <td class="p-3.5">@t.CategoriesCount</td>
+                        <td class="p-3.5">@t.ActiveQuestionsCount</td>
+                        <td class="p-3.5">@t.AuditsCount</td>
+                        <td class="p-3.5">
+                            <div class="flex items-center gap-3">
+                                <a asp-controller="Questions" asp-action="Index" asp-route-templateId="@t.Id"
+                                   class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))] no-underline font-bold">
+                                    <i data-lucide="list-checks" class="w-3.5 h-3.5"></i> @L["الأسئلة"]
+                                </a>
+                                <a asp-controller="Templates" asp-action="Edit" asp-route-id="@t.Id"
+                                   class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))] no-underline font-bold">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]
+                                </a>
+                                <a asp-controller="Templates" asp-action="Delete" asp-route-id="@t.Id"
+                                   class="inline-flex items-center gap-1 text-[rgb(var(--rgb-danger-text))] no-underline font-bold">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> @L["حذف"]
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Templates.Any())
+                {
+                    <tr><td colspan="5" class="p-4 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد قوالب بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,19 +1,19 @@
 @model BranchesViewModel
 @{
-    ViewData["Title"] = "إدارة الفروع";
+    ViewData["Title"] = L["إدارة الفروع"].Value;
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="Admin" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> لوحة الإدارة
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
     </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">الفروع</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الفروع"]</span>
 </div>
 
 @if (Model.ErrorMessages.Any())
 {
-    <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3">
+    <div class="alert-box alert-danger">
         <ul class="list-disc ps-5 space-y-1">
             @foreach (var err in Model.ErrorMessages)
             {
@@ -23,34 +23,39 @@
     </div>
 }
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
-    <h2 class="text-sm font-bold text-white">إضافة فرع جديد</h2>
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إضافة فرع جديد"]</h2>
     <form asp-controller="Branches" asp-action="Create" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">اسم الفرع</label>
-            <input type="text" name="name" required placeholder="مثال: فرع المعادي"
-                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["اسم الفرع"]</label>
+            <input type="text" name="name" required placeholder="@L["مثال: فرع المعادي"]"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
         </div>
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">كود الفرع</label>
-            <input type="text" name="code" placeholder="اختياري"
-                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الاسم بالإنجليزية (اختياري)"]</label>
+            <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="e.g. Maadi Branch"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
         </div>
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">المدينة</label>
-            <input type="text" name="city" placeholder="اختياري"
-                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["كود الفرع"]</label>
+            <input type="text" name="code" placeholder="@L["اختياري"]"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
         </div>
         <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">العنوان</label>
-            <input type="text" name="address" placeholder="اختياري"
-                   class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["المدينة"]</label>
+            <input type="text" name="city" placeholder="@L["اختياري"]"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["العنوان"]</label>
+            <input type="text" name="address" placeholder="@L["اختياري"]"
+                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
         </div>
         <div class="md:col-span-2">
-            <label class="block text-xs font-bold text-slate-400 mb-1.5">مدير الفرع</label>
-            <select name="managerUserId"
-                    class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
-                <option value="">-- بدون مدير --</option>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["مدير الفرع"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="managerUserId" required
+                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
+                <option value="" disabled selected>@L["اختر مدير الفرع..."]</option>
                 @foreach (var manager in Model.AvailableManagers)
                 {
                     <option value="@manager.Id">@manager.FullName</option>
@@ -58,65 +63,82 @@
             </select>
             @if (!Model.AvailableManagers.Any())
             {
-                <p class="text-[11px] text-slate-500 mt-1">لا يوجد مديرو فروع غير مرتبطين بفرع حاليًا — أضف موظفًا بدور "مدير فرع" من صفحة الموظفين أولًا.</p>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["لا يوجد مديرو فروع غير مرتبطين بفرع حاليًا — أضف موظفًا بدور \"مدير فرع\" من صفحة الموظفين أولًا قبل ما تقدر تضيف فرع جديد."]</p>
             }
         </div>
         <div class="md:col-span-2">
-            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
-                <i data-lucide="plus" class="w-4 h-4"></i> إضافة الفرع
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة الفرع"]
             </button>
         </div>
     </form>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-        <h2 class="text-sm font-bold text-white">قائمة الفروع</h2>
-        <span class="text-xs text-slate-400">@Model.Branches.Count فرع</span>
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["قائمة الفروع"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} فرع", Model.Branches.Count]</span>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-xs text-slate-300">
-            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
                 <tr>
-                    <th class="p-3.5 text-start">الاسم</th>
-                    <th class="p-3.5 text-start">الكود</th>
-                    <th class="p-3.5 text-start">المدينة</th>
-                    <th class="p-3.5 text-start">العنوان</th>
-                    <th class="p-3.5 text-start">مدير الفرع</th>
-                    <th class="p-3.5 text-start">الحالة</th>
-                    <th class="p-3.5 text-start">الإجراءات</th>
+                    <th class="p-3.5 text-start">@L["الاسم"]</th>
+                    <th class="p-3.5 text-start">@L["الكود"]</th>
+                    <th class="p-3.5 text-start">@L["المدينة"]</th>
+                    <th class="p-3.5 text-start">@L["العنوان"]</th>
+                    <th class="p-3.5 text-start">@L["مدير الفرع"] </th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["الإجراءات"]</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800">
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
                 @foreach (var b in Model.Branches)
                 {
-                    <tr class="hover:bg-slate-900/50 transition">
-                        <td class="p-3.5 font-bold text-white">@b.Name</td>
-                        <td class="p-3.5 text-slate-400 font-mono">@(b.Code ?? "-")</td>
-                        <td class="p-3.5 text-slate-400">@(b.City ?? "-")</td>
-                        <td class="p-3.5 text-slate-400">@(b.Address ?? "-")</td>
-                        <td class="p-3.5 text-slate-400">@(b.ManagerName ?? "-")</td>
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@UiLanguage.Pick(b.Name, b.NameEn)</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@(b.Code ?? "-")</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@(b.City ?? "-")</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@(b.Address ?? "-")</td>
                         <td class="p-3.5">
-                            @if (b.IsActive)
+                            @if (b.ManagerName is not null)
                             {
-                                <span class="badge-status status-open">نشط</span>
+                                <span class="text-[rgb(var(--rgb-text-muted))]">@b.ManagerName</span>
                             }
                             else
                             {
-                                <span class="badge-status status-closed">غير نشط</span>
+                                <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))] border border-[rgb(var(--rgb-warning-border)/60%)] rounded-full px-2.5 py-0.5" title="@L["هذا الفرع بدون مدير معيّن — استخدم تعديل لاختيار مدير"]">
+                                    <i data-lucide="alert-triangle" class="w-3 h-3"></i> @L["بدون مدير"]
+                                </span>
                             }
                         </td>
                         <td class="p-3.5">
-                            <a asp-controller="Branches" asp-action="Edit" asp-route-id="@b.Id"
-                               class="text-emerald-400 hover:text-emerald-300 no-underline flex items-center gap-1 w-fit">
-                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
-                            </a>
+                            @if (b.IsActive)
+                            {
+                                <span class="badge-status status-open">@L["نشط"]</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status status-closed">@L["غير نشط"]</span>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            <div class="flex items-center gap-3">
+                                <a asp-controller="Branches" asp-action="Edit" asp-route-id="@b.Id"
+                                   class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline flex items-center gap-1 w-fit">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]
+                                </a>
+                                <a asp-controller="Branches" asp-action="Delete" asp-route-id="@b.Id"
+                                   class="text-[rgb(var(--rgb-danger-text))] hover:opacity-80 no-underline flex items-center gap-1 w-fit">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> @L["حذف"]
+                                </a>
+                            </div>
                         </td>
                     </tr>
                 }
                 @if (!Model.Branches.Any())
                 {
-                    <tr><td colspan="7" class="p-6 text-center text-slate-500">لا توجد فروع بعد.</td></tr>
+                    <tr><td colspan="7" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد فروع بعد."]</td></tr>
                 }
             </tbody>
         </table>

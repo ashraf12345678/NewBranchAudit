@@ -1,0 +1,355 @@
+@using System.Globalization
+@using BranchAudit.WebApi.Services
+@model ReportData
+@{
+    // مشرف التدقيق مالوش صلاحية ViewTickets (Tickets/Details)، فمنعرضلوش لينك يودّيه لـ 403 — نفس
+    // القاعدة اللي كانت في _AuditReport.cshtml القديمة.
+    var canOpenTickets = !User.IsInRole("Supervisor");
+    var inv = CultureInfo.InvariantCulture;
+
+    // ── inline SVG for the score gauge / severity donut ───────────────────────────────────────
+    // The score ring itself is ScoreRing.Svg (shared with the PDF, 2026-09-26). The donut below uses
+    // the same arc math AuditPdfService.DonutSvg draws the PDF with (see AuditPdfData.ReportData,
+    // the shared source of the numbers/colors both render from) — no width/height on the <svg> itself
+    // so the .rb-gauge/.rb-donutwrap CSS sizes it responsively instead of a fixed mm size.
+    string DonutSvg(List<PdfSeveritySlice> slices)
+    {
+        const double r = 21, c = 30, sw = 9;
+        var circumference = 2 * Math.PI * r;
+        var total = slices.Sum(s => s.Count);
+        var circles = new System.Text.StringBuilder();
+        double cumulative = 0;
+        foreach (var s in slices)
+        {
+            if (s.Count <= 0 || total <= 0) continue;
+            var len = circumference * s.Count / total;
+            circles.Append($"<circle cx=\"{c}\" cy=\"{c}\" r=\"{r}\" fill=\"none\" stroke=\"{s.Color}\" stroke-width=\"{sw.ToString(inv)}\" stroke-dasharray=\"{len.ToString("0.00", inv)} {(circumference - len).ToString("0.00", inv)}\" stroke-dashoffset=\"{(-cumulative).ToString("0.00", inv)}\" transform=\"rotate(-90 {c} {c})\"/>");
+            cumulative += len;
+        }
+        if (circles.Length == 0)
+            circles.Append($"<circle cx=\"{c}\" cy=\"{c}\" r=\"{r}\" fill=\"none\" stroke=\"#E4F0EA\" stroke-width=\"{sw.ToString(inv)}\"/>");
+        return $"<svg viewBox=\"0 0 60 60\" xmlns=\"http://www.w3.org/2000/svg\">{circles}</svg>";
+    }
+}
+
+@* 2026-09-26: mobile-only action bar for the PDF download (not sticky since the user asked), OUTSIDE the report card so it
+   reads as a page action, not report content. `hidden` keeps it out of the desktop render entirely
+   (and out of Tailwind's space-y spacing), so desktop is unchanged; the <768px media query in
+   audit-report-design-b.css shows it and hides the in-card toolbar below instead. *@
+<div class="no-print rb-mobile-bar" hidden>
+    <a asp-controller="Audits" asp-action="ExportPdf" asp-route-auditId="@Model.AuditId" class="rb-mobile-btn">
+        <i data-lucide="file-down" class="w-4 h-4"></i> @L["تحميل PDF"]
+    </a>
+</div>
+
+<div class="report-b">
+    @* ── toolbar (desktop/tablet; replaced by .rb-mobile-bar under 768px) ──────── *@
+    <div class="no-print rb-toolbar">
+        <a asp-controller="Audits" asp-action="ExportPdf" asp-route-auditId="@Model.AuditId" class="rb-btn">
+            <i data-lucide="file-down" class="w-4 h-4"></i> @L["تحميل PDF"]
+        </a>
+    </div>
+
+    @* ── header ──────────────────────────────────────────────────────────────── *@
+    <div class="rb-hdr">
+        <div>
+            <h1>@L["تقرير زيارة فرع"]</h1>
+            <div class="rb-sub">@L["نظام زيارات الفروع — تقييم الجودة والامتثال"]</div>
+            <span class="rb-tag">@L["تقرير رقم"] <bdi class="en" dir="ltr">#@Model.AuditId</bdi></span>
+        </div>
+        @if (Model.LogoUrl is not null)
+        {
+            <div class="rb-logo rb-logo-img"><img src="@Model.LogoUrl" alt="@L["شعار الشركة"]" /></div>
+        }
+        else
+        {
+            <div class="rb-logo">@L["شعار"]<br />@L["الشركة"]</div>
+        }
+    </div>
+
+    @* ── hero: gauge + meta ──────────────────────────────────────────────────── *@
+    <div class="rb-hero">
+        @* 2026-09-26: bigger headline ring (ScoreRing, shared with the PDF), tier colors from
+           site.css's score-good/-mid/-bad convention, and a real block layout (ring, then the
+           rating pill on its own line) so everything stays centered at every width. *@
+        <div class="rb-card rb-gauge">
+            <div class="rb-gauge-title">@L["النتيجة الإجمالية"]</div>
+            <div class="rb-ring" role="img" aria-label="@L["النتيجة الإجمالية {0}% — {1}", Model.ScoreText, Model.RatingLabel]">
+                @Html.Raw(ScoreRing.Svg(Model.ScorePercent, Model.RatingColor))
+                <div class="rb-ring-center">
+                    <span class="rb-ring-pct en num" style="color:@Model.RatingTextColor">@Model.ScoreText<small>%</small></span>
+                </div>
+            </div>
+            <div class="rb-rate-row">
+                <span class="rate" style="background:@Model.RatingBgColor;color:@Model.RatingTextColor;border-color:@Model.RatingBorderColor">@Model.RatingLabel</span>
+            </div>
+        </div>
+        <div class="rb-card rb-meta">
+            <div><div class="k">@L["تاريخ الزيارة"]</div><div class="v en">@Model.VisitDate</div></div>
+            <div><div class="k">@L["الفرع"]</div><div class="v">@Model.BranchName</div></div>
+            <div><div class="k">@L["المشرف"]</div><div class="v">@Model.SupervisorName</div></div>
+            <div><div class="k">@L["مدير الفرع"]</div><div class="v">@(Model.ManagerName ?? "—")</div></div>
+            <div><div class="k">@L["البريد"]</div><div class="v en" style="font-size:0.8rem">@(string.IsNullOrWhiteSpace(Model.ManagerEmail) ? "—" : Model.ManagerEmail)</div></div>
+            <div><div class="k">@L["الموبايل"]</div><div class="v en" style="font-size:0.8rem">@(string.IsNullOrWhiteSpace(Model.ManagerPhone) ? "—" : Model.ManagerPhone)</div></div>
+        </div>
+    </div>
+
+    @* ── KPI row ─────────────────────────────────────────────────────────────── *@
+    <div class="rb-kpis">
+        <div class="rb-card rb-kpi rb-kpi-bad">
+            <div class="lbl">@L["المخالفات الحرجة"]</div>
+            <div class="val num @(Model.CriticalCount > 0 ? "red" : "")">@Model.CriticalCount</div>
+        </div>
+        <div class="rb-card rb-kpi">
+            <div class="lbl">@L["التذاكر الصادرة"]</div>
+            <div class="val num">@Model.TicketsCount</div>
+        </div>
+        <div class="rb-card rb-kpi rb-kpi-primary">
+            <div class="lbl">@L["إجمالي البنود"]</div>
+            <div class="val num">@Model.TotalItems</div>
+        </div>
+    </div>
+
+    @* ── two panels: severity donut + category deductions ──────────────────────── *@
+    <div class="rb-two">
+        <div class="rb-card rb-panel">
+            <h3>@L["توزيع المخالفات حسب الخطورة"]</h3>
+            @if (Model.FailedTotal > 0)
+            {
+                <div class="rb-donutwrap" style="margin-top:0.75rem">
+                    <div class="relative inline-block">
+                        @Html.Raw(DonutSvg(Model.Severity))
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span class="num" style="font-weight:800;font-size:0.95rem;color:var(--rb-primary)">@Model.FailedTotal</span>
+                            <span style="font-size:0.6rem;color:var(--rb-muted)">@L["مخالفة"]</span>
+                        </div>
+                    </div>
+                    <div class="rb-legend">
+                        @foreach (var s in Model.Severity)
+                        {
+                            <div><i style="background:@s.Color"></i><span>@s.Label</span><b class="num">@s.Count</b></div>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="rb-muted" style="font-size:0.85rem;padding:1.5rem 0;text-align:center">@L["لا توجد بنود مخالفة في هذه الزيارة."]</div>
+            }
+        </div>
+
+        <div class="rb-card rb-panel">
+            <h3>@L["الخصم حسب التصنيف"]</h3>
+            @if (Model.Categories.Count == 0)
+            {
+                <div class="rb-muted" style="font-size:0.85rem;margin-top:0.5rem">@L["لا توجد خصومات في هذه الزيارة."]</div>
+            }
+            else
+            {
+                var max = Model.Categories.Max(c => c.Deduction);
+                <div style="margin-top:0.5rem">
+                    @foreach (var cat in Model.Categories)
+                    {
+                        var pct = max == 0 ? 0 : Math.Round((cat.Deduction / max) * 100, 1);
+                        <div class="rb-catrow">
+                            <div class="hd"><span class="name">@cat.Name</span><span class="ded num en">−@cat.Deduction.ToString("0.0", inv)</span></div>
+                            <div class="rb-track"><div class="fill" style="width:@(pct.ToString("0.0", inv))%"></div></div>
+                        </div>
+                    }
+                </div>
+            }
+            <div class="rb-foot-total">
+                <span>@L["إجمالي الخصم"]</span>
+                <b class="num en">−@Model.TotalDeduction.ToString("0.0", inv) @L["نقطة"]</b>
+            </div>
+        </div>
+    </div>
+
+    @* ── failed items table ─────────────────────────────────────────────────────── *@
+    <div class="print-allow-break rb-tbl" style="margin-top:1rem">
+        @* 2026-10-01 redesign: # | معيار الجودة | الإجراء والمسؤول | التكرار (no deduction column / total
+           row any more). Same rows, wording and colors as AuditPdfService.FailedTable — all from PdfFailedRow. *@
+        <div class="rb-sec-title" style="padding:0.9rem 1rem 0">@L["جدول البنود المرصودة والإجراءات"]</div>
+        <div class="rb-tbl-scroll">
+            <table class="rb-failed">
+                <thead>
+                    <tr>
+                        <th style="text-align:center">#</th>
+                        <th>@L["معيار الجودة"]</th>
+                        <th>@L["الإجراء والمسؤول"]</th>
+                        <th style="text-align:center">@UiText.TContext("failed", "التكرار")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model.Failed)
+                    {
+                        <tr>
+                            <td class="num rb-muted" style="text-align:center">@f.Seq</td>
+                            <td>
+                                <div class="q">@f.Question</div>
+                                @if (f.SeverityLabel is not null || f.CountText is not null)
+                                {
+                                    <div class="rb-pills">
+                                        @if (f.SeverityLabel is not null)
+                                        {
+                                            <span class="rb-badge" style="color:@f.SeverityColor;background:@f.SeverityBg">@f.SeverityLabel</span>
+                                        }
+                                        @if (f.CountText is not null)
+                                        {
+                                            <span class="rb-badge rb-count">@f.CountPrefix<b class="num en">@f.CountText</b>@f.CountSuffix</span>
+                                            <span class="rb-badge rb-count-calc">@f.CountCalcText</span>
+                                        }
+                                    </div>
+                                }
+                                @if (f.Notes is not null)
+                                {
+                                    <div class="cat" style="margin-top:0.2rem">@f.Notes</div>
+                                }
+                            </td>
+                            <td class="rb-act">
+                                <div class="rb-act-top">
+                                    @{
+                                        var chipStyle = $"color:{f.ActionColor};background:{f.ActionBg}";
+                                    }
+                                    @if (f.Action == FailedAction.Ticket && canOpenTickets)
+                                    {
+                                        <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@f.TicketId" class="rb-badge rb-chip" style="@chipStyle">
+                                            <span class="rb-ic">@Html.Raw(ReportIcons.ForAction(f.Action, f.ActionColor))</span><span>@f.ActionLabel</span>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="rb-badge rb-chip" style="@chipStyle">
+                                            <span class="rb-ic">@Html.Raw(ReportIcons.ForAction(f.Action, f.ActionColor))</span><span>@f.ActionLabel</span>
+                                        </span>
+                                    }
+                                </div>
+                                @if (f.ActionSub is not null)
+                                {
+                                    <div class="rb-act-sub">@f.ActionSub</div>
+                                }
+                            </td>
+                            <td style="text-align:center">
+                                <span class="rb-badge rb-chip" style="color:@f.RepeatColor;background:@f.RepeatBg">
+                                    @if (f.IsRepeat)
+                                    {
+                                        <span class="rb-ic">@Html.Raw(ReportIcons.Repeat(f.RepeatColor))</span>
+                                    }
+                                    @f.RepeatLabel
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Failed.Count == 0)
+                    {
+                        <tr><td colspan="4" class="rb-muted" style="text-align:center;padding:1.5rem">@L["لا توجد بنود مخالفة — كل البنود مطابقة."]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @* ── tickets table ───────────────────────────────────────────────────────────── *@
+    <div class="print-allow-break rb-tbl" style="margin-top:1rem">
+        <div class="rb-sec-title" style="padding:0.9rem 1rem 0">@L["التذاكر الصادرة عن هذه الزيارة — {0} تذكرة، {1} مفتوحة", Model.TicketsCount, Model.OpenTicketsCount]</div>
+        <div class="rb-tbl-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>@L["النوع"]</th>
+                        <th>@L["الوصف"]</th>
+                        <th style="text-align:center">@L["الخطورة"]</th>
+                        <th style="text-align:center">@L["الحالة"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.Tickets)
+                    {
+                        <tr>
+                            <td class="num" style="font-weight:700">
+                                @if (canOpenTickets)
+                                {
+                                    <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id" class="en" style="color:var(--rb-primary);text-decoration:none">@t.Reference</a>
+                                }
+                                else
+                                {
+                                    <span class="en">@t.Reference</span>
+                                }
+                            </td>
+                            <td>@t.TypeName</td>
+                            <td>@t.Description</td>
+                            <td style="text-align:center"><span class="rb-badge" style="color:@t.SeverityColor;background:@t.SeverityBg">@t.SeverityLabel</span></td>
+                            <td style="text-align:center"><span class="rb-badge" style="color:@t.StatusColor;background:@t.StatusBg">@t.StatusLabel</span></td>
+                        </tr>
+                    }
+                    @if (Model.Tickets.Count == 0)
+                    {
+                        <tr><td colspan="5" class="rb-muted" style="text-align:center;padding:1.5rem">@L["لم تصدر أي تذاكر عن هذه الزيارة."]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @* ── evidence photos ─────────────────────────────────────────────────────────── *@
+    <div class="print-allow-break rb-tbl" style="margin-top:1rem;padding:0">
+        <div class="rb-sec-title" style="padding:0.9rem 1rem 0">@L["صور المخالفات المرصودة"]</div>
+        @if (Model.Photos.Count == 0)
+        {
+            <div class="rb-muted" style="text-align:center;padding:1.5rem;font-size:0.85rem">@L["لا توجد صور مرفقة بالمخالفات في هذه الزيارة."]</div>
+        }
+        else
+        {
+            <div class="rb-phgrid" style="padding:0.9rem 1rem 1rem">
+                @foreach (var p in Model.Photos)
+                {
+                    <div class="rb-ph">
+                        @* 2026-10-08: site lightbox — one slider per failed question (Seq); the original stays the href. *@
+                        <a href="@p.FullUrl" target="_blank" rel="noopener" title="@L["فتح الصورة بالحجم الكامل (الأصلية)"]" class="img"
+                           data-lightbox data-lightbox-group="audit-q@(p.Seq)"
+                           data-lightbox-caption="@(p.Seq) · @p.Question@(p.Caption is null ? "" : " — " + p.Caption)">
+                            <img src="@p.Url" alt="@L["صورة مخالفة {0}", p.Seq]" loading="lazy" decoding="async" />
+                        </a>
+                        <div class="cap">
+                            @* 2026-09-29: the supervisor's note only (same as the PDF) — no question, category or deduction. *@
+                            <div class="capt">
+                                <span class="pn num">@p.Seq</span>
+                                @if (p.Caption is not null)
+                                {
+                                    <span class="q2">@p.Caption</span>
+                                }
+                                else
+                                {
+                                    <span class="q2 rb-muted rb-nonote">@L["لا توجد ملاحظة من المشرف"]</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @* ── correction-policy note ──────────────────────────────────────────────────── *@
+    <div class="rb-note" style="margin-top:1rem">
+        <span class="ic">!</span>
+        <span>@L["يرجى العمل على إغلاق كافة المخالفات المرصودة خلال المهلة المحددة لكل تذكرة، مع العلم أن أي تأخير في الإغلاق سيتم رصده ضمن تقييم أداء الفرع."]</span>
+    </div>
+
+    @* ── signatures ──────────────────────────────────────────────────────────────── *@
+    @* 2026-09-29: two boxes only (stamp box removed) — supervisor at the start edge, branch manager
+       flush with the end edge, empty space between (justify-content: space-between, mirrors in LTR). *@
+    <div class="rb-sigs" style="margin-top:1rem">
+        <div class="rb-sig">
+            <div class="role">@L["المشرف — مشرف تدقيق"]</div>
+            <div class="nm">@Model.SupervisorName</div>
+            <div class="ln"><span>@L["التوقيع"]</span><span class="num en">@Model.VisitDate</span></div>
+        </div>
+        <div class="rb-sig">
+            <div class="role">@L["مدير الفرع"]</div>
+            <div class="nm">@(Model.ManagerName ?? "—")</div>
+            <div class="ln"><span>@L["التوقيع"]</span><span>@L["التاريخ: ....../....../......"]</span></div>
+        </div>
+    </div>
+</div>

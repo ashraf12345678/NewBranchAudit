@@ -1,0 +1,145 @@
+@model List<TransferTemplateOption>
+@* 2026-10-02: «نسخ / نقل» popup — one modal for a question (→ template → تصنيف) and for a whole
+   تصنيف (→ template). Opened by openTransferModal(kind, id, label, templateId, categoryId).
+   Posts to QuestionsController.TransferQuestion / TransferCategory, which re-validate everything
+   server-side (target active, not the same place on move) and redirect back with a toast. *@
+<div id="transfer-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeTransferModal()">
+    <div class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                <i data-lucide="copy" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i>
+                <span id="transfer-title"></span>
+            </h3>
+            <button type="button" onclick="closeTransferModal()" class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-text-heading))] transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <p id="transfer-subject" class="text-xs font-semibold text-[rgb(var(--rgb-text-secondary))]"></p>
+
+        <form id="transfer-form" method="post" class="space-y-4">
+            @Html.AntiForgeryToken()
+            <input type="hidden" id="transfer-id" name="" value="" />
+
+            <div class="flex items-center gap-4">
+                <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                    <input type="radio" name="mode" value="copy" checked class="accent-emerald-500 w-4 h-4" onchange="refreshTransferTargets()" /> @L["نسخ"]
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                    <input type="radio" name="mode" value="move" class="accent-emerald-500 w-4 h-4" onchange="refreshTransferTargets()" /> @L["نقل"]
+                </label>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["القالب المستهدف"]</label>
+                <select id="transfer-template" name="targetTemplateId" required onchange="refreshTransferCategories()"
+                        class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]"></select>
+            </div>
+
+            <div id="transfer-category-field">
+                <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["التصنيف المستهدف"]</label>
+                <select id="transfer-category" name="targetCategoryId"
+                        class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]"></select>
+                <p id="transfer-no-category" class="hidden text-[11px] text-[rgb(var(--rgb-danger-text))] mt-1">@L["القالب ده مافيهوش تصنيفات — أضف تصنيف فيه الأول."]</p>
+            </div>
+
+            <p id="transfer-hint" class="text-[11px] text-[rgb(var(--rgb-text-faint))]"></p>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeTransferModal()"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
+                <button type="submit" id="transfer-submit"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition disabled:opacity-50">@L["تنفيذ"]</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var targets = @Json.Serialize(Model);
+        var urls = {
+            question: @Json.Serialize(Url.Action("TransferQuestion", "Questions")),
+            category: @Json.Serialize(Url.Action("TransferCategory", "Questions"))
+        };
+        var text = {
+            questionTitle: @Json.Serialize(L["نسخ / نقل سؤال"].Value),
+            categoryTitle: @Json.Serialize(L["نسخ / نقل تصنيف"].Value),
+            copyQuestion: @Json.Serialize(L["هيتعمل سؤال جديد بنفس كل الإعدادات في التصنيف المختار، والأصلي يفضل زي ما هو."].Value),
+            moveQuestion: @Json.Serialize(L["لو السؤال عليه إجابات في تدقيقات سابقة، هيتعمل نسخة جديدة في المكان الجديد والأصل يتقفل (حذف ناعم) عشان التقارير القديمة تفضل زي ما هي."].Value),
+            copyCategory: @Json.Serialize(L["هيتعمل تصنيف جديد في آخر القالب المختار، فيه نسخة من كل الأسئلة الفعالة."].Value),
+            moveCategory: @Json.Serialize(L["التصنيف هينتقل لآخر القالب المختار. الأسئلة اللي عليها إجابات بتتنقل كنسخ جديدة والأصل يتقفل، عشان التقارير القديمة تفضل زي ما هي."].Value)
+        };
+        var state = null;
+
+        function mode() { return document.querySelector('#transfer-form input[name="mode"]:checked').value; }
+
+        function option(value, label) {
+            var o = document.createElement('option');
+            o.value = value;
+            o.textContent = label;
+            return o;
+        }
+
+        window.openTransferModal = function (kind, id, label, templateId, categoryId) {
+            state = { kind: kind, templateId: templateId, categoryId: categoryId };
+            var form = document.getElementById('transfer-form');
+            form.reset();
+            form.action = urls[kind];
+            var idInput = document.getElementById('transfer-id');
+            idInput.name = kind === 'question' ? 'questionId' : 'categoryId';
+            idInput.value = id;
+            document.getElementById('transfer-title').textContent = kind === 'question' ? text.questionTitle : text.categoryTitle;
+            document.getElementById('transfer-subject').textContent = label;
+            document.getElementById('transfer-category-field').classList.toggle('hidden', kind !== 'question');
+            document.getElementById('transfer-category').disabled = kind !== 'question';
+            refreshTransferTargets();
+            var overlay = document.getElementById('transfer-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        };
+
+        window.closeTransferModal = function () {
+            var overlay = document.getElementById('transfer-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        };
+
+        // Templates list: moving a whole تصنيف into its own template is meaningless → not offered.
+        window.refreshTransferTargets = function () {
+            var select = document.getElementById('transfer-template');
+            var previous = select.value || String(state.templateId);
+            select.innerHTML = '';
+            targets.forEach(function (t) {
+                if (state.kind === 'category' && mode() === 'move' && t.id === state.templateId) return;
+                select.appendChild(option(t.id, t.name));
+            });
+            if (Array.prototype.some.call(select.options, function (o) { return o.value === previous; }))
+                select.value = previous;
+            var hintKey = (mode() === 'copy' ? 'copy' : 'move') + (state.kind === 'question' ? 'Question' : 'Category');
+            document.getElementById('transfer-hint').textContent = text[hintKey];
+            refreshTransferCategories();
+        };
+
+        // Categories of the chosen template: on move, the question's own تصنيف isn't offered.
+        window.refreshTransferCategories = function () {
+            var submit = document.getElementById('transfer-submit');
+            var templateId = parseInt(document.getElementById('transfer-template').value, 10);
+            submit.disabled = isNaN(templateId);
+            if (state.kind !== 'question') return;
+
+            var select = document.getElementById('transfer-category');
+            var previous = select.value;
+            select.innerHTML = '';
+            var template = targets.find(function (t) { return t.id === templateId; });
+            (template ? template.categories : []).forEach(function (c) {
+                if (mode() === 'move' && c.id === state.categoryId) return;
+                select.appendChild(option(c.id, c.name));
+            });
+            if (Array.prototype.some.call(select.options, function (o) { return o.value === previous; }))
+                select.value = previous;
+            var empty = select.options.length === 0;
+            document.getElementById('transfer-no-category').classList.toggle('hidden', !empty);
+            submit.disabled = submit.disabled || empty;
+        };
+    })();
+</script>

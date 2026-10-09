@@ -1,0 +1,505 @@
+@model QualityManagerDashboardViewModel
+@using System.Globalization
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@*
+    2026-09-29: QualityManager-only Dashboard/Index (docs/design/qm-dashboard — images are the
+    target). Rendered as a full view by DashboardController.Index when the caller is a
+    QualityManager; CEO/Operations/Maintenance still get Index.cshtml untouched. Every number
+    comes from QualityDashboardService. Colors are site.css --rgb-* tokens so dark/light both work.
+
+    2026-09-30: the filtered parts are partials (_QmRangeFilter, _QmCompliance, _QmTopViolations,
+    _QmKpis, _QmBranchTable) marked with data-qm-part; the script at the bottom swaps them in place from
+    DashboardController.QualityPart, so a filter never reloads the page. The period filter drives
+    the compliance card (delta + chart), the 4 KPIs and top violations.
+*@
+@{
+    ViewData["Title"] = L["الرئيسية"].Value;
+
+    var culture = DisplayCulture;
+    var target = Model.ComplianceTarget;
+
+    var card = Card;
+    var muted = Muted;
+    var faint = Faint;
+    var heading = Heading;
+    var chip = Chip;
+    var link = Link;
+    var arrow = Arrow;
+
+    var maxDept = Model.OpenByDepartment.Any() ? Model.OpenByDepartment.Max(d => d.Count) : 0;
+
+    var greeting = Model.IsMorning ? L["صباح الخير، {0}", Model.UserName] : L["مساء الخير، {0}", Model.UserName];
+}
+
+@section TopBarTitle {
+    <h1 class="text-lg font-extrabold leading-tight truncate @heading">@greeting</h1>
+    <p class="hidden lg:block text-xs @muted leading-tight mt-0.5 truncate">@L["نظرة عامة على جودة شبكة الفروع"] · @Model.Today.ToString("dddd d MMMM yyyy", culture)</p>
+}
+
+<div class="space-y-6">
+
+    @* ================= 0) Header =================
+       2026-09-30: the greeting lives in the layout's top bar (section above; hidden under md, so it's
+       repeated here for phones). The period filter and «جدولة زيارة» went up to the top bar too, then
+       came back down here the same day at the user's request. *@
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="md:hidden">
+            <h1 class="text-xl font-black @heading">@greeting</h1>
+            <p class="text-xs @muted mt-1">@L["نظرة عامة على جودة شبكة الفروع"] · @Model.Today.ToString("dddd d MMMM yyyy", culture)</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 w-full md:w-auto md:ms-auto">
+            <partial name="_QmRangeFilter" model="Model" />
+            @* «تصدير PDF» deliberately not rendered in this phase (see PROMPT.md). *@
+            @* 2026-10-07: QualityManager can open a ticket for any branch (Policies.CreateTickets, re-checked by Tickets/Create). *@
+            <a asp-controller="Tickets" asp-action="Create" class="no-underline inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-2 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:border-[rgb(var(--rgb-accent))] hover:text-[rgb(var(--rgb-accent-text))] transition">
+                <i data-lucide="ticket-plus" class="w-4 h-4"></i> @L["تذكرة جديدة"]
+            </a>
+            <a asp-controller="Visits" asp-action="Index" class="topbar-primary">
+                <i data-lucide="plus" class="w-4 h-4"></i> @L["جدولة زيارة"]
+            </a>
+        </div>
+    </div>
+
+    @* ================= 1) Quick overview: hero 5 + KPIs 4 + notes 3 ================= *@
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        @* ---- Hero ---- *@
+        <partial name="_QmCompliance" model="Model" />
+
+        @* ---- 4 KPIs ---- *@
+        <partial name="_QmKpis" model="Model" />
+
+        @* ---- Notes (rule-based) ---- *@
+        <div class="lg:col-span-3 @card p-5">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="w-7 h-7 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></span>
+                <h2 class="text-sm font-black @heading">@L["ملاحظات"]</h2>
+            </div>
+            @if (!Model.HasInsights)
+            {
+                <div class="text-center py-8 space-y-2">
+                    <i data-lucide="circle-check" class="w-7 h-7 mx-auto text-[rgb(var(--rgb-success))]"></i>
+                    <div class="text-xs @muted">@L["مفيش حاجة تستاهل انتباهك دلوقتي"]</div>
+                </div>
+            }
+            else
+            {
+                <div class="divide-y divide-dashed divide-[rgb(var(--rgb-border-strong))]">
+                    @if (Model.RepeatedViolation is { } rv)
+                    {
+                        <div class="flex gap-3 py-3 first:pt-0">
+                            <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-danger)/12%)] text-[rgb(var(--rgb-danger-text))]"><i data-lucide="triangle-alert" class="w-3.5 h-3.5"></i></span>
+                            <div class="min-w-0">
+                                <div class="text-xs @heading leading-relaxed"><b>@rv.BranchName</b> — @L["«{0}» اتقال عليها «لا» في آخر {1} زيارات متتالية.", rv.QuestionText, rv.Times]</div>
+                                <a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@rv.BranchId" class="@link mt-1">@L["تذاكر الفرع"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
+                            </div>
+                        </div>
+                    }
+                    @if (Model.DueSoonDepartment is { } ds)
+                    {
+                        <div class="flex gap-3 py-3 first:pt-0">
+                            <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]"><i data-lucide="clock" class="w-3.5 h-3.5"></i></span>
+                            <div class="min-w-0">
+                                <div class="text-xs @heading leading-relaxed"><b>@ds.DepartmentName</b> — @L["عنده {0} تذاكر مهلتها خلال 48 ساعة ولسه ما اتحلتش.", ds.Count]</div>
+                                <a asp-controller="Tickets" asp-action="Index" asp-route-openOnly="true" class="@link mt-1">@L["عرض التذاكر"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
+                            </div>
+                        </div>
+                    }
+                    @if (Model.ImprovedBranch is { } ib)
+                    {
+                        <div class="flex gap-3 py-3 first:pt-0">
+                            <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-success)/14%)] text-[rgb(var(--rgb-success))]"><i data-lucide="trending-up" class="w-3.5 h-3.5"></i></span>
+                            <div class="min-w-0">
+                                <div class="text-xs @heading leading-relaxed"><b>@ib.BranchName</b> — @L["اتحسن {0} نقطة عن التقييم اللي قبله.", ib.Delta.ToString("0.#", CultureInfo.InvariantCulture)]</div>
+                                <a href="@ScoredResultLinks.For(Url, ib.IsGroup ? null : ib.AuditId, ib.IsGroup ? ib.AuditId : null)" class="@link mt-1">@L["آخر تقرير"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    @* ================= 2) Needs your decision ================= *@
+    <div class="flex items-center gap-2">
+        <h2 class="text-base font-black @heading">@L["يحتاج قرارك"]</h2>
+        @if (Model.DecisionsTotal > 0)
+        {
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-danger)/12%)] text-[rgb(var(--rgb-danger-text))]">@Model.DecisionsTotal</span>
+        }
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 -mt-2">
+
+        @* ---- 2026-10-07: «صندوق القرارات» (Views/Shared/_DecisionInbox — quotations, invoices, closing; no «دفع» for
+           the QM) replaces the old «تذاكر بانتظار اعتمادك» card: its «إغلاق» tab lists the same tickets + maintenance
+           work orders at stage 8. The other two cards stack beside it. ---- *@
+        <div class="lg:col-span-8 min-w-0">
+            @if (Model.DecisionInbox is not null)
+            {
+                <partial name="_DecisionInbox" model="Model.DecisionInbox" />
+            }
+        </div>
+
+        <div class="lg:col-span-4 flex flex-col gap-4 min-w-0">
+
+        @* ---- Sent tasks (same rows as Tasks/Sent) ---- *@
+        <div class="@card p-5">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-black @heading">@L["المهام المرسلة"]</h3>
+                    <span class="@chip">@Model.SentTasksTotal</span>
+                </div>
+                <a asp-controller="Tasks" asp-action="Sent" class="@link">@L["المهام"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
+            </div>
+            @if (!Model.SentTasks.Any())
+            {
+                <div class="text-center py-10 space-y-2">
+                    <i data-lucide="send" class="w-7 h-7 mx-auto @faint"></i>
+                    <div class="text-xs @muted">@L["ما بعتش مهام لسه"]</div>
+                </div>
+            }
+            else
+            {
+                <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var task in Model.SentTasks)
+                    {
+                        <a asp-controller="Tasks" asp-action="Details" asp-route-id="@task.FirstTaskId" class="block py-3 first:pt-0 no-underline group">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="text-sm font-bold @heading group-hover:text-[rgb(var(--rgb-accent-text))] truncate">@task.Title</div>
+                                @if (task.IsOverdue)
+                                {
+                                    <span class="text-[11px] font-bold text-[rgb(var(--rgb-danger-text))] shrink-0">@L["متأخرة"]</span>
+                                }
+                                else if (task.DueDate.HasValue)
+                                {
+                                    <span class="text-[11px] @faint shrink-0">@task.DueDate.Value.ToString("d MMM", culture)</span>
+                                }
+                            </div>
+                            <div class="flex items-center gap-3 mt-1.5">
+                                <span class="text-[11px] @faint shrink-0">@task.TargetLabel</span>
+                                <div class="flex-1 h-1.5 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden"><div class="h-full rounded-full @(task.IsOverdue ? "bg-[rgb(var(--rgb-danger))]" : "bg-[rgb(var(--rgb-accent-600))]")" style="width:@(task.Percent)%"></div></div>
+                                <span dir="ltr" class="inline-block text-xs font-bold @heading shrink-0">@task.Done/@task.Total</span>
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+
+        @* ---- Today's visits ---- *@
+        <div class="@card p-5">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-black @heading">@L["زيارات اليوم"]</h3>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]">@L["{0} زيارات", Model.TodayVisits.Count]</span>
+                </div>
+                <a asp-controller="Visits" asp-action="Index" class="@link">@L["الزيارات"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
+            </div>
+            @if (!Model.TodayVisits.Any())
+            {
+                <div class="text-center py-10 space-y-2">
+                    <i data-lucide="calendar" class="w-7 h-7 mx-auto @faint"></i>
+                    <div class="text-xs @muted">@L["مفيش زيارات مجدولة النهارده"]</div>
+                </div>
+            }
+            else
+            {
+                <ol class="relative border-s-2 border-[rgb(var(--rgb-border))] ms-2 space-y-4">
+                    @foreach (var v in Model.TodayVisits)
+                    {
+                        <li class="ps-4 relative">
+                            <span class="absolute -start-[7px] top-1 w-3 h-3 rounded-full border-2 bg-[rgb(var(--rgb-surface))] @(v.IsCompleted ? "border-[rgb(var(--rgb-accent))]" : "border-[rgb(var(--rgb-text-faint))]")"></span>
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-sm font-bold @heading truncate">@v.BranchName</div>
+                                    <div class="text-[11px] @faint truncate">@v.SupervisorName · @v.TemplateName</div>
+                                </div>
+                                @if (v.IsCompleted && v.AuditId.HasValue)
+                                {
+                                    <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@v.AuditId" class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md no-underline bg-[rgb(var(--rgb-success)/14%)] text-[rgb(var(--rgb-success))]">
+                                        @L["مكتملة"]
+                                        @if (v.Score.HasValue)
+                                        {
+                                            <text>· <span dir="ltr" class="inline-block">@v.Score.Value.ToString("0", CultureInfo.InvariantCulture)%</span></text>
+                                        }
+                                    </a>
+                                }
+                                else if (v.IsCompleted)
+                                {
+                                    <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-success)/14%)] text-[rgb(var(--rgb-success))]">@L["مكتملة"]</span>
+                                }
+                                else
+                                {
+                                    <span class="shrink-0 @chip text-[10px]">@L["مجدولة"]</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </div>
+        </div>
+    </div>
+
+    @* ================= 3) Network performance ================= *@
+    <div class="flex items-center gap-3 pt-2">
+        <h2 class="text-base font-black @heading shrink-0">@L["أداء الشبكة"]</h2>
+        <div class="flex-1 border-t border-[rgb(var(--rgb-border))]"></div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 -mt-2">
+
+        @* ---- Branch performance table ---- *@
+        <partial name="_QmBranchTable" model="Model" />
+
+        @* ---- Open tickets by severity + department ---- *@
+        <div class="lg:col-span-4 @card">
+            <div class="p-5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-black @heading">@L["التذاكر المفتوحة"]</h3>
+                    <span class="text-[11px] @faint">@L["حسب الخطورة"]</span>
+                </div>
+                <div class="flex items-baseline gap-2 mt-3">
+                    <span class="text-3xl font-black @heading">@Model.OpenBySeverityTotal</span>
+                    <span class="text-xs @faint">@L["تذكرة · {0} متجاوزة المهلة", Model.OverdueTickets]</span>
+                </div>
+                @if (Model.OpenBySeverityTotal == 0)
+                {
+                    <div class="text-center py-6 text-xs @muted">@L["مفيش تذاكر مفتوحة"]</div>
+                }
+                else
+                {
+                    var sevRows = new[] { ("High", Model.OpenHigh), ("Medium", Model.OpenMedium), ("Low", Model.OpenLow) };
+                    <div class="flex h-2.5 rounded-full overflow-hidden gap-0.5 mt-4">
+                        @foreach (var (sev, count) in sevRows.Where(s => s.Item2 > 0))
+                        {
+                            <div style="width:@((100.0 * count / Model.OpenBySeverityTotal).ToString("0.##", CultureInfo.InvariantCulture))%; background: rgb(var(@SevVar(sev)))"></div>
+                        }
+                    </div>
+                    <div class="mt-4 space-y-2.5">
+                        @foreach (var (sev, count) in sevRows)
+                        {
+                            <a asp-controller="Tickets" asp-action="Index" asp-route-severity="@sev" asp-route-openOnly="true" class="flex items-center justify-between text-xs no-underline hover:underline">
+                                <span class="flex items-center gap-2 text-[rgb(var(--rgb-text-secondary))]"><span class="w-2 h-2 rounded-sm" style="background: rgb(var(@SevVar(sev)))"></span>@SevLabel(sev)</span>
+                                <span><b class="@heading">@count</b> <span class="@faint">· <span dir="ltr" class="inline-block">@((int)Math.Round(100.0 * count / Model.OpenBySeverityTotal))%</span></span></span>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+            @if (Model.OpenByDepartment.Any())
+            {
+                <div class="border-t border-[rgb(var(--rgb-border))] p-5">
+                    <h4 class="text-sm font-black @heading mb-3">@L["حسب القسم المسؤول"]</h4>
+                    <div class="space-y-2.5">
+                        @foreach (var d in Model.OpenByDepartment)
+                        {
+                            <div class="flex items-center gap-3 text-xs">
+                                <span class="w-24 shrink-0 truncate text-[rgb(var(--rgb-text-secondary))]">@d.Name</span>
+                                <div class="flex-1 h-2 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden"><div class="h-full rounded-full bg-[rgb(var(--rgb-accent-600))]" style="width:@((100.0 * d.Count / maxDept).ToString("0.##", CultureInfo.InvariantCulture))%"></div></div>
+                                <b class="w-6 text-end @heading">@d.Count</b>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* ---- Heatmap: branch × category ---- *@
+        <div class="lg:col-span-7 @card p-5 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <h3 class="text-sm font-black @heading">@L["خريطة الامتثال · الفرع × التصنيف"]</h3>
+                <div class="flex items-center gap-2 text-[11px] @faint">
+                    <span>@L["أقل من المستهدف"]</span>
+                    <span class="w-24 h-2 rounded-full" style="background: linear-gradient(@(UiLanguage.IsEnglish ? "to right" : "to left"), rgb(var(--rgb-heat-bad)), rgb(var(--rgb-surface-3)), rgb(var(--rgb-heat-good)))"></span>
+                    <span>@L["أعلى"]</span>
+                </div>
+            </div>
+            @if (!Model.Heatmap.Any())
+            {
+                <div class="text-center py-10 text-xs @muted">@L["مفيش تدقيقات لسه"]</div>
+            }
+            else
+            {
+                <div class="overflow-x-auto -mx-5 px-5">
+                    <table class="w-full text-xs border-separate" style="border-spacing: 4px; min-width: @(120 + Model.HeatmapCategories.Count * 72)px">
+                        <thead>
+                            <tr>
+                                <th></th>
+                                @foreach (var c in Model.HeatmapCategories)
+                                {
+                                    <th class="font-medium @faint pb-1 text-center">@c</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Heatmap)
+                            {
+                                <tr>
+                                    <td class="text-start pe-2 text-[rgb(var(--rgb-text-secondary))] whitespace-nowrap">
+                                        <a href="@ScoredResultLinks.For(Url, row.IsGroup ? null : row.AuditId, row.IsGroup ? row.AuditId : null)" class="no-underline hover:underline text-inherit">@row.BranchName</a>
+                                    </td>
+                                    @foreach (var c in Model.HeatmapCategories)
+                                    {
+                                        if (row.Cells.TryGetValue(c, out var v))
+                                        {
+                                            var (bg, darkCell) = Heat(v, target);
+                                            <td class="text-center font-bold rounded-md py-2.5 @(darkCell ? "text-white" : heading)" style="background: @bg">@v.ToString("0", CultureInfo.InvariantCulture)</td>
+                                        }
+                                        else
+                                        {
+                                            <td class="text-center rounded-md py-2.5 bg-[rgb(var(--rgb-surface-2))] @faint">—</td>
+                                        }
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        @* ---- Most frequent violations ---- *@
+        <partial name="_QmTopViolations" model="Model" />
+    </div>
+</div>
+
+@await Html.PartialAsync("~/Views/Tickets/_RejectTicketModal.cshtml")
+
+@section Scripts {
+    <script>
+        function openRejectTicketModal(ticketId) {
+            var form = document.getElementById('reject-ticket-form');
+            if (form) form.reset();
+            document.getElementById('reject-ticket-id-input').value = ticketId;
+            var overlay = document.getElementById('reject-ticket-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+        function closeRejectTicketModal() {
+            var overlay = document.getElementById('reject-ticket-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    @* 2026-10-02: chart labels in the UI font (body = Cairo, site.css). *@
+    <script>
+        Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+        // charts drawn before the web font arrived keep the fallback glyphs — redraw once it has loaded
+        document.fonts?.ready.then(function () { Object.values(Chart.instances).forEach(function (c) { c.update(); }); });
+    </script>
+    <script>
+        (function () {
+            // ---- Compliance chart: drawn from #qmHeroChart's data-* attributes, so it can be redrawn
+            //      every time the period filter swaps the compliance card in. ----
+            var chart;
+            function token(name, alpha) {
+                var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(/\s+/).join(',');
+                return alpha == null ? 'rgb(' + v + ')' : 'rgba(' + v + ',' + alpha + ')';
+            }
+            function drawComplianceChart() {
+                if (chart) { chart.destroy(); chart = null; }
+                var canvas = document.getElementById('qmHeroChart');
+                if (!canvas || typeof Chart === 'undefined') return; // CDN غير متاح — الصفحة تفضل شغالة من غير المنحنى
+                var labels = JSON.parse(canvas.dataset.labels);
+                var data = JSON.parse(canvas.dataset.values);
+                var target = parseFloat(canvas.dataset.target);
+                var targetLabel = canvas.dataset.targetLabel;
+                var fill = canvas.getContext('2d').createLinearGradient(0, 0, 0, 150);
+                fill.addColorStop(0, token('--rgb-heat-good', .45));
+                fill.addColorStop(1, token('--rgb-heat-good', 0));
+                var values = data.filter(function (v) { return v != null; });
+                var min = Math.min.apply(null, values.concat([target])), max = Math.max.apply(null, values.concat([target]));
+                chart = new Chart(canvas, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            { data: data, spanGaps: true, borderColor: token('--rgb-accent-text-hover'), backgroundColor: fill, fill: true, tension: .35, borderWidth: 2,
+                              pointRadius: data.map(function (v, i) { return i === data.length - 1 ? 4 : (v == null ? 0 : 2); }), pointBackgroundColor: token('--rgb-accent-text-hover') },
+                            { data: labels.map(function () { return target; }), label: targetLabel, borderColor: token('--rgb-gold'), borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0, fill: false }
+                        ]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        animation: false,
+                        plugins: { legend: { display: false }, tooltip: { rtl: document.documentElement.dir === 'rtl', callbacks: { label: function (c) { return (c.datasetIndex === 1 ? targetLabel + ': ' : '') + c.parsed.y + '%'; } } } },
+                        scales: {
+                            x: { grid: { display: false }, border: { display: false }, ticks: { color: token('--rgb-hero-muted'), maxTicksLimit: 5, font: { size: 10 } } },
+                            y: { position: 'right', suggestedMin: Math.floor(min - 3), suggestedMax: Math.ceil(max + 2), grid: { color: 'rgba(255,255,255,.07)' }, border: { display: false },
+                                 ticks: { color: token('--rgb-hero-muted'), maxTicksLimit: 4, font: { size: 10 }, callback: function (v) { return v + '%'; } } }
+                        }
+                    }
+                });
+            }
+            drawComplianceChart();
+            new MutationObserver(drawComplianceChart).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+            // ---- Filters without a page reload (2026-09-30). A click on [data-qm-filter] fetches only
+            //      the affected parts from Dashboard/QualityPart and swaps the matching [data-qm-part]
+            //      elements; the URL is updated (replaceState) so refresh / approve-reopen keep the filter.
+            //      Any failure falls back to the link's normal navigation. ----
+            var partUrl = @Json.Serialize(Url.Action("QualityPart", "Dashboard"));
+            var inflight = {};
+
+            function currentParams() { return new URLSearchParams(location.search); }
+
+            function refreshFilterHrefs() {
+                document.querySelectorAll('[data-qm-filter]').forEach(function (a) {
+                    var p = currentParams();
+                    var key = a.dataset.qmFilter, value = a.dataset.qmValue;
+                    if (value) p.set(key, value); else p.delete(key);
+                    var qs = p.toString();
+                    a.href = location.pathname + (qs ? '?' + qs : '');
+                });
+            }
+
+            document.addEventListener('click', function (e) {
+                var a = e.target.closest('[data-qm-filter]');
+                if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+
+                var key = a.dataset.qmFilter;                       // "range" | "city"
+                var part = key === 'range' ? 'period' : 'branches';
+                var params = currentParams();
+                if (a.dataset.qmValue) params.set(key, a.dataset.qmValue); else params.delete(key);
+
+                var selectors = part === 'period'
+                    ? ['range', 'compliance', 'kpis', 'violations']
+                    : ['branches'];
+                var targets = selectors.map(function (s) { return document.querySelector('[data-qm-part="' + s + '"]'); }).filter(Boolean);
+                targets.forEach(function (el) { el.style.opacity = '.55'; el.style.pointerEvents = 'none'; });
+
+                if (inflight[part]) inflight[part].abort();
+                var ctrl = inflight[part] = new AbortController();
+                var q = new URLSearchParams(params); q.set('part', part);
+
+                fetch(partUrl + '?' + q.toString(), { signal: ctrl.signal, headers: { 'X-Requested-With': 'fetch' } })
+                    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+                    .then(function (html) {
+                        var doc = new DOMParser().parseFromString(html, 'text/html');
+                        selectors.forEach(function (s) {
+                            var fresh = doc.querySelector('[data-qm-part="' + s + '"]');
+                            var old = document.querySelector('[data-qm-part="' + s + '"]');
+                            if (fresh && old) old.replaceWith(fresh);
+                        });
+                        var qs = params.toString();
+                        history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+                        refreshFilterHrefs();
+                        if (window.lucide) lucide.createIcons();
+                        if (part === 'period') drawComplianceChart();
+                    })
+                    .catch(function (err) {
+                        if (err.name === 'AbortError') return;
+                        location.href = a.href;                       // fallback: normal navigation
+                    })
+                    .finally(function () {
+                        if (inflight[part] === ctrl) delete inflight[part];
+                        targets.forEach(function (el) { if (el.isConnected) { el.style.opacity = ''; el.style.pointerEvents = ''; } });
+                    });
+            });
+        })();
+    </script>
+}

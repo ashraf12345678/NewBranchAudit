@@ -1,9 +1,14 @@
 @model TicketDetailsViewModel
 @{
-    ViewData["Title"] = "تفاصيل التذكرة";
+    ViewData["Title"] = L["تفاصيل التذكرة"].Value;
     // 2026-09-15: resolve/validate split — see Tickets/Index.cshtml for the same flags.
-    var canResolve = User.IsInRole("BranchManager");
-    var canValidate = User.IsInRole("QualityManager");
+    // 2026-09-16: department routing — resolve rights are now per-ticket (Model.CanResolve),
+    // not just role-level, since a department-routed ticket can only be resolved by that
+    // department's manager.
+    // 2026-09-16, later same day: OperationsManager/MaintenanceManager share QualityManager's
+    // validation rights (Policies.ValidateTickets); CEO (read-only) stays excluded.
+    // 2026-10-06: MaintenanceManager removed (security fix — no longer in Policies.ValidateTickets).
+    var canValidate = User.IsInRole("QualityManager") || User.IsInRole("OperationsManager");
 }
 @functions {
     string SeverityBadgeClass(string severity) => severity switch
@@ -15,9 +20,9 @@
 
     string SeverityLabel(string severity) => severity switch
     {
-        "High" => "عالية",
-        "Medium" => "متوسطة",
-        _ => "منخفضة"
+        "High" => L["عالية"],
+        "Medium" => L["متوسطة"],
+        _ => L["منخفضة"]
     };
 
     string StatusBadgeClass(string status) => status switch
@@ -32,26 +37,26 @@
 
     string StatusLabel(string status) => status switch
     {
-        "Open" => "مفتوحة",
-        "InProgress" => "قيد المعالجة",
-        "Resolved" => "تم الحل",
-        "Reopened" => "أعيد فتحها",
-        "Closed" => "مغلقة",
-        _ => "مرفوضة"
+        "Open" => L["مفتوحة"],
+        "InProgress" => L["قيد المعالجة"],
+        "Resolved" => L["تم الحل"],
+        "Reopened" => L["أعيد فتحها"],
+        "Closed" => L["مغلقة"],
+        _ => L["مرفوضة"]
     };
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Tickets" asp-action="Index" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> التذاكر
+    <a asp-controller="Tickets" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["التذاكر"]
     </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">تذكرة #@Model.Id</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["تذكرة #{0}", Model.Id]</span>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-4">
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-black text-white">@Model.TicketTypeName</h2>
+        <h2 class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@Model.TicketTypeName</h2>
         <div class="flex items-center gap-2">
             <span class="badge-severity @SeverityBadgeClass(Model.Severity)">@SeverityLabel(Model.Severity)</span>
             <span class="badge-status @StatusBadgeClass(Model.Status)">@StatusLabel(Model.Status)</span>
@@ -60,63 +65,87 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div>
-            <div class="text-slate-500 font-bold mb-1">الوصف</div>
-            <div class="text-slate-200">@(Model.Description ?? "-")</div>
+            <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["الوصف"]</div>
+            <div class="text-[rgb(var(--rgb-text-primary))]">@(Model.Description ?? "-")</div>
         </div>
         <div>
-            <div class="text-slate-500 font-bold mb-1">الفرع</div>
-            <div class="text-slate-200">@Model.BranchName</div>
+            <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["الفرع"]</div>
+            <div class="text-[rgb(var(--rgb-text-primary))]">@Model.BranchName</div>
         </div>
         <div>
-            <div class="text-slate-500 font-bold mb-1">تم الإنشاء بواسطة</div>
-            <div class="text-slate-200">@Model.CreatedByName @(Model.CreatedManually ? "(يدويًا)" : "(تلقائي من زيارة تدقيق)")</div>
+            @* 2026-10-07: «أنشأها: {name} · {role}» — QualityManager / OperationsManager can open tickets too. *@
+            <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["أنشأها"]</div>
+            <div class="text-[rgb(var(--rgb-text-primary))]">@Model.CreatedByName@if (Model.CreatedByRole is not null) { <span class="text-[rgb(var(--rgb-text-muted))]"> · @Model.CreatedByRole</span> } @(Model.CreatedManually ? L["(يدويًا)"] : L["(تلقائي من زيارة تدقيق)"])</div>
         </div>
         <div>
-            <div class="text-slate-500 font-bold mb-1">تاريخ الفتح</div>
-            <div class="text-slate-200 font-mono">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</div>
+            <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["تاريخ الفتح"]</div>
+            <div class="text-[rgb(var(--rgb-text-primary))] font-mono">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</div>
         </div>
         <div>
-            <div class="text-slate-500 font-bold mb-1">المسؤول عن الحل</div>
-            @if (!string.IsNullOrWhiteSpace(Model.AssignedToName))
+            <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["المسؤول عن الحل"]</div>
+            @if (!string.IsNullOrWhiteSpace(Model.AssignedDepartmentName))
             {
-                <div class="text-slate-200">@Model.AssignedToName</div>
+                <div class="text-[rgb(var(--rgb-accent-text))] flex items-center gap-1.5">
+                    <i data-lucide="network" class="w-3.5 h-3.5"></i> @Model.AssignedDepartmentName
+                </div>
+                <div class="text-[rgb(var(--rgb-text-faint))] text-[11px]">@L["محوّلة لقسم — مدير القسم بس هو اللي يقدر يحل التذكرة."]</div>
+            }
+            else if (!string.IsNullOrWhiteSpace(Model.AssignedToName))
+            {
+                <div class="text-[rgb(var(--rgb-text-primary))]">@Model.AssignedToName</div>
                 @if (!string.IsNullOrWhiteSpace(Model.AssignedToEmail))
                 {
-                    <div class="text-slate-500 text-[11px]" dir="ltr">@Model.AssignedToEmail</div>
+                    <div class="text-[rgb(var(--rgb-text-faint))] text-[11px]" dir="ltr">@Model.AssignedToEmail</div>
                 }
             }
             else
             {
-                <div class="text-slate-500">غير محدد — لا يوجد مدير فرع مُعيّن لهذا الفرع</div>
+                <div class="text-[rgb(var(--rgb-text-faint))]">@L["غير محدد — لا يوجد مدير فرع مُعيّن لهذا الفرع"]</div>
             }
         </div>
         @if (Model.ClosedAt.HasValue)
         {
             <div>
-                <div class="text-slate-500 font-bold mb-1">تم الإغلاق بواسطة</div>
-                <div class="text-slate-200">@(Model.ClosedByName ?? "-")</div>
+                <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["تم الإغلاق بواسطة"]</div>
+                <div class="text-[rgb(var(--rgb-text-primary))]">@(Model.ClosedByName ?? "-")</div>
             </div>
             <div>
-                <div class="text-slate-500 font-bold mb-1">تاريخ الإغلاق</div>
-                <div class="text-slate-200 font-mono">@Model.ClosedAt.Value.ToString("yyyy-MM-dd HH:mm")</div>
+                <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["تاريخ الإغلاق"]</div>
+                <div class="text-[rgb(var(--rgb-text-primary))] font-mono">@Model.ClosedAt.Value.ToString("yyyy-MM-dd HH:mm")</div>
             </div>
         }
         @if (!string.IsNullOrWhiteSpace(Model.ResolutionNotes))
         {
             <div class="md:col-span-2">
-                <div class="text-slate-500 font-bold mb-1">ملاحظات الحل</div>
-                <div class="text-slate-200">@Model.ResolutionNotes</div>
+                <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-1">@L["ملاحظات الحل"]</div>
+                <div class="text-[rgb(var(--rgb-text-primary))]">@Model.ResolutionNotes</div>
             </div>
         }
-        @if (Model.AttachmentUrls.Any())
+        @if (Model.CreationAttachments.Any())
         {
             <div class="md:col-span-2">
-                <div class="text-slate-500 font-bold mb-2">صور توثيق الحل</div>
+                <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-2">@L["صور عند الإنشاء"]</div>
                 <div class="flex flex-wrap gap-2">
-                    @foreach (var url in Model.AttachmentUrls)
+                    @foreach (var url in Model.CreationAttachments)
                     {
-                        <a href="@url" target="_blank" rel="noopener" class="block w-20 h-20 rounded-lg overflow-hidden border border-slate-800 hover:border-emerald-500/50 transition shrink-0">
-                            <img src="@url" alt="صورة توثيق الحل" class="w-full h-full object-cover" />
+                        <a href="@url" target="_blank" rel="noopener" class="block w-20 h-20 rounded-lg overflow-hidden border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/50%)] transition shrink-0"
+                           data-lightbox data-lightbox-group="ticket-creation" data-lightbox-caption="@L["صور عند الإنشاء"] · @Model.CreatedAt.ToString("yyyy-MM-dd")">
+                            <img src="@url" alt="@L["صورة عند إنشاء التذكرة"]" class="w-full h-full object-cover" />
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+        @if (Model.ResolutionAttachments.Any())
+        {
+            <div class="md:col-span-2">
+                <div class="text-[rgb(var(--rgb-text-faint))] font-bold mb-2">@L["صور توثيق الحل"]</div>
+                <div class="flex flex-wrap gap-2">
+                    @foreach (var url in Model.ResolutionAttachments)
+                    {
+                        <a href="@url" target="_blank" rel="noopener" class="block w-20 h-20 rounded-lg overflow-hidden border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/50%)] transition shrink-0"
+                           data-lightbox data-lightbox-group="ticket-resolution" data-lightbox-caption="@L["صور توثيق الحل"]">
+                            <img src="@url" alt="@L["صورة توثيق الحل"]" class="w-full h-full object-cover" />
                         </a>
                     }
                 </div>
@@ -124,67 +153,114 @@
         }
     </div>
 
+    @* 2026-10-06 (maintenance phase 1): this ticket is worked as a maintenance work order. The link
+       shows only to roles that can open it (ViewMaintenance = Maintenance/Operations/Quality/CEO). *@
+    @if (Model.WorkOrderId is int woId)
+    {
+        var canViewMaintenance = User.IsInRole("MaintenanceManager") || User.IsInRole("OperationsManager")
+            || User.IsInRole("QualityManager") || User.IsInRole("CEO");
+        <div class="flex flex-wrap items-center gap-2 rounded-xl border border-[rgb(var(--rgb-info)/40%)] bg-[rgb(var(--rgb-info)/10%)] px-4 py-3 text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <i data-lucide="wrench" class="w-4 h-4 text-[rgb(var(--rgb-info-text))]"></i>
+            <span>@L["التذكرة دي محولة للصيانة وبتتنفذ كأمر عمل — بتتقفل من خلال مراحل أمر العمل."]</span>
+            @if (Model.WorkOrderStage is BranchAudit.Domain.Enums.WorkOrderStage woStage)
+            {
+                <span class="font-bold text-[rgb(var(--rgb-info-text))]">· @MaintenanceText.StageChip(woStage)</span>
+            }
+            @if (canViewMaintenance)
+            {
+                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@woId"
+                   class="font-bold text-[rgb(var(--rgb-info-text))] hover:underline no-underline ms-auto">@L["فتح أمر العمل"]</a>
+            }
+        </div>
+
+        @* 2026-10-06 (maintenance phase 2): stage 7 — this branch's BranchManager confirms or rejects (with a reason).
+           The «بعد» photos are the «صور توثيق الحل» above. Server: ConfirmMaintenanceWork + branch checks. *@
+        @if (Model.CanConfirmMaintenance)
+        {
+            <div class="rounded-xl border border-[rgb(var(--rgb-accent)/40%)] bg-[rgb(var(--rgb-accent)/8%)] p-4 space-y-3">
+                <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["الصيانة خلصت الشغل — راجع صور «بعد» وأكد الاستلام"]</div>
+                <div class="flex flex-wrap items-start gap-2">
+                    <form asp-controller="MaintenanceConfirmations" asp-action="Confirm" method="post"
+                          onsubmit="return confirm(@Json.Serialize(L["تأكيد استلام أعمال الصيانة؟"].Value));">
+                        <input type="hidden" name="workOrderId" value="@woId" />
+                        <button type="submit" class="text-xs font-bold bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white px-4 py-2 rounded-lg transition inline-flex items-center gap-1.5">
+                            <i data-lucide="check" class="w-4 h-4"></i> @L["تم الاستلام"]
+                        </button>
+                    </form>
+                    <form asp-controller="MaintenanceConfirmations" asp-action="Reject" method="post" class="flex flex-wrap items-center gap-2 flex-1 min-w-[16rem]">
+                        <input type="hidden" name="workOrderId" value="@woId" />
+                        <input type="text" name="reason" required maxlength="1000" placeholder="@L["سبب رفض الاستلام (إلزامي)"]"
+                               class="flex-1 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-lg px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                        <button type="submit" class="text-xs font-bold border border-[rgb(var(--rgb-warning-border))] text-[rgb(var(--rgb-warning-text))] px-4 py-2 rounded-lg transition">@L["رفض الاستلام"]</button>
+                    </form>
+                </div>
+            </div>
+        }
+    }
+
     <div class="flex flex-wrap items-center gap-2">
-        @if (canResolve && (Model.Status == "Open" || Model.Status == "Reopened"))
+        @if (Model.CanResolve)
         {
             <button type="button" onclick="openResolveTicketModal(@Model.Id)"
-                    class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 px-4 py-2 rounded-lg border border-emerald-800/60 transition">
-                حل التذكرة
+                    class="text-xs bg-[rgb(var(--rgb-accent-600)/20%)] hover:bg-[rgb(var(--rgb-accent-600)/30%)] text-[rgb(var(--rgb-accent-text))] px-4 py-2 rounded-lg border border-[rgb(var(--rgb-accent-800)/60%)] transition">
+                @L["حل التذكرة"]
             </button>
         }
-        @if (canValidate && Model.Status == "Resolved")
+        @* 2026-10-06 (phase 2): a ticket with a work order is closed/reopened only at stage 8 (server-checked too). *@
+        @if (canValidate && Model.Status == "Resolved"
+             && (Model.WorkOrderStage is null || Model.WorkOrderStage == BranchAudit.Domain.Enums.WorkOrderStage.Closure))
         {
             <form asp-controller="Tickets" asp-action="Approve" method="post"
-                  onsubmit="return confirm('تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟');" class="inline">
+                  onsubmit="return confirm(@Json.Serialize(L["تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟"].Value));" class="inline">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="ticketId" value="@Model.Id" />
                 <button type="submit"
-                        class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 px-4 py-2 rounded-lg border border-emerald-800/60 transition">
-                    اعتماد الإغلاق
+                        class="text-xs bg-[rgb(var(--rgb-accent-600)/20%)] hover:bg-[rgb(var(--rgb-accent-600)/30%)] text-[rgb(var(--rgb-accent-text))] px-4 py-2 rounded-lg border border-[rgb(var(--rgb-accent-800)/60%)] transition">
+                    @L["اعتماد الإغلاق"]
                 </button>
             </form>
             <button type="button" onclick="openRejectTicketModal(@Model.Id)"
-                    class="text-xs bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 px-4 py-2 rounded-lg border border-amber-800/60 transition">
-                رفض وإعادة الفتح
+                    class="text-xs bg-[rgb(var(--rgb-warning)/20%)] hover:bg-[rgb(var(--rgb-warning)/30%)] text-[rgb(var(--rgb-warning-text))] px-4 py-2 rounded-lg border border-[rgb(var(--rgb-warning-border)/60%)] transition">
+                @L["رفض وإعادة الفتح"]
             </button>
         }
     </div>
 </div>
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-800">
-        <h2 class="text-sm font-bold text-white">سجل الحالة</h2>
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))]">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["سجل الحالة"]</h2>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-xs text-slate-300">
-            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
                 <tr>
-                    <th class="p-3.5 text-start">الحالة</th>
-                    <th class="p-3.5 text-start">التاريخ</th>
-                    <th class="p-3.5 text-start">بواسطة</th>
-                    <th class="p-3.5 text-start">ملاحظات</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                    <th class="p-3.5 text-start">@L["بواسطة"]</th>
+                    <th class="p-3.5 text-start">@L["ملاحظات"]</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800">
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
                 @foreach (var log in Model.StatusLogs)
                 {
-                    <tr class="hover:bg-slate-900/50 transition">
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
                         <td class="p-3.5"><span class="badge-status @StatusBadgeClass(log.Status)">@StatusLabel(log.Status)</span></td>
-                        <td class="p-3.5 text-slate-400 font-mono">@log.ChangedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td class="p-3.5 text-slate-300">@(log.ChangedByName ?? "-")</td>
-                        <td class="p-3.5 text-slate-400 max-w-xs truncate">@(log.Notes ?? "-")</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@log.ChangedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">@(log.ChangedByName ?? "-")</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] max-w-xs truncate">@(log.Notes ?? "-")</td>
                     </tr>
                 }
                 @if (!Model.StatusLogs.Any())
                 {
-                    <tr><td colspan="4" class="p-6 text-center text-slate-500">لا يوجد سجل حالة لهذه التذكرة.</td></tr>
+                    <tr><td colspan="4" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد سجل حالة لهذه التذكرة."]</td></tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
 
-@if (canResolve)
+@if (Model.CanResolve)
 {
     @await Html.PartialAsync("_CloseTicketModal")
 }
@@ -198,6 +274,7 @@
         function openResolveTicketModal(ticketId) {
             var form = document.getElementById('resolve-ticket-form');
             if (form) form.reset();
+            if (typeof toggleResolveInvoiceSection === 'function') toggleResolveInvoiceSection();
             document.getElementById('resolve-ticket-id-input').value = ticketId;
             var overlay = document.getElementById('resolve-ticket-overlay');
             overlay.classList.remove('hidden');

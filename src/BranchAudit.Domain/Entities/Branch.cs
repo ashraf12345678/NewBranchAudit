@@ -6,6 +6,10 @@ public class Branch : BaseEntity
 {
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>2026-09-27: optional English name, shown when the UI language is English (falls
+    /// back to Name when empty) — see WebApi/Localization/UiLanguage.Pick.</summary>
+    public string? NameEn { get; set; }
+
     public string? Code { get; set; }
 
     public string? Address { get; set; }

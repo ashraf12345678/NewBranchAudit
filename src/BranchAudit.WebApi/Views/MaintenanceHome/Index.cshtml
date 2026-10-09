@@ -1,0 +1,389 @@
+@model MaintenanceHomeViewModel
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["لوحة الصيانة"].Value;
+    // 2026-10-06: maintenance phase 4 — design A (docs/design/maintenance/1-home-A-command-center.png). Every number:
+    // IMaintenanceMetricsService.
+    // FIXED LAYOUT (2026-10-06, user rule): every block always rendered in its design-A place, same size empty or
+    // full; no data → 0 / «—» / a short message, never an invented number.
+    // 2026-10-06 (later) — REUSE: the greeting + 4 cards are the shared Views/Shared/_HomeHeader.cshtml (extracted
+    // from Dashboard/BranchHome), Variant = Row (`1.5fr repeat(4,1fr)` on xl, greeting first = right in RTL). The other
+    // cards use BranchHome's classes (.bh-card / .bh-card-head / .bh-card-title / .bh-count / .bh-link / .bh-empty).
+    // Root cause of the reversed row that this fixes: BranchHome's global `.bh-greet { order: 1 }` pushed the greeting
+    // after the cards (order 0) → far left in RTL; .bh-hero--row resets it.
+    var s = Model.Settings;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    const string muted = "text-[rgb(var(--rgb-text-faint))]";
+    var sla = Model.SlaPercent;
+    var isMonth = Model.Period == MaintenancePeriod.Month;
+    var periodSpendLabel = Model.Period switch
+    {
+        MaintenancePeriod.Today => L["مصروف اليوم"].Value,
+        MaintenancePeriod.Week => L["مصروف الأسبوع"].Value,
+        _ => L["مصروف الشهر"].Value
+    };
+    var budget = Model.MonthBudget;
+    var budgetPct = budget is > 0 ? (int)Math.Round(Model.PeriodSpend / budget.Value * 100) : (int?)null;
+    var remaining = isMonth && budget is decimal bgt ? Math.Max(bgt - Model.PeriodSpend, 0) : (decimal?)null;
+    var awaiting = Model.AwaitingQuotations + Model.AwaitingInvoices;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var reportPeriod = Model.Period == MaintenancePeriod.Week ? "week" : Model.Period == MaintenancePeriod.Today ? "custom" : "month";
+    var reportDay = Model.Period == MaintenancePeriod.Today ? Model.Today.ToString("yyyy-MM-dd") : null;
+    string Hours(double h) => L["{0} س", Math.Round(h).ToString(inv)].Value;
+
+    // ---- Shared header model ----
+    // Action line: one compact paragraph (like BranchHome's «عندك N حاجات»): the 3 most important non-zero items as
+    // links, then «+ n تانية» → all work orders. Nothing pending → «مفيش حاجة مستنياك دلوقتي».
+    // At most 2 lines (line-clamp) so the greeting never stretches the row; the full list is in the tooltip.
+    const int ShownActions = 2;
+    var allActions = string.Join(" · ", Model.ActionItems.Select(a => a.Text));
+    Func<object?, IHtmlContent> lines = @<text>@if (Model.ActionItems.Any())
+        {
+            <p class="text-xs leading-relaxed bh-greet-muted line-clamp-2" title="@allActions">
+                @for (var i = 0; i < Math.Min(ShownActions, Model.ActionItems.Count); i++)
+                {
+                    var item = Model.ActionItems[i];
+                    if (i > 0) { <span aria-hidden="true"> · </span> }
+                    <a href="@item.Url" class="no-underline font-bold hover:underline" style="color: @(item.Tone == "--rgb-danger" ? "rgb(252 165 165)" : "rgb(251 191 36)")">@item.Text</a>
+                }
+                @if (Model.ActionItems.Count > ShownActions)
+                {
+                    <span aria-hidden="true"> · </span><a asp-controller="WorkOrders" asp-action="Index" class="no-underline text-white hover:underline whitespace-nowrap">@L["+{0}", Model.ActionItems.Count - ShownActions]</a>
+                }
+            </p>
+        }
+        else
+        {
+            <p class="text-xs bh-greet-muted">@L["مفيش حاجة مستنياك دلوقتي"]</p>
+        }</text>;
+
+    var weekDiff = Model.OpenWeekAgo is int weekAgo ? Model.OpenNow - weekAgo : (int?)null;
+    var openHint = weekDiff is null ? L["عن الأسبوع الماضي: —"].Value
+        : weekDiff == 0 ? L["زي الأسبوع الماضي"].Value
+        : L["{0} عن الأسبوع الماضي", (weekDiff > 0 ? "+" : "") + weekDiff.Value.ToString(inv)].Value;
+    var openHintClass = Model.OpenWeekAgo is int wa
+        ? (Model.OpenNow > wa ? "text-[rgb(var(--rgb-danger-text))]" : Model.OpenNow < wa ? "text-[rgb(var(--rgb-success))]" : muted)
+        : muted;
+    var spendHint = !isMonth ? L["من الميزانية الشهرية: —"].Value
+        : budgetPct is int bp ? L["{0}% من الميزانية", bp].Value
+        : L["لم تُحدد الميزانية"].Value;
+    var spendHintClass = isMonth && budgetPct is int bp2
+        ? (bp2 > 100 ? "text-[rgb(var(--rgb-danger-text))]" : bp2 >= 80 ? "text-[rgb(var(--rgb-warning-text))]" : muted)
+        : muted;
+    var targetMet = Model.RepairTargetHours is int t0 && Model.AverageRepairHours is double a0 && a0 <= t0;
+    var hero = new HomeHeaderModel
+    {
+        Variant = HomeHeaderVariant.Row,
+        AriaLabel = L["ملخص الصيانة"].Value,
+        Greeting = (Model.IsMorning ? L["صباح الخير يا {0}", Model.FirstName] : L["مساء الخير يا {0}", Model.FirstName]).Value,
+        Lines = lines(null),
+        RingPercent = sla,
+        RingToneVar = sla is null ? "--rgb-text-faint" : sla >= 90 ? "--rgb-accent" : sla >= 75 ? "--rgb-warning" : "--rgb-danger",
+        RingValueText = sla is int sv ? sv + "%" : "—",
+        RingAriaLabel = sla is int sa ? L["الالتزام بالـSLA {0}%", sa].Value : L["لا توجد بيانات SLA هذا الشهر"].Value,
+        Stats = new List<HomeHeaderStat>
+        {
+            new()
+            {
+                Label = L["أوامر عمل مفتوحة"].Value, Value = HomeHeaderStat.Text(Model.OpenNow.ToString(inv)),
+                Href = Url.Action("Index", "WorkOrders"), Hint = HomeHeaderStat.Text(openHint), HintClass = openHintClass
+            },
+            new()
+            {
+                // Never "you" for the Maintenance Manager — it doesn't approve. 2026-10-07: role-neutral (Ops OR QM approves).
+                Label = L["بانتظار الاعتماد"].Value, Value = HomeHeaderStat.Text(awaiting.ToString(inv)),
+                Href = Model.CanApprove ? Url.Action("Index", "MaintenanceApprovals") : Url.Action("Index", "WorkOrders", new { stage = WorkOrderStage.QuoteApproval }),
+                Hint = HomeHeaderStat.Text(L["{0} عروض أسعار · {1} فواتير", Model.AwaitingQuotations, Model.AwaitingInvoices].Value),
+                HintClass = "text-[rgb(var(--rgb-info-text))]"
+            },
+            new()
+            {
+                // Ops with no budget → the card opens the settings (where the budget is set); otherwise the invoices.
+                Label = periodSpendLabel, Value = HomeHeaderStat.Text(MaintenanceText.Money(Model.PeriodSpend, s)),
+                Href = Model.CanManageFinance && isMonth && budget is null ? Url.Action("Index", "MaintenanceSettings") : Url.Action("Index", "MaintenanceInvoices"),
+                Hint = HomeHeaderStat.Text(spendHint), HintClass = spendHintClass
+            },
+            new()
+            {
+                Label = L["متوسط وقت الإصلاح"].Value,
+                Value = HomeHeaderStat.Text(Model.AverageRepairHours is double avg ? Hours(avg) : "—"), ValueEmpty = Model.AverageRepairHours is null,
+                Hint = HomeHeaderStat.Text(Model.RepairTargetHours is int t ? (targetMet ? "✓ " : "") + L["الهدف {0} س", t].Value : L["لم يُحدد هدف"].Value),
+                HintClass = Model.RepairTargetHours is null || Model.AverageRepairHours is null ? muted
+                    : targetMet ? "text-[rgb(var(--rgb-success))]" : "text-[rgb(var(--rgb-warning-text))]"
+            }
+        }
+    };
+}
+
+@* ================= Title + top line (date · SLA this month) · period switch + weekly report =================
+   Title row like BranchHome's («لوحة تحكم …», text-lg font-black). *@
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+        <h1 class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@L["لوحة الصيانة"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">
+            @Model.Today.ToString("dddd d MMMM yyyy", culture) ·
+            @L["الالتزام بالـSLA هذا الشهر"] <span class="font-bold text-[rgb(var(--rgb-text-heading))]"><span dir="ltr" class="inline-block">@(sla is int st ? st + "%" : "—")</span></span>
+        </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1 rounded-xl border border-[rgb(var(--rgb-border))] p-1 text-xs font-semibold">
+            @foreach (var (key, text, value) in new[] { ("today", L["اليوم"].Value, MaintenancePeriod.Today), ("week", L["الأسبوع"].Value, MaintenancePeriod.Week), ("month", L["الشهر"].Value, MaintenancePeriod.Month) })
+            {
+                var on = Model.Period == value;
+                <a asp-action="Index" asp-route-period="@key" class="no-underline px-3 py-1.5 rounded-lg @(on ? "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-heading))]" : "text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))]")">@text</a>
+            }
+        </div>
+        <a asp-controller="MaintenanceReports" asp-action="Index" asp-route-period="week" class="no-underline inline-flex items-center gap-1.5 rounded-xl border border-[rgb(var(--rgb-border))] px-3 py-2 text-xs font-semibold text-[rgb(var(--rgb-text-secondary))] hover:border-[rgb(var(--rgb-accent))]"><i data-lucide="download" class="w-3.5 h-3.5"></i> @L["التقرير الأسبوعي"]</a>
+    </div>
+</div>
+
+@* ================= Hero row — the shared header (greeting first = right in RTL, then the 4 cards) ================= *@
+<partial name="_HomeHeader" model="hero" />
+
+@* 2026-10-07: department setup problems (no active «قسم صيانة», no manager, MaintenanceManager on an unflagged
+   department) instead of tickets silently getting no work order. QM / Ops / MaintenanceManager only. *@
+@if (Model.SetupWarnings.Any())
+{
+    <div class="alert-box alert-warning">
+        <div class="font-bold mb-1 flex items-center gap-1.5"><i data-lucide="triangle-alert" class="w-4 h-4"></i> @L["أوامر العمل مش هتتعمل تلقائيًا لحد ما ده يتظبط"]</div>
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var w in Model.SetupWarnings)
+            {
+                <li>@w</li>
+            }
+        </ul>
+        @if (Model.CanManageDepartments)
+        {
+            <a asp-controller="Departments" asp-action="Index" class="inline-block mt-2 font-bold underline">@L["فتح شاشة الأقسام"]</a>
+        }
+        else
+        {
+            <p class="mt-2 text-xs">@L["تواصل مع مدير الجودة لضبط الأقسام."]</p>
+        }
+    </div>
+}
+@if (Model.CanBackfill && Model.BackfillCount > 0)
+{
+    <div class="alert-box alert-info flex flex-wrap items-center gap-2">
+        <i data-lucide="wrench" class="w-4 h-4"></i>
+        <span>@L["{0} تذكرة محولة لقسم الصيانة ومالهاش أمر عمل.", Model.BackfillCount]</span>
+        <a asp-controller="WorkOrders" asp-action="Backfill" class="font-bold underline">@L["معاينة وإنشاء أوامر العمل الناقصة"]</a>
+    </div>
+}
+
+@* ================= Content: worklist (start/right) · side column (end/left) ================= *@
+<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5 items-start">
+    @* ---- Worklist ---- *@
+    <section class="bh-card min-w-0 !p-0 overflow-hidden">
+        <div class="bh-card-head px-5 pt-5">
+            <h2 class="bh-card-title"><i data-lucide="wrench" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["قائمة العمل — حسب الأولوية والـSLA"]</h2>
+            <a asp-controller="WorkOrders" asp-action="Index" class="bh-link">@L["كل أوامر العمل ({0})", Model.OpenTotalForWorklist]</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                    <tr>
+                        <th class="p-3 text-start">@L["التذكرة"]</th>
+                        <th class="p-3 text-start">@L["الفرع / العطل"]</th>
+                        <th class="p-3 text-start">@L["التصنيف"]</th>
+                        <th class="p-3 text-start">@L["الأولوية"]</th>
+                        <th class="p-3 text-start">@L["الحالة"]</th>
+                        <th class="p-3 text-start">@L["المنفّذ"]</th>
+                        <th class="p-3 text-start">SLA</th>
+                        <th class="p-3 text-start">@L["التكلفة"]</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var w in Model.Worklist)
+                    {
+                        var wsla = MaintenanceText.Sla(w.SlaDueAt, w.Stage);
+                        var pTone = MaintenanceText.PriorityTone(w.Priority);
+                        var sTone = w.IsWaitingForParts ? "--rgb-warning" : MaintenanceText.StageTone(w.Stage);
+                        <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                            <td class="p-3 font-mono font-bold"><a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@w.Id" class="no-underline text-[rgb(var(--rgb-text-heading))] hover:text-[rgb(var(--rgb-accent-text))]">#@w.TicketId</a></td>
+                            <td class="p-3">
+                                <div class="font-bold text-[rgb(var(--rgb-text-heading))]">@w.BranchName</div>
+                                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@w.Id" class="no-underline text-[10px] @muted hover:text-[rgb(var(--rgb-accent-text))]">@w.Title</a>
+                            </td>
+                            <td class="p-3">@(w.CategoryName ?? "—")</td>
+                            <td class="p-3 font-semibold whitespace-nowrap" style="color: rgb(var(@pTone))"><span class="inline-block w-1.5 h-1.5 rounded-full me-1" style="background: rgb(var(@pTone))"></span>@MaintenanceText.PriorityLabel(w.Priority)</td>
+                            <td class="p-3">
+                                <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap" style="background: rgb(var(@sTone) / 15%); color: rgb(var(@sTone))">@(w.IsWaitingForParts ? L["بانتظار قطع غيار"].Value : MaintenanceText.StageChip(w.Stage))</span>
+                            </td>
+                            <td class="p-3">@(w.ExecutorName ?? "—")</td>
+                            <td class="p-3 whitespace-nowrap">
+                                @if (wsla is { } ws) { <span class="font-semibold @(ws.Overdue ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-warning-text))]")">@ws.Text</span> } else { <span class="@muted">@L["تم التنفيذ"]</span> }
+                            </td>
+                            <td class="p-3 whitespace-nowrap font-semibold text-[rgb(var(--rgb-text-heading))]">@(w.Cost is decimal c ? MaintenanceText.Money(c, s) : L["لم يُسعّر"].Value)</td>
+                        </tr>
+                    }
+                    @if (!Model.Worklist.Any())
+                    {
+                        <tr><td colspan="8" class="bh-empty">@L["مفيش أوامر عمل مفتوحة."]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="flex flex-col gap-5 min-w-0">
+        @* ---- Spend by branch: summary bar (always, with legend) + every active branch (0 when none) ---- *@
+        @{
+            var maxBranch = Model.BranchSpend.Any() ? Model.BranchSpend.Max(b => b.Amount) : 0;
+            var scale = Math.Max(remaining is null ? 0 : budget ?? 0, Model.PeriodSpend);
+            var paidW = scale > 0 ? (double)(Model.SpendPaid / scale * 100) : 0;
+            var apprW = scale > 0 ? (double)(Model.SpendApprovedUnpaid / scale * 100) : 0;
+            var remW = scale > 0 && remaining is decimal rr ? (double)(rr / scale * 100) : 0;
+        }
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="banknote" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["{0} حسب الفرع", periodSpendLabel]</h2>
+                <a asp-controller="MaintenanceReports" asp-action="Index" asp-route-period="@reportPeriod" asp-route-from="@reportDay" asp-route-to="@reportDay" class="bh-link">@L["التقرير ←"]</a>
+            </div>
+            <div class="h-2.5 rounded-full bg-[rgb(var(--rgb-surface-2))] overflow-hidden flex" role="img"
+                 aria-label="@L["مدفوع {0} · معتمد غير مدفوع {1}", MaintenanceText.Money(Model.SpendPaid, s), MaintenanceText.Money(Model.SpendApprovedUnpaid, s)]">
+                <span class="h-full bg-[rgb(var(--rgb-accent))]" style="width: @paidW.ToString("0.#", inv)%"></span>
+                <span class="h-full bg-[rgb(var(--rgb-warning))]" style="width: @apprW.ToString("0.#", inv)%"></span>
+                <span class="h-full bg-[rgb(var(--rgb-surface-3))]" style="width: @remW.ToString("0.#", inv)%"></span>
+            </div>
+            <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 mt-2 text-[11px] text-[rgb(var(--rgb-text-muted))]">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-accent))]"></span>@L["مدفوع {0}", MaintenanceText.Money(Model.SpendPaid, s)]</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-warning))]"></span>@L["معتمد غير مدفوع {0}", MaintenanceText.Money(Model.SpendApprovedUnpaid, s)]</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-surface-3))]"></span>@(remaining is decimal rem ? L["المتبقي {0}", MaintenanceText.Money(rem, s)].Value : L["المتبقي —"].Value)</span>
+            </div>
+            <div class="space-y-2.5 mt-4">
+                @foreach (var b in Model.BranchSpend)
+                {
+                    var bw = maxBranch > 0 ? (double)(b.Amount / maxBranch * 100) : 0;
+                    <a asp-controller="MaintenanceBranches" asp-action="Index" asp-route-branchId="@b.BranchId" class="no-underline grid grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
+                        <span class="text-[rgb(var(--rgb-text-secondary))] truncate">@b.BranchName</span>
+                        <span class="h-1.5 rounded-full bg-[rgb(var(--rgb-surface-2))] overflow-hidden"><span class="block h-full rounded-full bg-[rgb(var(--rgb-accent))]" style="width: @bw.ToString("0.#", inv)%"></span></span>
+                        <span class="font-bold text-[rgb(var(--rgb-text-heading))] whitespace-nowrap">@MaintenanceText.Money(b.Amount, s)</span>
+                    </a>
+                }
+                @if (!Model.BranchSpend.Any())
+                {
+                    <p class="bh-empty">@L["لا توجد فروع نشطة."]</p>
+                }
+            </div>
+        </section>
+
+        @* ---- 2026-10-07: «مهامي» — the MaintenanceManager's open tasks (Tasks feature). Always shown to it
+           (fixed layout, empty state); not part of the other roles' home. ---- *@
+        @if (Model.IsMaintenanceManager)
+        {
+            <section class="bh-card">
+                <div class="bh-card-head">
+                    <h2 class="bh-card-title"><i data-lucide="square-check-big" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مهامي"]</h2>
+                    <span class="bh-count @(Model.MyTasksOpen == 0 ? "!bg-[rgb(var(--rgb-surface-2))] !text-[rgb(var(--rgb-text-muted))]" : null)">@Model.MyTasksOpen</span>
+                </div>
+                <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var task in Model.MyTasks)
+                    {
+                        var dueTone = task.IsOverdue ? "text-[rgb(var(--rgb-danger-text))]" : task.IsDueToday ? "text-[rgb(var(--rgb-warning-text))]" : muted;
+                        <a asp-controller="Tasks" asp-action="Details" asp-route-id="@task.Id" class="no-underline flex items-center gap-3 py-3 text-xs group">
+                            <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center @(task.IsOverdue ? "bg-[rgb(var(--rgb-danger)/15%)] text-[rgb(var(--rgb-danger-text))]" : "bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]")"><i data-lucide="@(task.IsOverdue ? "alarm-clock" : "list-todo")" class="w-4 h-4"></i></span>
+                            <div class="min-w-0 flex-1">
+                                <div class="font-bold text-[rgb(var(--rgb-text-heading))] truncate group-hover:text-[rgb(var(--rgb-accent-text))]">@task.Title</div>
+                                <div class="text-[10px] @muted truncate">@L["من {0}", task.AssignedByName ?? L["غير معروف"].Value]</div>
+                            </div>
+                            <div class="text-end shrink-0">
+                                <div class="text-[11px] font-semibold @dueTone">
+                                    @if (task.DueDate is DateOnly due) { <span dir="ltr" class="inline-block font-mono">@due.ToString("yyyy-MM-dd")</span> } else { <span>@L["بدون موعد"]</span> }
+                                </div>
+                                <div class="text-[10px] font-semibold mt-0.5">
+                                    @if (task.IsOverdue) { <span class="text-[rgb(var(--rgb-danger-text))]">@L["متأخرة"]</span> }
+                                    else if (task.IsDueToday) { <span class="text-[rgb(var(--rgb-warning-text))]">@L["مستحقة اليوم"]</span> }
+                                    else if (task.IsNew) { <span class="text-[rgb(var(--rgb-info-text))]">@L["جديدة"]</span> }
+                                    else { <span class="@muted">@L["قيد التنفيذ"]</span> }
+                                </div>
+                            </div>
+                        </a>
+                    }
+                    @if (!Model.MyTasks.Any())
+                    {
+                        <p class="bh-empty">@L["مفيش مهام مطلوبة منك"]</p>
+                    }
+                </div>
+                <div class="pt-3 border-t border-[rgb(var(--rgb-border))] mt-1">
+                    <a asp-controller="Tasks" asp-action="Index" class="bh-link">@L["كل المهام ←"]</a>
+                </div>
+            </section>
+        }
+
+        @* ---- Invoices awaiting approval — count always (0); «اعتماد» for the approvers (Ops / QM, 2026-10-07) ---- *@
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="receipt" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["فواتير بانتظار الاعتماد"]</h2>
+                <span class="bh-count @(Model.AwaitingInvoices == 0 ? "!bg-[rgb(var(--rgb-surface-2))] !text-[rgb(var(--rgb-text-muted))]" : null)">@Model.AwaitingInvoices</span>
+            </div>
+            <div class="min-h-[11rem] divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var pi in Model.PendingInvoices)
+                {
+                    <div class="flex items-center gap-3 py-3 text-xs">
+                        <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center bg-[rgb(var(--rgb-info)/15%)] text-[rgb(var(--rgb-info-text))]"><i data-lucide="file-text" class="w-4 h-4"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-bold text-[rgb(var(--rgb-text-heading))] truncate">@(pi.SupplierName ?? "—")</div>
+                            <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@pi.WorkOrderId" class="no-underline text-[10px] @muted hover:text-[rgb(var(--rgb-accent-text))]">#@pi.TicketId · @pi.BranchName · <span dir="ltr" class="inline-block">@pi.InvoiceNumber</span></a>
+                        </div>
+                        <div class="text-end shrink-0">
+                            <div class="font-black text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(pi.Amount, s)</div>
+                            @if (pi.VariancePercent is decimal v && v > WorkOrderService.VarianceReasonThreshold)
+                            {
+                                <div class="text-[10px] font-semibold text-[rgb(var(--rgb-warning-text))]">@MaintenanceText.VarianceText(v)</div>
+                            }
+                        </div>
+                        @if (Model.CanApprove)
+                        {
+                            <form asp-controller="MaintenanceApprovals" asp-action="ApproveInvoice" method="post" class="shrink-0"
+                                  onsubmit="return confirm(@Json.Serialize(L["اعتماد الفاتورة دي؟"].Value));">
+                                <input type="hidden" name="invoiceId" value="@pi.InvoiceId" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="text-xs font-bold bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white px-3 py-2 rounded-lg">@L["اعتماد"]</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]">@L["بانتظار الاعتماد"]</span>
+                        }
+                    </div>
+                }
+                @if (!Model.PendingInvoices.Any())
+                {
+                    <p class="bh-empty">@L["مفيش فواتير بانتظار الاعتماد"]</p>
+                }
+            </div>
+            @if (Model.AwaitingInvoices > Model.PendingInvoices.Count)
+            {
+                <a href="@(Model.CanApprove ? Url.Action("Index", "MaintenanceApprovals") : Url.Action("Index", "MaintenanceInvoices", new { status = InvoiceStatus.PendingApproval }))" class="bh-link">@L["كل الفواتير ({0}) ←", Model.AwaitingInvoices]</a>
+            }
+        </section>
+
+        @* ---- Recurring failures (Phase 3 shared rule) — «استبدال؟» is a visual hint only ---- *@
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="repeat" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["أعطال متكررة"]</h2>
+            </div>
+            <div class="min-h-[11rem] divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var a in Model.Recurring)
+                {
+                    <a asp-controller="MaintenanceBranches" asp-action="Asset" asp-route-id="@a.AssetId" class="no-underline flex items-center gap-3 py-3">
+                        <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center bg-[rgb(var(--rgb-danger)/15%)] text-[rgb(var(--rgb-danger-text))]"><i data-lucide="repeat" class="w-4 h-4"></i></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))] truncate">@a.Name — @Model.BranchNames.GetValueOrDefault(a.BranchId, "—")</span>
+                            <span class="block text-[10px] @muted">@L["{0} أعطال في آخر 90 يوم", a.WorkOrdersLast90Days] · @L["تكلفة {0}", MaintenanceText.Money(a.RepairCostLast12Months, s)]</span>
+                        </span>
+                        <span class="shrink-0 rounded-lg border border-[rgb(var(--rgb-warning-border))] px-2 py-1 text-[10px] font-semibold text-[rgb(var(--rgb-warning-text))]">@L["استبدال؟"]</span>
+                    </a>
+                }
+                @if (!Model.Recurring.Any())
+                {
+                    <p class="bh-empty">@L["مفيش أعطال متكررة"]</p>
+                }
+            </div>
+        </section>
+    </div>
+</div>

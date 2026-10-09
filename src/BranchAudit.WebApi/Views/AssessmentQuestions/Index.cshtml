@@ -1,0 +1,259 @@
+@model AssessmentBankViewModel
+@using System.Globalization
+@*
+    2026-10-02: «بنك الأسئلة» (docs/design/assessments/1-question-bank.png). v2 (same day): two columns —
+    categories (start) · question table. A question is edited on its own page (AssessmentQuestions/Edit,
+    mockup question-types/8-editor-composite.png); the table shows the computed kind (multiple choice,
+    true/false (set), numeric, written, composite…), total points and a red-line marker.
+*@
+@{
+    ViewData["Title"] = L["بنك الأسئلة"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    string FilterUrl(int? categoryId, string type, bool inactive = false) =>
+        Url.Action("Index", new { categoryId, type = type == "all" ? null : type, q = Model.Search, inactive = inactive ? true : (bool?)null })!;
+
+    string RateVar(decimal r) => r >= 80 ? "--rgb-success" : r >= 60 ? "--rgb-warning" : "--rgb-danger";
+
+    var typeTabs = new[]
+    {
+        ("all", L["الكل"].Value),
+        ("choice", L["اختيار من متعدد"].Value),
+        ("tf", L["صح/خطأ"].Value),
+        ("numeric", L["رقمي"].Value),
+        ("written", L["مكتوب"].Value),
+        ("composite", L["مركّب"].Value),
+        ("image", L["بصورة"].Value)
+    };
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <span class="text-[rgb(var(--rgb-text-muted))]">@L["التقييمات"]</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["بنك الأسئلة"]</span>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@L["بنك الأسئلة"]</h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">@L["{0} سؤال في {1} تصنيفات — تُستخدم في بناء الامتحانات", Model.TotalActiveQuestions, Model.ActiveCategoryCount]</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <form method="get" asp-action="Index" class="relative flex-1 sm:flex-none">
+            @if (Model.CategoryId is int fc) { <input type="hidden" name="categoryId" value="@fc" /> }
+            @if (Model.Type != "all") { <input type="hidden" name="type" value="@Model.Type" /> }
+            @if (Model.ShowInactive) { <input type="hidden" name="inactive" value="true" /> }
+            <i data-lucide="search" class="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-[rgb(var(--rgb-text-faint))] pointer-events-none"></i>
+            <input type="search" name="q" value="@Model.Search" placeholder="@L["ابحث في الأسئلة..."]" aria-label="@L["ابحث في الأسئلة..."]"
+                   class="as-input ps-9 sm:w-72" />
+        </form>
+        @if (Model.Categories.Any(c => c.IsActive))
+        {
+            <a asp-action="Create" asp-route-categoryId="@Model.CategoryId" asp-route-returnUrl="@returnUrl" class="bh-btn bh-btn-primary no-underline py-2.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> @L["سؤال جديد"]
+            </a>
+        }
+    </div>
+</div>
+
+<div class="as-bank">
+    @* ---------------- categories ---------------- *@
+    <aside class="bh-card as-bank-cats" aria-labelledby="as-cats-title">
+        <h2 id="as-cats-title" class="text-sm font-bold text-[rgb(var(--rgb-text-muted))] mb-3">@L["التصنيفات"]</h2>
+        <ul class="space-y-1">
+            <li>
+                <a href="@FilterUrl(null, Model.Type, Model.ShowInactive)" class="as-cat @(Model.CategoryId is null ? "on" : null)">
+                    <span class="truncate">@L["كل التصنيفات"]</span>
+                    <span class="as-cat-count">@Model.TotalActiveQuestions</span>
+                </a>
+            </li>
+            @foreach (var c in Model.Categories)
+            {
+                <li class="group flex items-center gap-1">
+                    <a href="@FilterUrl(c.Id, Model.Type, Model.ShowInactive)" class="as-cat flex-1 min-w-0 @(Model.CategoryId == c.Id ? "on" : null) @(c.IsActive ? null : "opacity-60")">
+                        <span class="truncate">@c.DisplayName</span>
+                        @if (!c.IsActive)
+                        {
+                            <span class="text-[10px] text-[rgb(var(--rgb-text-faint))]">@L["موقوف"]</span>
+                        }
+                        <span class="as-cat-count">@c.ActiveQuestionCount</span>
+                    </a>
+                    <button type="button" class="as-icon-btn" title="@L["تعديل التصنيف"]" aria-label="@L["تعديل التصنيف {0}", c.DisplayName]"
+                            data-cat-edit="@c.Id" data-name="@c.Name" data-name-en="@c.NameEn" data-related="@c.RelatedAuditCategoryName" data-active="@(c.IsActive ? "1" : "0")">
+                        <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                </li>
+            }
+        </ul>
+        <button type="button" data-cat-new class="mt-3 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-bold text-[rgb(var(--rgb-accent-text))] hover:bg-[rgb(var(--rgb-surface-2))] transition">
+            <span>@L["تصنيف جديد"]</span><i data-lucide="plus" class="w-4 h-4"></i>
+        </button>
+    </aside>
+
+    @* ---------------- question table ---------------- *@
+    <section class="bh-card as-bank-table p-0 overflow-hidden" aria-label="@L["الأسئلة"]">
+        <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+            <nav class="as-tabs" aria-label="@L["نوع السؤال"]">
+                @foreach (var (key, label) in typeTabs)
+                {
+                    <a href="@FilterUrl(Model.CategoryId, key, Model.ShowInactive)" class="as-tab @(Model.Type == key ? "on" : null)" aria-current="@(Model.Type == key ? "page" : null)">@label</a>
+                }
+            </nav>
+            <a href="@FilterUrl(Model.CategoryId, Model.Type, !Model.ShowInactive)" class="bh-link text-[rgb(var(--rgb-text-faint))]">
+                @(Model.ShowInactive ? L["عرض الأسئلة الفعالة"] : L["عرض الأسئلة الموقوفة"])
+            </a>
+        </div>
+
+        @if (Model.Questions.Count == 0)
+        {
+            <div class="bh-empty border-t border-[rgb(var(--rgb-border))]">
+                @(Model.ShowInactive ? L["مفيش أسئلة موقوفة."] : L["مفيش أسئلة مطابقة — ابدأ بإضافة سؤال جديد."])
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-[rgb(var(--rgb-surface-2)/50%)] text-xs text-[rgb(var(--rgb-text-muted))] font-semibold">
+                        <tr>
+                            <th class="p-3.5 text-start whitespace-nowrap">@L["الرقم"]</th>
+                            <th class="p-3.5 text-start">@L["السؤال"]</th>
+                            <th class="p-3.5 text-start">@L["النوع"]</th>
+                            <th class="p-3.5 text-start">@L["الدرجة"]</th>
+                            <th class="p-3.5 text-start">@L["التصنيف"]</th>
+                            <th class="p-3.5 text-start">@L["نسبة الإجابة الصحيحة"]</th>
+                            <th class="p-3.5 text-start">@L["في امتحانات"]</th>
+                            <th class="p-3.5"><span class="sr-only">@L["تعديل"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                        @foreach (var q in Model.Questions)
+                        {
+                            <tr class="as-row">
+                                <td class="p-3.5 font-bold text-[rgb(var(--rgb-accent-text))] whitespace-nowrap"><span dir="ltr" class="inline-block">@q.Reference</span></td>
+                                <td class="p-3.5 font-semibold text-[rgb(var(--rgb-text-heading))] min-w-[240px] max-w-[520px]">
+                                    <span class="line-clamp-2">@q.Text</span>
+                                    <span class="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-normal text-[rgb(var(--rgb-text-faint))]">
+                                        @if (q.PartCount > 1) { <span>@L["{0} أجزاء", q.PartCount]</span> }
+                                        <span>@AssessmentLabels.Skill(q.SkillType)</span>
+                                        @if (q.HasImage) { <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-warning-text))]"><i data-lucide="image" class="w-3 h-3"></i>@L["بصورة"]</span> }
+                                        @if (q.HasRedLine) { <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-danger-text))] font-bold"><i data-lucide="siren" class="w-3 h-3"></i>@L["خط أحمر"]</span> }
+                                    </span>
+                                </td>
+                                <td class="p-3.5 whitespace-nowrap"><span class="as-badge" style="--tone: var(@AssessmentLabels.KindVar(q.Kind))">@AssessmentLabels.Kind(q.Kind)</span></td>
+                                <td class="p-3.5 whitespace-nowrap font-bold text-[rgb(var(--rgb-text-secondary))]"><span dir="ltr" class="inline-block">@AssessmentLabels.Points(q.Points)</span></td>
+                                <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">@q.CategoryName</td>
+                                <td class="p-3.5">
+                                    @if (q.CorrectRate is decimal rate)
+                                    {
+                                        <div class="flex items-center gap-2" style="--tone: var(@RateVar(rate))">
+                                            <span class="as-rate"><span style="width: @rate.ToString("0", inv)%"></span></span>
+                                            <span class="text-xs font-bold text-[rgb(var(--tone))]" dir="ltr">@rate.ToString("0", inv)%</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                                    }
+                                </td>
+                                <td class="p-3.5 text-center text-[rgb(var(--rgb-text-secondary))]">@q.ExamCount</td>
+                                <td class="p-3.5">
+                                    <a asp-action="Edit" asp-route-id="@q.Id" asp-route-returnUrl="@returnUrl"
+                                       class="as-icon-btn" title="@L["تعديل"]" aria-label="@L["تعديل السؤال {0}", q.Reference]">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>
+
+@* ---------------- category modal ---------------- *@
+<div id="as-cat-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="as-cat-title" class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 id="as-cat-title" class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]" data-cat-title-new>@L["تصنيف جديد"]</h3>
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] hidden" data-cat-title-edit>@L["تعديل التصنيف"]</h3>
+            <button type="button" data-cat-close class="as-icon-btn" aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <form method="post" asp-action="CreateCategory" id="as-cat-form" class="space-y-3"
+              data-create-action="@Url.Action("CreateCategory")" data-update-action="@Url.Action("UpdateCategory")">
+            <input type="hidden" name="id" value="" />
+            <div>
+                <label for="as-cat-name" class="as-label">@L["اسم التصنيف"]</label>
+                <input id="as-cat-name" name="name" required maxlength="200" class="as-input" />
+            </div>
+            <div>
+                <label for="as-cat-name-en" class="as-label">@L["الاسم بالإنجليزية (اختياري)"]</label>
+                <input id="as-cat-name-en" name="nameEn" maxlength="200" dir="ltr" class="as-input" />
+            </div>
+            <div>
+                <label for="as-cat-related" class="as-label">@L["مرتبط بتصنيف في التدقيق (اختياري)"]</label>
+                <input id="as-cat-related" name="relatedAuditCategoryName" maxlength="200" list="as-audit-cats" class="as-input" />
+                <datalist id="as-audit-cats">
+                    @foreach (var n in Model.AuditCategoryNames) { <option value="@n"></option> }
+                </datalist>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["بيستخدم بس عشان نقترح الفروع اللي ضعيفة في التصنيف ده في الزيارات — مالوش أي تأثير على السكور."]</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+                <button type="submit" class="bh-btn bh-btn-primary py-2.5">@L["حفظ"]</button>
+                <button type="button" data-cat-close class="bh-btn bh-btn-ghost py-2.5">@L["إلغاء"]</button>
+                <button type="submit" form="as-cat-toggle" data-cat-toggle class="bh-btn bh-btn-ghost py-2.5 ms-auto hidden"></button>
+            </div>
+        </form>
+        <form method="post" asp-action="ToggleCategory" id="as-cat-toggle" data-toggle-base="@Url.Action("ToggleCategory")"></form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var txt = {
+                deactivate: @Json.Serialize(L["إيقاف التصنيف"].Value),
+                activate: @Json.Serialize(L["تفعيل التصنيف"].Value),
+                confirmDeactivate: @Json.Serialize(L["إيقاف التصنيف؟ أسئلته مش هتدخل في أي امتحان جديد."].Value)
+            };
+            var overlay = document.getElementById('as-cat-overlay');
+            var form = document.getElementById('as-cat-form');
+            var toggleForm = document.getElementById('as-cat-toggle');
+            var toggleBtn = form.querySelector('[data-cat-toggle]');
+            var lastTrigger = null;
+            function openCat(btn) {
+                lastTrigger = btn;
+                var edit = btn.hasAttribute('data-cat-edit');
+                form.action = edit ? form.dataset.updateAction : form.dataset.createAction;
+                form.elements.id.value = edit ? btn.dataset.catEdit : '';
+                form.elements.name.value = edit ? btn.dataset.name || '' : '';
+                form.elements.nameEn.value = edit ? btn.dataset.nameEn || '' : '';
+                form.elements.relatedAuditCategoryName.value = edit ? btn.dataset.related || '' : '';
+                overlay.querySelector('[data-cat-title-new]').classList.toggle('hidden', edit);
+                overlay.querySelector('[data-cat-title-edit]').classList.toggle('hidden', !edit);
+                toggleBtn.classList.toggle('hidden', !edit);
+                if (edit) {
+                    var active = btn.dataset.active === '1';
+                    toggleBtn.textContent = active ? txt.deactivate : txt.activate;
+                    toggleForm.action = toggleForm.dataset.toggleBase + '/' + btn.dataset.catEdit;
+                    toggleForm.dataset.confirm = active ? txt.confirmDeactivate : '';
+                }
+                overlay.classList.remove('hidden'); overlay.classList.add('flex');
+                form.elements.name.focus();
+            }
+            function closeCat() {
+                overlay.classList.add('hidden'); overlay.classList.remove('flex');
+                if (lastTrigger) lastTrigger.focus();
+            }
+            document.querySelectorAll('[data-cat-edit],[data-cat-new]').forEach(function (b) { b.addEventListener('click', function () { openCat(b); }); });
+            overlay.querySelectorAll('[data-cat-close]').forEach(function (b) { b.addEventListener('click', closeCat); });
+            overlay.addEventListener('click', function (e) { if (e.target === overlay) closeCat(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.classList.contains('hidden')) closeCat(); });
+            document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+                f.addEventListener('submit', function (e) { if (f.dataset.confirm && !confirm(f.dataset.confirm)) e.preventDefault(); });
+            });
+        })();
+    </script>
+}

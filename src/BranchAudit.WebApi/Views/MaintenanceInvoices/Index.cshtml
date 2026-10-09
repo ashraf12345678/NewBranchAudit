@@ -1,0 +1,385 @@
+@model MaintenanceInvoicesViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["فواتير الصيانة"].Value;
+    // 2026-10-06: maintenance phase 2 — design 5 (docs/design/maintenance/5-invoices.png): stat boxes, status
+    // tabs, search, filters, upload drawer. Every number is real; currency only via MaintenanceText (settings).
+    // The server re-checks every rule the drawer's JS checks (VAT, variance > 10% reason, file, uniqueness).
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    const string smallBtn = "text-xs px-3 py-1.5 rounded-lg border transition whitespace-nowrap";
+    var s = Model.Settings;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    string TabUrl(InvoiceStatus? st) => Url.Action("Index", new { status = st, q = Model.Search, branchId = Model.FilterBranchId, supplierId = Model.FilterSupplierId, from = Model.From?.ToString("yyyy-MM-dd"), to = Model.To?.ToString("yyyy-MM-dd") })!;
+    var tabs = new (InvoiceStatus? Status, string Label)[]
+    {
+        (null, L["الكل"].Value),
+        (InvoiceStatus.PendingApproval, L["بانتظار الاعتماد"].Value),
+        (InvoiceStatus.Approved, L["معتمدة"].Value),
+        (InvoiceStatus.Paid, L["مدفوعة"].Value),
+        (InvoiceStatus.Rejected, L["مرفوضة"].Value)
+    };
+}
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["فواتير الصيانة"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-faint))] mt-1">@L["كل فاتورة صيانة مربوطة بأمر عمل وعرض سعر معتمد. فواتير نموذج «حل التذكرة» القديمة معتمدة تلقائيًا."]</p>
+    </div>
+    @if (Model.CanUpload)
+    {
+        <button type="button" data-open-invoice-drawer class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
+            <i data-lucide="upload" class="w-4 h-4"></i> @L["رفع فاتورة"]
+        </button>
+    }
+</div>
+
+@* ---- Stat boxes (real data only) ---- *@
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    @{
+        void Stat(string title, decimal total, int count, string tone, string icon, InvoiceStatus? link)
+        {
+            <a href="@TabUrl(link)" class="no-underline bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 border-s-4 hover:brightness-110 transition" style="border-inline-start-color: rgb(var(@tone))">
+                <div class="flex items-center justify-between text-xs text-[rgb(var(--rgb-text-muted))]"><span>@title</span><i data-lucide="@icon" class="w-4 h-4" style="color: rgb(var(@tone))"></i></div>
+                <div class="text-2xl font-black mt-1 text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(total, s)</div>
+                <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["{0} فاتورة", count]</div>
+            </a>
+        }
+    }
+    @{ Stat(L["بانتظار الاعتماد"].Value, Model.PendingTotal, Model.PendingCount, "--rgb-warning", "shield", InvoiceStatus.PendingApproval); }
+    @{ Stat(L["معتمدة غير مدفوعة"].Value, Model.ApprovedUnpaidTotal, Model.ApprovedUnpaidCount, "--rgb-info", "check", InvoiceStatus.Approved); }
+    @{ Stat(L["مدفوعة هذا الشهر"].Value, Model.PaidThisMonthTotal, Model.PaidThisMonthCount, "--rgb-accent", "banknote", InvoiceStatus.Paid); }
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    @* ---- Tabs + search + filters ---- *@
+    <div class="p-4 border-b border-[rgb(var(--rgb-border))] space-y-3">
+        <div class="flex flex-wrap gap-1.5">
+            @foreach (var t in tabs)
+            {
+                var on = Model.FilterStatus == t.Status;
+                <a href="@TabUrl(t.Status)" class="no-underline text-xs font-semibold px-3 py-1.5 rounded-lg @(on ? "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-heading))]" : "text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))]")">@t.Label</a>
+            }
+        </div>
+        <form method="get" asp-action="Index" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
+            <input type="hidden" name="status" value="@Model.FilterStatus" />
+            <div class="lg:col-span-2">
+                <label class="@label">@L["بحث"]</label>
+                <input type="text" name="q" value="@Model.Search" placeholder="@L["رقم الفاتورة أو المورد..."]" class="@field" />
+            </div>
+            <div>
+                <label class="@label">@L["الفرع"]</label>
+                <select name="branchId" class="@field">
+                    <option value="">@L["كل الفروع"]</option>
+                    @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(Model.FilterBranchId == b.Id)">@b.Name</option> }
+                </select>
+            </div>
+            <div>
+                <label class="@label">@L["المورد"]</label>
+                <select name="supplierId" class="@field">
+                    <option value="">@L["كل الموردين"]</option>
+                    @foreach (var sp in Model.Suppliers) { <option value="@sp.Id" selected="@(Model.FilterSupplierId == sp.Id)">@sp.Name</option> }
+                </select>
+            </div>
+            <div>
+                <label class="@label">@L["من"]</label>
+                <input type="date" name="from" value="@(Model.From?.ToString("yyyy-MM-dd"))" class="@field" />
+            </div>
+            <div>
+                <label class="@label">@L["إلى"]</label>
+                <input type="date" name="to" value="@(Model.To?.ToString("yyyy-MM-dd"))" class="@field" />
+            </div>
+            <div class="lg:col-span-6 flex items-center gap-3">
+                <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="filter" class="w-4 h-4"></i> @L["تصفية"]</button>
+                <a asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] no-underline">@L["مسح"]</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-3.5 text-start">@L["رقم الفاتورة"]</th>
+                    <th class="p-3.5 text-start">@L["المورد"]</th>
+                    <th class="p-3.5 text-start">@L["التذكرة / الفرع"]</th>
+                    <th class="p-3.5 text-start">@L["التصنيف"]</th>
+                    <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                    <th class="p-3.5 text-start">@L["المبلغ"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var r in Model.Rows)
+                {
+                    var tone = MaintenanceText.InvoiceStatusTone(r.Status);
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition align-top">
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">
+                            @if (r.InvoiceNumber is not null) { <span dir="ltr" class="inline-block">@r.InvoiceNumber</span> } else { <span class="text-[rgb(var(--rgb-text-faint))]">—</span> }
+                            <a href="@r.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-group="maint-invoices" data-lightbox-caption="@L["فاتورة"] @r.InvoiceNumber · @(r.SupplierName ?? "—") · @MaintenanceText.Money(r.Total, Model.Settings)" class="ms-1 text-[rgb(var(--rgb-accent-text))]" title="@L["ملف الفاتورة"]"><i data-lucide="paperclip" class="w-3.5 h-3.5 inline"></i></a>
+                        </td>
+                        <td class="p-3.5">@(r.SupplierName ?? "—")</td>
+                        <td class="p-3.5">
+                            @if (r.WorkOrderId is int wo)
+                            {
+                                <a asp-controller="WorkOrders" asp-action="Details" asp-route-id="@wo" class="no-underline text-[rgb(var(--rgb-accent-text))] font-mono">#@r.TicketId</a>
+                            }
+                            else
+                            {
+                                <span class="font-mono">#@r.TicketId</span>
+                            }
+                            <span> · @r.BranchName</span>
+                            @if (r.IsLegacy)
+                            {
+                                <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">@L["من نموذج «حل التذكرة»"]</div>
+                            }
+                        </td>
+                        <td class="p-3.5">@(r.CategoryName ?? "—")</td>
+                        <td class="p-3.5 font-mono whitespace-nowrap">@AppClock.ToBusinessTime(r.CreatedAt).ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5 whitespace-nowrap">
+                            <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(r.Total, s)</span>
+                            @if (r.VariancePercent is decimal v && v > WorkOrderService.VarianceReasonThreshold)
+                            {
+                                <span class="ms-1 rounded-full px-2 py-0.5 text-[10px] font-semibold bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]" title="@r.VarianceReason">@L["{0} عن العرض", MaintenanceText.VarianceText(v)]</span>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap" style="background: rgb(var(@tone) / 15%); color: rgb(var(@tone))">@MaintenanceText.InvoiceStatusLabel(r.Status)</span>
+                            @if (r.Status == InvoiceStatus.Rejected && r.RejectionReason is not null)
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-danger-text))] mt-1 max-w-[14rem]">@r.RejectionReason</div>
+                            }
+                            @* 2026-10-07: who decided (Ops or QM) — only when the log matches the current status. *@
+                            @if (r.Decision is { } dc && ((r.Status is InvoiceStatus.Approved or InvoiceStatus.Paid && dc.Action == MaintenanceApprovalAction.Approved)
+                                || (r.Status == InvoiceStatus.Rejected && dc.Action == MaintenanceApprovalAction.Rejected)))
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1 max-w-[14rem]">@(dc.Action == MaintenanceApprovalAction.Approved ? L["اعتمده: {0} · {1}", dc.ActorName, dc.RoleLabel] : L["رفضه: {0} · {1}", dc.ActorName, dc.RoleLabel])</div>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if (Model.CanApprove && r.Status == InvoiceStatus.PendingApproval)
+                                {
+                                    <a asp-controller="MaintenanceApprovals" asp-action="Index" class="@smallBtn no-underline border-[rgb(var(--rgb-warning-border))] text-[rgb(var(--rgb-warning-text))]">@L["مراجعة"]</a>
+                                }
+                                @if (Model.CanMarkPaid && r.Status == InvoiceStatus.Approved)
+                                {
+                                    <form asp-controller="MaintenanceApprovals" asp-action="MarkPaid" method="post" onsubmit="return confirm(@Json.Serialize(L["تسجيل الفاتورة دي مدفوعة؟"].Value));">
+                                        <input type="hidden" name="invoiceId" value="@r.Id" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="@smallBtn border-[rgb(var(--rgb-accent-800))] text-[rgb(var(--rgb-accent-text))]">@L["تسجيل كمدفوعة"]</button>
+                                    </form>
+                                }
+                                @if (Model.CanUpload && r.Status == InvoiceStatus.Rejected && !r.WorkOrderClosed && r.WorkOrderId is not null)
+                                {
+                                    <button type="button" class="@smallBtn border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))]"
+                                            data-resubmit-invoice="@r.Id" data-wo="@r.WorkOrderId" data-ticket="@r.TicketId"
+                                            data-supplier="@r.SupplierId" data-number="@r.InvoiceNumber"
+                                            data-pretax="@(r.PreTaxAmount?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                            data-vat="@(r.VatAmount?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                            data-reason="@r.VarianceReason"
+                                            data-quote="@(r.QuotationTotal?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                            data-other="@r.OtherInvoicesTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                        @L["تعديل وإعادة إرسال"]
+                                    </button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Rows.Any())
+                {
+                    <tr><td colspan="8" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد فواتير مطابقة."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.CanUpload)
+{
+    @* ---- Upload / resubmit drawer (design 5). Opens from the end side (left in RTL). ---- *@
+    <div id="invoice-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-black/50"></div>
+    <aside id="invoice-drawer" class="hidden fixed inset-y-0 end-0 z-50 w-full max-w-md overflow-y-auto bg-[rgb(var(--rgb-surface))] border-s border-[rgb(var(--rgb-border))] p-5 space-y-4"
+           data-vat-rate="@s.VatRatePercent.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+           data-threshold="@WorkOrderService.VarianceReasonThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+           data-currency="@MaintenanceText.Currency(s)" data-open-for="@Model.OpenForWorkOrderId">
+        <div class="flex items-center justify-between">
+            <h2 class="text-base font-black text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="upload" class="w-4 h-4"></i> <span id="invoice-drawer-title">@L["رفع فاتورة"]</span></h2>
+            <button type="button" data-close-invoice-drawer class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))]" aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+
+        <form id="invoice-form" asp-action="Create" method="post" enctype="multipart/form-data" class="space-y-3"
+              data-create-action="@Url.Action("Create")" data-resubmit-action="@Url.Action("Resubmit")">
+            <input type="hidden" name="invoiceId" id="inv-id" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <div id="inv-wo-wrap">
+                <label class="@label">@L["أمر العمل / التذكرة"] *</label>
+                <select name="WorkOrderId" id="inv-wo" class="@field">
+                    <option value="">@L["-- اختر --"]</option>
+                    @foreach (var w in Model.UploadableWorkOrders)
+                    {
+                        <option value="@w.Id" data-quote="@w.QuotationTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                data-other="@w.OtherInvoicesTotal.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-supplier="@w.QuotationSupplierId">#@w.TicketId · @w.BranchName · @w.Title</option>
+                    }
+                </select>
+                @if (!Model.UploadableWorkOrders.Any())
+                {
+                    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["مفيش أوامر عمل جاهزة للفاتورة (لازم «إنهاء التنفيذ» + عرض سعر معتمد، ومش «بدون تكلفة»)."]</p>
+                }
+            </div>
+            <div id="inv-wo-fixed" class="hidden text-sm font-bold text-[rgb(var(--rgb-text-heading))]"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="@label">@L["المورد"] *</label>
+                    <select name="SupplierId" id="inv-supplier" required class="@field">
+                        <option value="">@L["-- اختر --"]</option>
+                        @foreach (var sp in Model.DrawerSuppliers)
+                        {
+                            <option value="@sp.Id" data-vat="@(sp.IsVatRegistered ? "1" : "0")">@sp.Name</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="@label">@L["رقم الفاتورة"] *</label>
+                    <input type="text" name="InvoiceNumber" id="inv-number" required maxlength="50" dir="ltr" class="@field" />
+                </div>
+                <div>
+                    <label class="@label">@L["المبلغ قبل الضريبة ({0})", MaintenanceText.Currency(s)] *</label>
+                    <input type="number" name="PreTaxAmount" id="inv-pretax" required min="0.01" step="0.01" dir="ltr" class="@field" />
+                </div>
+                <div>
+                    <label class="@label">@L["الضريبة ({0})", MaintenanceText.Percent(s.VatRatePercent)]</label>
+                    <input type="number" name="VatAmount" id="inv-vat" min="0" step="0.01" dir="ltr" class="@field" />
+                </div>
+            </div>
+            <div id="inv-variance" class="hidden rounded-xl border p-3 text-xs"></div>
+            <div id="inv-reason-wrap" class="hidden">
+                <label class="@label">@L["سبب الفرق"] *</label>
+                <input type="text" name="VarianceReason" id="inv-reason" maxlength="1000" class="@field" />
+            </div>
+            <div>
+                <label class="@label"><span id="inv-file-label">@L["صورة / PDF الفاتورة"] *</span></label>
+                <input type="file" name="File" id="inv-file" accept="image/*,application/pdf" class="text-xs text-[rgb(var(--rgb-text-muted))]" />
+            </div>
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> @L["بنتأكد إن رقم الفاتورة مش متكرر لنفس المورد"]</p>
+            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2.5 rounded-xl transition">@L["حفظ وإرسال للاعتماد"]</button>
+        </form>
+    </aside>
+}
+
+@section Scripts {
+@if (Model.CanUpload)
+{
+<script>
+(function () {
+    var drawer = document.getElementById('invoice-drawer');
+    if (!drawer) return;
+    var backdrop = document.getElementById('invoice-drawer-backdrop');
+    var form = document.getElementById('invoice-form');
+    var wo = document.getElementById('inv-wo'), supplier = document.getElementById('inv-supplier');
+    var pretax = document.getElementById('inv-pretax'), vat = document.getElementById('inv-vat');
+    var reason = document.getElementById('inv-reason'), reasonWrap = document.getElementById('inv-reason-wrap');
+    var box = document.getElementById('inv-variance'), file = document.getElementById('inv-file');
+    var rate = parseFloat(drawer.dataset.vatRate) || 0, threshold = parseFloat(drawer.dataset.threshold) || 10;
+    var currency = drawer.dataset.currency;
+    var T = {
+        create: @Json.Serialize(L["رفع فاتورة"].Value),
+        resubmit: @Json.Serialize(L["تعديل الفاتورة وإعادة إرسالها"].Value),
+        over: @Json.Serialize(L["الإجمالي {0} أعلى من العرض المعتمد {1} بـ {2} — هيحتاج سبب"].Value),
+        within: @Json.Serialize(L["الإجمالي {0} — الفرق عن العرض المعتمد {1}: {2}"].Value),
+        fileOptional: @Json.Serialize(L["ملف جديد (اختياري — يفضل القديم لو سبته فاضي)"].Value)
+    };
+    var mode = 'create', fixedQuote = null, fixedOther = 0, vatTouched = false;
+
+    function fmt(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + currency; }
+    function f(s, a) { return s.replace(/\{(\d)\}/g, function (_, i) { return a[i]; }); }
+
+    function quoteInfo() {
+        if (mode === 'resubmit') return { quote: fixedQuote, other: fixedOther };
+        var o = wo.options[wo.selectedIndex];
+        if (!o || !o.value) return null;
+        return { quote: parseFloat(o.dataset.quote), other: parseFloat(o.dataset.other) || 0 };
+    }
+
+    function defaultVat() {
+        var o = supplier.options[supplier.selectedIndex];
+        var p = parseFloat(pretax.value) || 0;
+        var registered = o && o.dataset.vat === '1';
+        return registered ? Math.round(p * rate) / 100 : 0;
+    }
+
+    function recalc() {
+        if (!vatTouched) vat.value = pretax.value ? defaultVat().toFixed(2) : '';
+        var info = quoteInfo();
+        var total = (parseFloat(pretax.value) || 0) + (parseFloat(vat.value) || 0);
+        if (!info || !info.quote || !pretax.value) { box.classList.add('hidden'); reasonWrap.classList.add('hidden'); reason.required = false; return; }
+        var all = info.other + total;
+        var pct = Math.round((all - info.quote) / info.quote * 1000) / 10;
+        var pctText = (pct > 0 ? '+' : '') + pct + '%';
+        var over = pct > threshold;
+        box.classList.remove('hidden');
+        box.className = 'rounded-xl border p-3 text-xs ' + (over
+            ? 'border-[rgb(var(--rgb-warning-border))] bg-[rgb(var(--rgb-warning)/10%)] text-[rgb(var(--rgb-warning-text))]'
+            : 'border-[rgb(var(--rgb-border))] text-[rgb(var(--rgb-text-muted))]');
+        box.textContent = f(over ? T.over : T.within, [fmt(all), fmt(info.quote), pctText]);
+        reasonWrap.classList.toggle('hidden', !over);
+        reason.required = over;
+    }
+
+    function open(m) {
+        mode = m;
+        drawer.classList.remove('hidden'); backdrop.classList.remove('hidden');
+        document.getElementById('invoice-drawer-title').textContent = m === 'create' ? T.create : T.resubmit;
+        form.action = m === 'create' ? form.dataset.createAction : form.dataset.resubmitAction;
+        document.getElementById('inv-wo-wrap').classList.toggle('hidden', m !== 'create');
+        document.getElementById('inv-wo-fixed').classList.toggle('hidden', m === 'create');
+        wo.required = m === 'create';
+        file.required = m === 'create';
+        if (m === 'resubmit') document.getElementById('inv-file-label').textContent = T.fileOptional;
+    }
+    function close() { drawer.classList.add('hidden'); backdrop.classList.add('hidden'); }
+
+    document.querySelectorAll('[data-open-invoice-drawer]').forEach(function (b) {
+        b.addEventListener('click', function () { form.reset(); vatTouched = false; document.getElementById('inv-id').value = ''; open('create'); recalc(); });
+    });
+    document.querySelectorAll('[data-resubmit-invoice]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            form.reset();
+            document.getElementById('inv-id').value = b.dataset.resubmitInvoice;
+            document.getElementById('inv-wo-fixed').textContent = '#' + b.dataset.ticket;
+            supplier.value = b.dataset.supplier || '';
+            document.getElementById('inv-number').value = b.dataset.number || '';
+            pretax.value = b.dataset.pretax || '';
+            vat.value = b.dataset.vat || '';
+            vatTouched = !!b.dataset.vat;
+            reason.value = b.dataset.reason || '';
+            fixedQuote = parseFloat(b.dataset.quote) || null;
+            fixedOther = parseFloat(b.dataset.other) || 0;
+            open('resubmit'); recalc();
+        });
+    });
+    backdrop.addEventListener('click', close);
+    drawer.querySelector('[data-close-invoice-drawer]').addEventListener('click', close);
+
+    wo.addEventListener('change', function () {
+        var o = wo.options[wo.selectedIndex];
+        if (o && o.dataset.supplier && !supplier.value) supplier.value = o.dataset.supplier;
+        recalc();
+    });
+    supplier.addEventListener('change', function () { vatTouched = false; recalc(); });
+    pretax.addEventListener('input', recalc);
+    vat.addEventListener('input', function () { vatTouched = vat.value !== ''; recalc(); });
+
+    // ?newInvoiceFor=<work order id> (from WorkOrders/Details) opens the drawer with it selected.
+    if (drawer.dataset.openFor) {
+        form.reset(); open('create');
+        wo.value = drawer.dataset.openFor;
+        wo.dispatchEvent(new Event('change'));
+    }
+})();
+</script>
+}
+}

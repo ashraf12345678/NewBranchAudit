@@ -1,286 +1,472 @@
 @model BranchHomeViewModel
-@using System.Text.Json
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@*
+    2026-10-02: Branch Manager home (docs/design/branch-manager-home). Built by Services/BranchHomeService.
+    Layout (.bh-* in site.css): lg = hero row (greeting + 3 KPIs), then main column («مطلوب منك
+    النهارده», «بنود بتتكرر») + side column (categories + next visit, contacts). Below lg the column
+    wrappers are display:contents and CSS `order` stacks: greeting → todo → KPIs → categories →
+    recurring → contacts. Motion is CSS + a small count-up script, all off under prefers-reduced-motion.
+*@
 @{
-    ViewData["Title"] = "الرئيسية";
+    ViewData["Title"] = L["الرئيسية"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = DisplayCulture;
+    var currentUrl = Context.Request.Path + Context.Request.QueryString;
 
-    // نفس الألوان الثابتة (categorical, dark mode) اللي اتحققت بالـ palette validator بتاع
-    // مهارة dataviz ضد لون كروت الداشبورد هنا (#0f172a) — ترتيب ثابت، مش عشوائي، عشان التباين بين
-    // الشرايح المتجاورة يفضل واضح لأي حد.
-    var categoryColors = new[] { "#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767" };
-
-    // كل بيانات الرسوم بتتجهز هنا كـ JSON string جاهز، بدل ما نحط @@if جوه الـ <script> نفسه —
-    // Razor بيتعامل مع النص الحرفي جوه @@if داخل <script> بشكل ملتبس، فالأسلم إننا نحسب كل حاجة
-    // كـ متغيرات C# عادية هنا، والـ <script> نفسه يفضل بلوك واحد ثابت يقرأ منها.
-    var showPerfChart = Model.HasBranch && Model.PerformanceTrend.Count >= 2;
-    var showCatChart = Model.HasBranch && Model.CategoryBreakdown.Any();
-
-    var perfLabelsJson = JsonSerializer.Serialize(Model.PerformanceTrend.Select(p => p.Date.ToString("MM-dd")));
-    var perfDataJson = JsonSerializer.Serialize(Model.PerformanceTrend.Select(p => p.Score));
-    var catLabelsJson = JsonSerializer.Serialize(Model.CategoryBreakdown.Select(c => c.Name));
-    var catDataJson = JsonSerializer.Serialize(Model.CategoryBreakdown.Select(c => c.Count));
-    var catColorsJson = JsonSerializer.Serialize(categoryColors.Take(Model.CategoryBreakdown.Count));
-}
-@functions {
-    string SeverityLabel(string severity) => severity switch
+    string Initials(string? name)
     {
-        "High" => "عالية",
-        "Medium" => "متوسطة",
-        _ => "منخفضة"
-    };
+        var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "؟";
+        var first = parts[0].StartsWith("ال") && parts[0].Length > 3 ? parts[0][2..] : parts[0];
+        return first[..Math.Min(2, first.Length)];
+    }
 
-    string SeverityBadgeClass(string severity) => severity switch
-    {
-        "High" => "badge-high",
-        "Medium" => "badge-medium",
-        _ => "badge-low"
-    };
-
-    string StatusLabel(string status) => status switch
-    {
-        "Open" => "مفتوحة",
-        "InProgress" => "قيد المعالجة",
-        "Resolved" => "تم الحل",
-        "Reopened" => "أعيد فتحها",
-        "Closed" => "مغلقة",
-        _ => "مرفوضة"
-    };
-
-    string StatusBadgeClass(string status) => status switch
-    {
-        "Open" => "status-open",
-        "InProgress" => "status-inprogress",
-        "Resolved" => "status-resolved",
-        "Reopened" => "status-reopened",
-        "Closed" => "status-closed",
-        _ => "status-rejected"
-    };
+    string Pct(decimal v, int decimals) => Math.Round(v, decimals, MidpointRounding.AwayFromZero).ToString(decimals == 0 ? "0" : "0.0", inv);
 }
 
 @if (!Model.HasBranch)
 {
-    <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-10 text-center space-y-2">
-        <i data-lucide="store" class="w-8 h-8 mx-auto text-slate-600"></i>
-        <div class="text-sm font-bold text-white">لا يوجد فرع مرتبط بحسابك بعد</div>
-        <div class="text-xs text-slate-500">تواصل مع مدير الجودة لربط حسابك بفرع قبل ما تقدر تستخدم لوحة التحكم دي.</div>
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-10 text-center space-y-2">
+        <i data-lucide="store" class="w-8 h-8 mx-auto text-[rgb(var(--rgb-text-subtle))]"></i>
+        <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["لا يوجد فرع مرتبط بحسابك بعد"]</div>
+        <div class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["تواصل مع مدير الجودة لربط حسابك بفرع قبل ما تقدر تستخدم لوحة التحكم دي."]</div>
     </div>
 }
 else
 {
+    var rating = Model.LastScore is { } ls0 ? ScoreRating.Of(ls0, 0) : (ScoreRating?)null;
+    // 2026-10-02: «لوحة تحكم فرع X» / "X Branch Dashboard". The localized format is split at {0} so
+    // only the branch part (incl. «فرع»/"Branch", added by BranchDisplay) gets the accent color.
+    var titleParts = L["لوحة تحكم {0}"].Value.Split("{0}", 2);
+
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <h1 class="text-lg font-black text-white">لوحة تحكم <span class="text-emerald-400">@Model.BranchName</span></h1>
+        <h1 class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@titleParts[0]<span class="text-[rgb(var(--rgb-accent-text))]">@BranchDisplay.WithPrefix(Model.BranchName)</span>@(titleParts.Length > 1 ? titleParts[1] : "")</h1>
+        @if (Model.CanCreateTickets)
+        {
+            <a asp-controller="Tickets" asp-action="Create"
+               class="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition no-underline">
+                <i data-lucide="plus" class="w-4 h-4"></i> @L["تذكرة جديدة"]
+            </a>
+        }
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-            <div class="text-xs text-slate-400 font-medium">صحة الفرع</div>
-            @if (Model.BranchHealthScore.HasValue)
-            {
-                <div class="mt-1"><span class="score-badge @Model.HealthCssClass">@Model.BranchHealthScore%</span></div>
-            }
-            else
-            {
-                <div class="text-2xl font-black text-slate-600 mt-1">-</div>
-            }
-            <div class="text-[11px] text-slate-500 mt-2">متوسط آخر @Model.AuditsConsideredForHealth تدقيق@(Model.AuditsConsideredForHealth == 1 ? "" : "ات")</div>
-        </div>
-
-        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-            <div class="text-xs text-slate-400 font-medium">آخر تدقيق</div>
-            @if (Model.LastAuditScore.HasValue)
-            {
-                <div class="mt-1"><span class="score-badge @Model.LastAuditCssClass">@Model.LastAuditScore%</span></div>
-            }
-            else
-            {
-                <div class="text-2xl font-black text-slate-600 mt-1">-</div>
-            }
-            <div class="text-[11px] text-slate-500 mt-2 font-mono">@(Model.LastAuditDate.HasValue ? Model.LastAuditDate.Value.ToString("yyyy-MM-dd") : "لا يوجد تدقيق بعد")</div>
-        </div>
-
-        <a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@Model.BranchId"
-           class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-4 no-underline transition">
-            <div class="flex items-center justify-between">
-                <div class="text-xs text-slate-400 font-medium">قضايا مفتوحة</div>
-                <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400 transition"></i>
-            </div>
-            <div class="text-2xl font-black text-white mt-1 group-hover:text-emerald-400 transition">@Model.OpenTicketsCount</div>
-            <div class="text-[11px] text-slate-500 mt-2 flex items-center gap-1"><i data-lucide="ticket" class="w-3.5 h-3.5"></i> على فرعك</div>
-        </a>
-
-        <a asp-controller="Tickets" asp-action="Index"
-           class="group bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-4 no-underline transition">
-            <div class="flex items-center justify-between">
-                <div class="text-xs text-slate-400 font-medium">قضايا عالية الخطورة</div>
-                <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-slate-600 group-hover:text-emerald-400 transition"></i>
-            </div>
-            <div class="text-2xl font-black @(Model.HighSeverityOpenCount > 0 ? "text-red-400" : "text-white") mt-1">@Model.HighSeverityOpenCount</div>
-            <div class="text-[11px] @(Model.HighSeverityOpenCount > 0 ? "text-red-400" : "text-slate-500") mt-2 flex items-center gap-1"><i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i> تحتاج متابعة فورية</div>
-        </a>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-3">
-            <h2 class="text-sm font-bold text-white">أداء الفرع (سكور آخر @Model.PerformanceTrend.Count تدقيقات)</h2>
-            @if (Model.PerformanceTrend.Count >= 2)
-            {
-                <canvas id="performanceChart" height="180" role="img"
-                        aria-label="خط بياني لسكور التدقيق عبر آخر @Model.PerformanceTrend.Count زيارات"></canvas>
-            }
-            else
-            {
-                <div class="text-slate-500 text-xs text-center py-14">لا توجد بيانات كافية بعد — محتاجين تدقيقين على الأقل لرسم الاتجاه.</div>
-            }
-        </div>
-
-        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-3">
-            <h2 class="text-sm font-bold text-white">القضايا المفتوحة حسب الفئة</h2>
-            @if (Model.CategoryBreakdown.Any())
-            {
-                <div class="flex flex-col sm:flex-row items-center gap-4">
-                    <div class="w-40 h-40 shrink-0">
-                        <canvas id="categoryChart" role="img" aria-label="توزيع القضايا المفتوحة حسب الفئة"></canvas>
-                    </div>
-                    <ul class="text-xs text-slate-300 space-y-1.5 w-full">
-                        @for (var i = 0; i < Model.CategoryBreakdown.Count; i++)
+    <div class="bh-layout">
+        @* ---------------- hero row ----------------
+           2026-10-06: rendered by the shared Views/Shared/_HomeHeader.cshtml (extracted from this file; same markup,
+           same classes, same count-up spans), so every role home uses one header. *@
+        @{
+            Func<object?, IHtmlContent> greetLines = @<text><p class="text-xs bh-greet-muted">
+                        @if (Model.Rank is int rank)
                         {
-                            var c = Model.CategoryBreakdown[i];
-                            <li class="flex items-center justify-between gap-2">
-                                <span class="flex items-center gap-2">
-                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:@categoryColors[i % categoryColors.Length]"></span>
-                                    @c.Name
-                                </span>
-                                <span class="font-mono text-slate-400">@c.Count</span>
+                            @L["فرعك في المركز {0} من {1}", rank, Model.RankedBranches]
+                        }
+                        else
+                        {
+                            @L["لسه مفيش زيارات محتسبة لفرعك"]
+                        }
+                    </p>
+                    <p class="text-xs font-bold bh-greet-accent">
+                        @(Model.TodoTotal == 0 ? L["مفيش حاجة محتاجة تخلص النهارده"] : L["عندك {0} حاجات محتاجة تخلص النهارده", Model.TodoTotal])
+                    </p></text>;
+
+            var stats = new List<HomeHeaderStat>();
+
+            // آخر زيارة
+            if (Model.LastScore is { } lastScore)
+            {
+                Func<object?, IHtmlContent> v = @<text><span dir="ltr" class="inline-block" data-countup="@Pct(lastScore, 1)" data-decimals="1" data-suffix="%">@Pct(lastScore, 1)%</span></text>;
+                var stat = new HomeHeaderStat { Label = L["آخر زيارة"].Value, Value = v(null) };
+                if (Model.ScoreDelta is { } delta)
+                {
+                    Func<object?, IHtmlContent> h = @<text><span aria-hidden="true">@(delta > 0 ? "▲" : delta < 0 ? "▼" : "=")</span>
+                                @L["{0} عن اللي قبلها", Math.Abs(delta).ToString("0.0", inv)]</text>;
+                    stat.Hint = h(null);
+                    stat.HintClass = delta > 0 ? "text-[rgb(var(--rgb-success))]" : delta < 0 ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-muted))]";
+                }
+                else if (Model.LastAuditDate is { } lad)
+                {
+                    stat.Hint = HomeHeaderStat.Text(lad.ToString("d MMMM", culture));
+                    stat.HintClass = "text-[rgb(var(--rgb-text-faint))]";
+                }
+                stats.Add(stat);
+            }
+            else
+            {
+                stats.Add(new HomeHeaderStat
+                {
+                    Label = L["آخر زيارة"].Value, Value = HomeHeaderStat.Text("-"), ValueEmpty = true,
+                    Hint = HomeHeaderStat.Text(L["لا توجد زيارات"].Value), HintClass = "text-[rgb(var(--rgb-text-faint))]"
+                });
+            }
+
+            // تذاكر مفتوحة
+            Func<object?, IHtmlContent> openValue = @<text><span data-countup="@Model.OpenTicketsCount" data-decimals="0">@Model.OpenTicketsCount</span></text>;
+            stats.Add(new HomeHeaderStat
+            {
+                Label = L["تذاكر مفتوحة"].Value, Value = openValue(null), Href = Url.Action("Index", "Tickets", new { openOnly = "true" }),
+                Hint = HomeHeaderStat.Text(L["{0} متأخرة", Model.OverdueTicketsCount].Value),
+                HintClass = Model.OverdueTicketsCount > 0 ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-faint))]"
+            });
+
+            if (Model.Assessments is { } assess)
+            {
+                // 2026-10-02: «آخر امتحان» (docs/design/assessments/5-bm-home-card.png) takes the tasks tile's place
+                // for a branch manager; pending tasks stay in «مطلوب منك النهارده» and the sidebar badge.
+                if (assess.Last is { } lastExam)
+                {
+                    Func<object?, IHtmlContent> ev = @<text><span dir="ltr" class="inline-block" data-countup="@Pct(lastExam.ScorePercent, 0)" data-decimals="0" data-suffix="%">@Pct(lastExam.ScorePercent, 0)%</span></text>;
+                    stats.Add(new HomeHeaderStat
+                    {
+                        Label = L["آخر امتحان"].Value, Value = ev(null), Href = Url.Action("Index", "MyAssessments"),
+                        Hint = HomeHeaderStat.Text((lastExam.Passed ? L["ناجح ✓"] : L["راسب"]).Value),
+                        HintClass = lastExam.Passed ? "text-[rgb(var(--rgb-success))]" : "text-[rgb(var(--rgb-danger-text))]"
+                    });
+                }
+                else
+                {
+                    stats.Add(new HomeHeaderStat
+                    {
+                        Label = L["آخر امتحان"].Value, Value = HomeHeaderStat.Text("-"), ValueEmpty = true, Href = Url.Action("Index", "MyAssessments"),
+                        Hint = HomeHeaderStat.Text(L["لسه مفيش نتايج"].Value), HintClass = "text-[rgb(var(--rgb-text-faint))]"
+                    });
+                }
+            }
+            else
+            {
+                // مهام مطلوبة
+                Func<object?, IHtmlContent> tv = @<text><span data-countup="@Model.PendingTasksCount" data-decimals="0">@Model.PendingTasksCount</span></text>;
+                stats.Add(new HomeHeaderStat
+                {
+                    Label = L["مهام مطلوبة"].Value, Value = tv(null), Href = Url.Action("Index", "Tasks"),
+                    Hint = HomeHeaderStat.Text(L["{0} تستحق اليوم", Model.TasksDueTodayCount].Value),
+                    HintClass = Model.TasksDueTodayCount > 0 ? "text-[rgb(var(--rgb-warning-text))]" : "text-[rgb(var(--rgb-text-faint))]"
+                });
+            }
+
+            var hero = new HomeHeaderModel
+            {
+                Variant = HomeHeaderVariant.BranchHome,
+                AriaLabel = L["ملخص فرعك"].Value,
+                Greeting = (Model.IsMorning ? L["صباح الخير يا {0}", Model.FirstName] : L["مساء الخير يا {0}", Model.FirstName]).Value,
+                Lines = greetLines(null),
+                RingPercent = Model.LastScore is { } rs ? (double)rs : null,
+                RingToneVar = rating?.CssVar ?? "--rgb-text-faint",
+                RingValueText = Model.LastScore is { } shown ? Pct(shown, 0) + "%" : null,
+                RingEmptyText = L["لا توجد زيارات"].Value,
+                RingAriaLabel = Model.LastScore is { } lsA ? L["السكور {0}%", Pct(lsA, 0)].Value : L["لا توجد زيارات"].Value,
+                Stats = stats
+            };
+        }
+        <partial name="_HomeHeader" model="hero" />
+
+        @* ---------------- main column ---------------- *@
+        <div class="bh-main">
+            <section class="bh-card bh-todo" aria-labelledby="bh-todo-title">
+                <div class="bh-card-head">
+                    <h2 id="bh-todo-title" class="bh-card-title">
+                        <i data-lucide="flame" class="w-4 h-4 text-[rgb(var(--rgb-danger-text))]"></i>
+                        @L["مطلوب منك النهارده"]
+                        @if (Model.TodoTotal > 0)
+                        {
+                            <span class="bh-count">@Model.TodoTotal</span>
+                        }
+                    </h2>
+                    <a asp-controller="Tasks" asp-action="Index" class="bh-link">@L["كل المهام ←"]</a>
+                </div>
+
+                @if (Model.Todo.Count == 0)
+                {
+                    <div class="bh-empty">@L["مفيش حاجة مطلوبة منك النهارده 👌"]</div>
+                }
+                else
+                {
+                    <ul class="space-y-2.5">
+                        @for (var i = 0; i < Model.Todo.Count; i++)
+                        {
+                            var item = Model.Todo[i];
+                            <li class="bh-row" style="--i:@i; --tone: var(@item.ToneVar)">
+                                <span class="bh-row-icon" aria-hidden="true"><i data-lucide="@item.Icon" class="w-4 h-4"></i></span>
+                                <div class="min-w-0 flex-1">
+                                    <a href="@item.Url" class="bh-row-title">@item.Title</a>
+                                    <div class="bh-row-meta">
+                                        @if (item.Kind == BranchHomeTodoKind.ReopenedTicket)
+                                        {
+                                            <span class="text-[rgb(var(--rgb-danger-text))]">@L["رُفض الحل"]</span>
+                                            @if (!string.IsNullOrWhiteSpace(item.ReopenReason))
+                                            {
+                                                <span> — @L["السبب: «{0}»", item.ReopenReason]</span>
+                                            }
+                                            @if (item.Meta.Count > 0)
+                                            {
+                                                <span> · </span>
+                                            }
+                                        }
+                                        @for (var m = 0; m < item.Meta.Count; m++)
+                                        {
+                                            if (m > 0)
+                                            {
+                                                <span> · </span>
+                                            }
+                                            <span class="@((item.Kind == BranchHomeTodoKind.Assessment ? m == item.Meta.Count - 1 : m == 0) && item.IsLate && item.Kind != BranchHomeTodoKind.Task ? "text-[rgb(var(--rgb-danger-text))] font-bold" : null)">@item.Meta[m]</span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="shrink-0 bh-row-action">
+                                    @switch (item.Action)
+                                    {
+                                        case BranchHomeTodoAction.Resolve:
+                                            <button type="button" class="bh-btn bh-btn-primary" onclick="openResolveTicketModal(@item.Id)">
+                                                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                                                @(item.Kind == BranchHomeTodoKind.ReopenedTicket ? L["إعادة الرفع"] : L["رفع صور الإصلاح"])
+                                            </button>
+                                            break;
+                                        case BranchHomeTodoAction.StartExam:
+                                        case BranchHomeTodoAction.ContinueExam:
+                                            <a href="@item.Url" class="bh-btn bh-btn-primary no-underline">
+                                                <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+                                                @(item.Action == BranchHomeTodoAction.ContinueExam ? L["كمّل الامتحان"] : L["ابدأ الامتحان"])
+                                            </a>
+                                            break;
+                                        case BranchHomeTodoAction.Complete:
+                                            <form asp-controller="Tasks" asp-action="Complete" asp-route-id="@item.Id" method="post">
+                                                <input type="hidden" name="returnUrl" value="@currentUrl" />
+                                                <button type="submit" class="bh-btn bh-btn-ghost">
+                                                    <i data-lucide="check" class="w-3.5 h-3.5"></i> @L["تم التنفيذ"]
+                                                </button>
+                                            </form>
+                                            break;
+                                        default:
+                                            <a href="@item.Url" class="bh-btn bh-btn-primary no-underline">
+                                                <i data-lucide="eye" class="w-3.5 h-3.5"></i> @L["عرض"]
+                                            </a>
+                                            break;
+                                    }
+                                </div>
                             </li>
                         }
                     </ul>
+                    @if (Model.TodoTotal > Model.Todo.Count)
+                    {
+                        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-2">@L["و{0} كمان في صفحة المهام", Model.TodoTotal - Model.Todo.Count]</div>
+                    }
+                }
+
+                <div class="bh-progress-row">
+                    <div class="bh-progress" role="progressbar" aria-valuemin="0" aria-valuemax="@Model.WeekTotal" aria-valuenow="@Model.WeekDone"
+                         aria-label="@L["خلّصت {0} من {1} الأسبوع ده", Model.WeekDone, Model.WeekTotal]">
+                        <span style="width: @Model.WeekPercent.ToString(inv)%"></span>
+                    </div>
+                    <span class="text-[11px] text-[rgb(var(--rgb-text-muted))] shrink-0">@L["خلّصت {0} من {1} الأسبوع ده", Model.WeekDone, Model.WeekTotal]</span>
                 </div>
-            }
-            else
+            </section>
+
+            <section class="bh-card bh-recur" aria-labelledby="bh-recur-title">
+                <div class="bh-card-head">
+                    <h2 id="bh-recur-title" class="bh-card-title">
+                        <i data-lucide="repeat" class="w-4 h-4 text-[rgb(var(--rgb-warning-text))]"></i>
+                        @L["بنود بتتكرر في فرعك"]
+                    </h2>
+                    @if (Model.AuditHistoryUrl is not null)
+                    {
+                        <a href="@Model.AuditHistoryUrl" class="bh-link">@L["كل الزيارات ←"]</a>
+                    }
+                </div>
+
+                @if (Model.RecurringItems.Count == 0)
+                {
+                    <div class="bh-empty">@(Model.RecentAuditsCount == 0 ? L["لا توجد زيارات محتسبة لفرعك بعد."] : L["مفيش بنود اتكررت في آخر الزيارات 👏"])</div>
+                }
+                else
+                {
+                    <ul class="divide-y divide-dashed divide-[rgb(var(--rgb-border-strong))]">
+                        @foreach (var r in Model.RecurringItems)
+                        {
+                            var tone = r.FailedCount >= 4 ? "--rgb-danger" : "--rgb-warning";
+                            <li class="bh-recur-row" style="--tone: var(@tone)">
+                                <span class="bh-ref" dir="ltr">@r.Reference</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] break-words">@r.Text</div>
+                                    <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] mt-0.5">@L["{0} من آخر {1} زيارات", r.FailedCount, Model.RecentAuditsCount]</div>
+                                    @if (r.NextSeverity is { } next)
+                                    {
+                                        <div class="text-[11px] font-bold text-[rgb(var(--rgb-danger-text))] mt-1 flex items-center gap-1">
+                                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                                            @L["التكرار الجاي = {0}", BranchHomeService.SeverityText(next)]
+                                        </div>
+                                    }
+                                </div>
+                                <div class="bh-dots" role="img" aria-label="@L["فشل في {0} من آخر {1} زيارات (الأحدث أولاً)", r.FailedCount, Model.RecentAuditsCount]">
+                                    @foreach (var failed in r.Dots)
+                                    {
+                                        <span class="@(failed ? "on" : null)"></span>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+
+        @* ---------------- side column ---------------- *@
+        <div class="bh-side">
+            @if (Model.Assessments is { } card)
             {
-                <div class="text-slate-500 text-xs text-center py-14">لا توجد قضايا مفتوحة حاليًا — أحسن حال ممكن يكون فرعك فيه!</div>
+                <partial name="_MyAssessmentsCard" model="card" />
             }
-        </div>
-    </div>
+            <section class="bh-card bh-cats" aria-labelledby="bh-cats-title">
+                <div class="bh-card-head">
+                    <h2 id="bh-cats-title" class="bh-card-title">
+                        <i data-lucide="chart-line" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i>
+                        @L["أداء التصنيفات · آخر زيارة"]
+                    </h2>
+                </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-                <h2 class="text-sm font-bold text-white">أحدث التذاكر</h2>
-                <a asp-controller="Tickets" asp-action="Index" class="text-xs text-emerald-400 hover:text-emerald-300 no-underline hover:underline">عرض الكل</a>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-xs text-slate-300">
-                    <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
-                        <tr>
-                            <th class="p-3.5 text-start">النوع</th>
-                            <th class="p-3.5 text-start">الخطورة</th>
-                            <th class="p-3.5 text-start">الحالة</th>
-                            <th class="p-3.5 text-start">تاريخ الفتح</th>
-                            <th class="p-3.5 text-start">التفاصيل</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800">
-                        @foreach (var t in Model.RecentTickets)
+                @if (Model.Categories.Count == 0)
+                {
+                    <div class="bh-empty">@L["لا توجد زيارات محتسبة لفرعك بعد."]</div>
+                }
+                else
+                {
+                    <ul class="space-y-3.5">
+                        @for (var c = 0; c < Model.Categories.Count; c++)
                         {
-                            <tr class="hover:bg-slate-900/50 transition">
-                                <td class="p-3.5 font-semibold text-white">@t.TicketTypeName</td>
-                                <td class="p-3.5"><span class="badge-severity @SeverityBadgeClass(t.Severity)">@SeverityLabel(t.Severity)</span></td>
-                                <td class="p-3.5"><span class="badge-status @StatusBadgeClass(t.Status)">@StatusLabel(t.Status)</span></td>
-                                <td class="p-3.5 text-slate-400 font-mono">@t.CreatedAt.ToString("yyyy-MM-dd")</td>
-                                <td class="p-3.5">
-                                    <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
-                                       class="text-emerald-400 hover:text-emerald-300 no-underline hover:underline inline-flex items-center gap-1">
-                                        <i data-lucide="file-text" class="w-3.5 h-3.5"></i> عرض
+                            var cat = Model.Categories[c];
+                            <li style="--i:@c; --st: var(@cat.Rating.CssVar)">
+                                <div class="flex items-center justify-between gap-2 text-xs">
+                                    <span class="font-semibold text-[rgb(var(--rgb-text-secondary))] min-w-0 truncate">@cat.Name</span>
+                                    <span class="flex items-center gap-2 shrink-0">
+                                        <span class="font-black text-[rgb(var(--st))]" dir="ltr">@Pct(cat.Score, 0)%</span>
+                                        @if (cat.Delta is { } d)
+                                        {
+                                            <span class="bh-delta @(d > 0 ? "up" : d < 0 ? "down" : null)" dir="ltr"
+                                                  title="@L["عن الزيارة السابقة"]">@(d > 0 ? "▲" : d < 0 ? "▼" : "=")@(d != 0 ? " " + Math.Abs(d).ToString("0.#", inv) : "")</span>
+                                        }
+                                    </span>
+                                </div>
+                                <div class="bh-bar mt-1.5"><span style="width: @Math.Clamp(cat.Score, 0, 100).ToString("0.#", inv)%"></span></div>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (Model.ShowNextVisit)
+                {
+                    <div class="bh-next">
+                        <span class="bh-row-icon" style="--tone: var(--rgb-info)" aria-hidden="true"><i data-lucide="calendar" class="w-4 h-4"></i></span>
+                        @if (Model.NextVisitDate is { } nv)
+                        {
+                            var inDays = nv.DayNumber - AppClock.Today.DayNumber;
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["الزيارة القادمة · {0}", nv.ToString("d MMMM", culture)]</div>
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] mt-0.5">
+                                    @(inDays == 0 ? L["النهارده"] : inDays == 1 ? L["بكرة"] : L["بعد {0} أيام", inDays])
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["لا توجد زيارة قادمة مجدولة لفرعك."]</div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="bh-card bh-contacts" aria-labelledby="bh-contacts-title">
+                <div class="bh-card-head">
+                    <h2 id="bh-contacts-title" class="bh-card-title">
+                        <i data-lucide="phone" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i>
+                        @L["تواصل سريع"]
+                    </h2>
+                </div>
+                @if (Model.Contacts.Count == 0)
+                {
+                    <div class="bh-empty">@L["لا توجد جهات تواصل حالياً."]</div>
+                }
+                else
+                {
+                    <ul class="space-y-2.5">
+                        @foreach (var contact in Model.Contacts)
+                        {
+                            <li class="bh-contact" style="--tone: var(@contact.ToneVar)">
+                                <span class="bh-avatar" aria-hidden="true">@Initials(contact.Name)</span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@contact.Name</div>
+                                    <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] mt-0.5">@contact.Subtitle</div>
+                                </div>
+                                @if (contact.WhatsApp is not null)
+                                {
+                                    <a href="@contact.WhatsApp" target="_blank" rel="noopener noreferrer" class="bm-call bm-call-wa" title="@L["واتساب"]" aria-label="@L["واتساب {0}", contact.Name]">
+                                        <partial name="_WhatsAppIcon" />
                                     </a>
-                                </td>
-                            </tr>
+                                }
+                                @if (contact.Tel is not null)
+                                {
+                                    <a href="@contact.Tel" class="bm-call" title="@L["اتصال"]" aria-label="@L["اتصال بـ {0}", contact.Name]">
+                                        <i data-lucide="phone" class="w-4 h-4"></i>
+                                    </a>
+                                }
+                            </li>
                         }
-                        @if (!Model.RecentTickets.Any())
-                        {
-                            <tr><td colspan="5" class="p-6 text-center text-slate-500">لا توجد تذاكر لفرعك حتى الآن.</td></tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-2.5">
-            <h2 class="text-sm font-bold text-white mb-1">إجراءات سريعة</h2>
-            <a asp-controller="Tickets" asp-action="Create"
-               class="flex items-center gap-2 text-xs font-bold px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition no-underline">
-                <i data-lucide="plus-circle" class="w-4 h-4"></i> إنشاء قضية جديدة
-            </a>
-            <a asp-controller="Tickets" asp-action="Index"
-               class="flex items-center gap-2 text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800 transition no-underline">
-                <i data-lucide="list" class="w-4 h-4"></i> عرض كل التذاكر
-            </a>
+                    </ul>
+                }
+            </section>
         </div>
     </div>
+
+    @if (Model.NeedsResolveModal)
+    {
+        @* The existing resolve flow (TicketsController.Resolve); it redirects back here (Referer). *@
+        <partial name="~/Views/Tickets/_CloseTicketModal.cshtml" />
+    }
 }
 
 @section Scripts {
-    @if (showPerfChart || showCatChart)
+    @if (Model.HasBranch)
     {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
         <script>
             (function () {
-                var mutedText = '#94a3b8';   // نفس لون text-slate-400 المستخدم في باقي الصفحة
-                var gridColor = 'rgba(148, 163, 184, .12)';
-
-                // كل الأرقام جاهزة كـ JSON من الـ @@{ } فوق — هنا بس بنستهلكها. العنصر (canvas)
-                // مش موجود إلا لو فيه بيانات كفاية له، فالـ if(...) دول بيتأكدوا إنه موجود قبل الرسم
-                // بدل ما نعتمد على شرط Razor تاني جوه الـ script.
-                var perfCtx = document.getElementById('performanceChart');
-                if (perfCtx) {
-                    new Chart(perfCtx, {
-                        type: 'line',
-                        data: {
-                            labels: @Html.Raw(perfLabelsJson),
-                            datasets: [{
-                                label: 'سكور التدقيق',
-                                data: @Html.Raw(perfDataJson),
-                                borderColor: '#34d399',
-                                backgroundColor: 'rgba(52, 211, 153, .12)',
-                                borderWidth: 2,
-                                pointRadius: 3,
-                                pointBackgroundColor: '#34d399',
-                                tension: 0.3,
-                                fill: true
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            plugins: { legend: { display: false } },
-                            scales: {
-                                y: { min: 0, max: 100, ticks: { color: mutedText, stepSize: 25 }, grid: { color: gridColor } },
-                                x: { ticks: { color: mutedText }, grid: { display: false } }
-                            }
-                        }
-                    });
-                }
-
-                var catCtx = document.getElementById('categoryChart');
-                if (catCtx) {
-                    new Chart(catCtx, {
-                        type: 'doughnut',
-                        data: {
-                            labels: @Html.Raw(catLabelsJson),
-                            datasets: [{
-                                data: @Html.Raw(catDataJson),
-                                backgroundColor: @Html.Raw(catColorsJson),
-                                borderColor: '#0f172a',
-                                borderWidth: 2
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: true,
-                            cutout: '65%',
-                            plugins: { legend: { display: false } }
-                        }
-                    });
-                }
+                // ---- KPI count-up (the final value is already in the HTML; this only animates it) ----
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                document.querySelectorAll('.bh-layout [data-countup]').forEach(function (el) {
+                    var target = parseFloat(el.dataset.countup), decimals = +el.dataset.decimals, suffix = el.dataset.suffix || '';
+                    if (!(target > 0)) return;
+                    var start = null, duration = 900;
+                    function frame(t) {
+                        if (start === null) start = t;
+                        var k = Math.min((t - start) / duration, 1), eased = 1 - Math.pow(1 - k, 3);
+                        el.textContent = (target * eased).toFixed(decimals) + suffix;
+                        if (k < 1) requestAnimationFrame(frame);
+                    }
+                    el.textContent = (0).toFixed(decimals) + suffix;
+                    requestAnimationFrame(frame);
+                });
             })();
         </script>
+        @if (Model.NeedsResolveModal)
+        {
+            <script>
+                // Same open/close helpers as Tickets/Index (the popup partial expects them on the page).
+                function openResolveTicketModal(ticketId) {
+                    var form = document.getElementById('resolve-ticket-form');
+                    if (form) form.reset();
+                    if (typeof toggleResolveInvoiceSection === 'function') toggleResolveInvoiceSection();
+                    document.getElementById('resolve-ticket-id-input').value = ticketId;
+                    var overlay = document.getElementById('resolve-ticket-overlay');
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                }
+                function closeResolveTicketModal() {
+                    var overlay = document.getElementById('resolve-ticket-overlay');
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
+                }
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') closeResolveTicketModal();
+                });
+            </script>
+        }
     }
 }

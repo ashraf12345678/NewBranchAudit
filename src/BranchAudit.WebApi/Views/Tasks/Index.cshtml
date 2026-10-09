@@ -1,0 +1,98 @@
+@model MyWorkViewModel
+@{
+    ViewData["Title"] = L["مهامي"].Value;
+}
+
+@* 2026-09-26: unified work inbox — pending tasks + active tickets you handle + your upcoming
+   visits, soonest first (MyWorkService). Each row links to that item's existing page. *@
+@if (Model.ShowSentTab)
+{
+    <partial name="_TasksTabs" model="@("mine")" />
+}
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+    <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+            <i data-lucide="list-todo" class="w-6 h-6"></i>
+        </div>
+        <div>
+            <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["مهامي"]</h1>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">
+                @* 2026-10-07: the MaintenanceManager has no tickets (or visits) — no "0 تذكرة" in its summary. *@
+                @if (User.IsInRole("MaintenanceManager"))
+                {
+                    @L["{0} مهمة — مرتبة حسب الأقرب موعدًا", Model.TaskCount]
+                }
+                else if (Model.AssessmentCount > 0)
+                {
+                    @L["{0} مهمة · {1} تذكرة · {2} زيارة · {3} امتحان — مرتبة حسب الأقرب موعدًا", Model.TaskCount, Model.TicketCount, Model.VisitCount, Model.AssessmentCount]
+                }
+                else
+                {
+                    @L["{0} مهمة · {1} تذكرة · {2} زيارة — مرتبة حسب الأقرب موعدًا", Model.TaskCount, Model.TicketCount, Model.VisitCount]
+                }
+            </p>
+        </div>
+    </div>
+    @if (Model.CanCreateTasks)
+    {
+        <a asp-controller="Tasks" asp-action="Create"
+           class="inline-flex items-center justify-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+            <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
+        </a>
+    }
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-10 text-center">
+        <i data-lucide="check-circle-2" class="w-10 h-10 mx-auto text-[rgb(var(--rgb-accent-text))]"></i>
+        <p class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] mt-3">@L["مفيش حاجة مطلوبة منك دلوقتي"]</p>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["المهام والتذاكر والزيارات اللي تخصك هتظهر هنا."]</p>
+    </div>
+}
+else
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl divide-y divide-[rgb(var(--rgb-border))] overflow-hidden">
+        @foreach (var item in Model.Items)
+        {
+            var typeClass = item.Type switch
+            {
+                BranchAudit.Domain.Enums.NotificationEntityType.Task => "bg-sky-500/15 text-sky-500 border-sky-500/30",
+                BranchAudit.Domain.Enums.NotificationEntityType.Ticket => "bg-amber-500/15 text-amber-500 border-amber-500/30",
+                BranchAudit.Domain.Enums.NotificationEntityType.AssessmentAssignment => "bg-violet-500/15 text-violet-500 border-violet-500/30",
+                _ => "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
+            };
+            <a href="@item.Url" class="flex items-start gap-3 p-4 hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">
+                <span class="shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border @typeClass">
+                    <i data-lucide="@item.TypeIcon" class="w-3.5 h-3.5"></i>@item.TypeLabel
+                </span>
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@item.Title</div>
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
+                    {
+                        <div class="text-xs text-[rgb(var(--rgb-text-secondary))] mt-0.5 line-clamp-2">@item.Description</div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(item.Meta))
+                    {
+                        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@item.Meta</div>
+                    }
+                </div>
+                <div class="shrink-0 text-end">
+                    @if (item.DueDate.HasValue)
+                    {
+                        <div class="text-xs font-bold @(item.IsOverdue ? "text-[rgb(var(--rgb-danger-text))]" : item.IsToday ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-text-primary))]")" dir="ltr">
+                            @item.DueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                        </div>
+                        <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">
+                            @(item.IsOverdue ? L["متأخرة"] : item.IsToday ? L["اليوم"] : L["الموعد"])
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">@L["بدون موعد"]</div>
+                    }
+                </div>
+            </a>
+        }
+    </div>
+}

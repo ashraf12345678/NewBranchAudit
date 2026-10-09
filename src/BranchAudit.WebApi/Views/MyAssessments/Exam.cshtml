@@ -1,0 +1,292 @@
+@model ExamViewModel
+@using BranchAudit.Application.Assessments
+@using BranchAudit.Domain.Enums
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@*
+    2026-10-02: taking an exam, full screen (docs/design/assessments/6-taking-exam.png). Also the builder's
+    «معاينة كمدير فرع» and the editor's «معاينة» (Model.IsPreview: nothing is saved, no submit).
+    v2 (same day, docs/design/assessments/question-types/1–5): questions grouped by SECTION, each question =
+    stem + parts — option cards (single / multiple), صح/خطأ buttons, a true/false statement list, a numeric
+    input with unit (+ a client-only scratch calculator, never sent), a written answer with word count, a
+    choice + justification row, and composite cases with a part block per part. Red-line questions carry
+    the badge + the warning strip (the taker sees the flag, never the answer).
+    SECURITY: rendered only from ExamViewModel, which carries no answer key (no IsCorrect, numeric answer,
+    tolerance, rubric or model answer). Grading and the deadline are server-side; the timer here is display
+    + "submit when it hits 0" only (the server also auto-submits a late attempt on its own). Every change is
+    POSTed (one part per request, anti-forgery header); failed saves are queued in localStorage and retried.
+*@
+@{
+    Layout = "_ExamLayout";
+    ViewData["Title"] = Model.ExamName;
+    var total = Model.Questions.Count;
+    var current = Math.Clamp(Model.CurrentIndex, 0, Math.Max(0, total - 1));
+    var answered = Model.Questions.Count(q => q.IsAnswered);
+    var tokens = Model.IsPreview ? null : Antiforgery.GetAndStoreTokens(Context);
+    var pieces = new List<string?> { Model.TakerName, Model.BranchName };
+    if (Model.MaxPoints > 0) pieces.Add(L["{0} درجة", AssessmentLabels.Points(Model.MaxPoints)].Value);
+    if (Model.PassingPercent > 0) pieces.Add(L["النجاح {0}%", Model.PassingPercent].Value);
+    if (Model.MaxAttempts > 1) pieces.Add(L["المحاولة {0} من {1}", Model.AttemptNumber, Model.MaxAttempts].Value);
+    var subtitle = string.Join(" · ", pieces.Where(s => !string.IsNullOrEmpty(s)));
+    var showSections = Model.Sections.Count > 1 || Model.Sections.Any(s => !string.IsNullOrWhiteSpace(s.Name));
+
+    string KindVar(AssessmentQuestionKind k) => AssessmentLabels.KindVar(k);
+}
+
+<div class="as-ex" data-exam
+     data-preview="@(Model.IsPreview ? "1" : "0")"
+     data-attempt="@Model.AttemptId"
+     data-remaining="@(Model.RemainingSeconds?.ToString() ?? "")"
+     data-save-url="@(Model.IsPreview ? "" : Url.Action("SaveAnswer", "MyAssessments", new { id = Model.AttemptId }))"
+     data-status-url="@(Model.IsPreview ? "" : Url.Action("Status", "MyAssessments", new { id = Model.AttemptId }))"
+     data-token="@tokens?.RequestToken">
+
+    @* ---------------- top bar ---------------- *@
+    <header class="as-ex-bar">
+        <div class="flex items-center gap-3 min-w-0">
+            <span class="as-ex-logo" aria-hidden="true"><i data-lucide="graduation-cap" class="w-5 h-5"></i></span>
+            <div class="min-w-0">
+                <div class="text-sm sm:text-base font-black truncate">@Model.ExamName</div>
+                <div class="text-[11px] sm:text-xs text-[rgb(var(--rgb-text-muted))] truncate">@subtitle</div>
+            </div>
+        </div>
+        @if (Model.RemainingSeconds.HasValue)
+        {
+            <div class="as-ex-timer" data-timer role="timer" aria-live="off" aria-label="@L["الوقت المتبقي"]">
+                <i data-lucide="timer" class="w-4 h-4"></i><span dir="ltr" data-timer-text>--:--</span>
+            </div>
+        }
+        else
+        {
+            <div class="as-ex-timer muted"><i data-lucide="infinity" class="w-4 h-4"></i><span>@L["بدون حد للوقت"]</span></div>
+        }
+        @if (Model.IsPreview)
+        {
+            <button type="button" class="bh-btn bh-btn-ghost" onclick="window.close()"><i data-lucide="x" class="w-4 h-4"></i> @L["قفل المعاينة"]</button>
+        }
+        else
+        {
+            <button type="button" class="bh-btn bh-btn-ghost" data-submit-open><i data-lucide="send" class="w-4 h-4"></i> <span class="hidden sm:inline">@L["تسليم الاختبار"]</span><span class="sm:hidden">@L["تسليم"]</span></button>
+        }
+    </header>
+    <div class="as-ex-progress" role="progressbar" aria-label="@L["الأسئلة المجاوبة"]" aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@answered">
+        <span data-progress style="width: @(total == 0 ? 0 : answered * 100 / total)%"></span>
+    </div>
+
+    @if (Model.IsPreview)
+    {
+        <div class="as-ex-banner">✦ @L["معاينة كمدير فرع — مفيش أي حاجة بتتحفظ، والإجابات الصحيحة مش موجودة في الصفحة."]</div>
+    }
+
+    @if (total == 0)
+    {
+        <main class="as-ex-main"><div class="bh-card bh-empty">@L["مفيش أسئلة متاحة في الامتحان ده."]</div></main>
+    }
+    else
+    {
+        <main class="as-ex-main">
+            @* ---------------- question card ---------------- *@
+            <section class="as-ex-card" aria-live="polite">
+                @for (var i = 0; i < total; i++)
+                {
+                    var q = Model.Questions[i];
+                    var tfSet = q.Kind == AssessmentQuestionKind.TrueFalseSet;
+                    var composite = q.Parts.Count > 1 && !tfSet;
+                    <article class="as-ex-q" data-q="@i" data-qid="@q.Id" data-flag="@(q.IsFlagged ? "1" : "0")" data-redline="@(q.HasRedLine ? "1" : "0")" hidden="@(i != current)" aria-labelledby="as-ex-qt-@i">
+                        @if (showSections)
+                        {
+                            <span class="as-ex-section"><i data-lucide="layers" class="w-4 h-4"></i> @L["القسم {0}: {1}", q.SectionIndex + 1, q.SectionName]</span>
+                        }
+                        <div class="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[rgb(var(--rgb-text-muted))] mt-3">
+                            <span class="flex flex-wrap items-center gap-2">
+                                <span>@L["سؤال"] <b class="text-[rgb(var(--rgb-accent-text))]">@(i + 1)</b> @L["من {0}", total]</span>
+                                <span class="as-badge" style="--tone: var(@KindVar(q.Kind))">@AssessmentLabels.Kind(q.Kind)</span>
+                                @if (q.HasRedLine)
+                                {
+                                    <span class="as-badge" style="--tone: var(--rgb-danger)"><i data-lucide="siren" class="w-3.5 h-3.5"></i> @L["خط أحمر"]</span>
+                                }
+                            </span>
+                            <span class="flex items-center gap-2">
+                                <button type="button" class="as-ex-flag @(q.IsFlagged ? "on" : null)" data-flag-btn aria-pressed="@(q.IsFlagged ? "true" : "false")">
+                                    <i data-lucide="flag" class="w-4 h-4"></i> @L["علّم للمراجعة"]
+                                </button>
+                                <span class="as-ex-points">@AssessmentLabels.PointsText(q.Points)</span>
+                            </span>
+                        </div>
+
+                        @if (q.HasRedLine)
+                        {
+                            <div class="as-ex-redline" role="note">
+                                <div class="flex items-center gap-2 font-black"><i data-lucide="siren" class="w-4 h-4"></i> @L["سؤال خط أحمر"]</div>
+                                <p class="text-xs mt-1 opacity-90">@L["الإجابة الغلط هنا معناها عدم اجتياز قسم «{0}» حتى لو باقي الدرجات كويسة.", q.SectionName]</p>
+                            </div>
+                        }
+
+                        @if (composite)
+                        {
+                            <div class="as-ex-scenario @(q.HasRedLine ? "danger" : null)">
+                                <div class="flex items-center gap-2 text-sm font-black mb-2"><i data-lucide="clipboard-list" class="w-4 h-4"></i> @L["الموقف"]</div>
+                                <h1 id="as-ex-qt-@i" class="as-ex-stem">@q.Stem</h1>
+                            </div>
+                        }
+                        else
+                        {
+                            <h1 id="as-ex-qt-@i" class="as-ex-qtext">@q.Stem</h1>
+                        }
+                        @if (q.ImageUrl is not null)
+                        {
+                            <img src="@q.ImageUrl" alt="@L["صورة السؤال"]" class="as-ex-img" loading="lazy" data-lightbox data-lightbox-caption="@q.Stem" tabindex="0" role="button" />
+                        }
+
+                        @if (tfSet)
+                        {
+                            <ol class="space-y-3">
+                                @for (var p = 0; p < q.Parts.Count; p++)
+                                {
+                                    var part = q.Parts[p];
+                                    <li class="as-ex-stmt" data-part="@part.Id" data-type="@part.Type">
+                                        <span class="as-ex-stmt-num">@(p + 1)</span>
+                                        <span class="flex-1 font-semibold leading-relaxed">@part.Prompt</span>
+                                        <partial name="_ExamTrueFalse" model="part" />
+                                    </li>
+                                }
+                            </ol>
+                            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-3">@L["كل عبارة ليها درجتها — ممكن تاخد جزء من درجة السؤال"]</p>
+                        }
+                        else if (composite)
+                        {
+                            <div class="space-y-4">
+                                @foreach (var part in q.Parts)
+                                {
+                                    <div class="as-ex-part @(part.IsRedLine ? "danger" : null)" data-part="@part.Id" data-type="@part.Type">
+                                        <div class="flex items-start justify-between gap-3 mb-3">
+                                            <div class="flex items-start gap-2 min-w-0">
+                                                <span class="as-ex-label">@part.Label</span>
+                                                <span class="font-black leading-relaxed text-[rgb(var(--rgb-text-heading))] whitespace-pre-line">@part.Prompt</span>
+                                            </div>
+                                            <span class="flex items-center gap-1.5 shrink-0">
+                                                @if (part.IsRedLine) { <i data-lucide="siren" class="w-4 h-4 text-[rgb(var(--rgb-danger-text))]" aria-label="@L["خط أحمر"]"></i> }
+                                                <span class="as-ex-points small" dir="ltr">@AssessmentLabels.Points(part.Points)</span>
+                                            </span>
+                                        </div>
+                                        <partial name="_ExamPartInput" model="part" />
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            var only = q.Parts[0];
+                            <div data-part="@only.Id" data-type="@only.Type">
+                                @if (!string.IsNullOrWhiteSpace(only.Prompt) && only.Type is not (AssessmentPartType.Written or AssessmentPartType.ChoiceWithJustification))
+                                {
+                                    <p class="text-sm font-bold text-[rgb(var(--rgb-text-secondary))] -mt-2 mb-4 whitespace-pre-line">@only.Prompt</p>
+                                }
+                                <partial name="_ExamPartInput" model="only" />
+                            </div>
+                        }
+
+                        @if (q.Parts.Any(p => p.Type == AssessmentPartType.Numeric))
+                        {
+                            <div class="as-ex-calc" data-calc>
+                                <label class="flex items-center gap-2 text-xs font-bold text-[rgb(var(--rgb-text-muted))] shrink-0"><i data-lucide="calculator" class="w-4 h-4"></i> @L["آلة حاسبة مساعدة"]</label>
+                                <input type="text" inputmode="decimal" autocomplete="off" dir="ltr" class="as-ex-calc-input" data-calc-input
+                                       placeholder="@L["اكتب العملية هنا... (اختياري) — مش بتتحسب في الدرجة"]" aria-label="@L["آلة حاسبة مساعدة — مش بتتحفظ ولا بتتحسب في الدرجة"]" />
+                                <output class="text-sm font-black text-[rgb(var(--rgb-accent-text))]" dir="ltr" data-calc-out></output>
+                            </div>
+                        }
+                    </article>
+                }
+
+                <div class="as-ex-nav">
+                    <button type="button" class="bh-btn bh-btn-ghost as-ex-navbtn" data-prev><i data-lucide="chevron-right" class="w-4 h-4 flip-ltr"></i> @L["السابق"]</button>
+                    <span class="as-ex-saved" data-save-state>
+                        @if (!Model.IsPreview)
+                        {
+                            <i data-lucide="cloud" class="w-4 h-4"></i><span data-save-text>@L["إجاباتك بتتحفظ تلقائيًا"]</span>
+                        }
+                    </span>
+                    <button type="button" class="bh-btn bh-btn-primary as-ex-navbtn" data-next>@L["التالي"] <i data-lucide="chevron-left" class="w-4 h-4 flip-ltr"></i></button>
+                </div>
+            </section>
+
+            @* ---------------- navigator, grouped by section (bottom sheet on phones) ---------------- *@
+            <aside class="as-ex-side" data-sheet aria-labelledby="as-ex-nav-title">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 id="as-ex-nav-title" class="text-sm font-black">@(showSections ? L["الأسئلة حسب القسم"] : L["الأسئلة"])</h2>
+                    <button type="button" class="as-icon-btn lg:hidden" data-sheet-close aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                @for (var s = 0; s < Math.Max(1, Model.Sections.Count); s++)
+                {
+                    var inSection = Model.Questions.Select((q, i) => (q, i)).Where(x => Model.Sections.Count == 0 || x.q.SectionIndex == s).ToList();
+                    if (inSection.Count == 0) { continue; }
+                    @if (showSections)
+                    {
+                        <div class="text-xs font-bold text-[rgb(var(--rgb-text-muted))] mt-3 mb-2">@(s + 1). @Model.Sections[s].Name</div>
+                    }
+                    <div class="as-ex-grid">
+                        @foreach (var (q, i) in inSection)
+                        {
+                            <button type="button" class="as-ex-cell @(q.IsAnswered ? "answered" : q.IsPartlyAnswered ? "partial" : null) @(q.IsFlagged ? "flagged" : null) @(i == current ? "current" : null) @(q.HasRedLine ? "redline" : null)"
+                                    data-goto="@i" aria-label="@L["سؤال {0}", i + 1]@(q.HasRedLine ? " — " + L["خط أحمر"].Value : "")">@(i + 1)</button>
+                        }
+                    </div>
+                }
+                <ul class="mt-4 space-y-2 text-xs text-[rgb(var(--rgb-text-muted))]">
+                    <li class="flex items-center gap-2"><span class="as-ex-key answered"></span>@L["اتجاوب"] (<span data-count="answered">@answered</span>)</li>
+                    <li class="flex items-center gap-2"><span class="as-ex-key flagged"></span>@L["معلّم للمراجعة"] (<span data-count="flagged">@Model.Questions.Count(q => q.IsFlagged)</span>)</li>
+                    @if (Model.Questions.Any(q => q.HasRedLine))
+                    {
+                        <li class="flex items-center gap-2"><span class="as-ex-key redline"></span>@L["سؤال خط أحمر"]</li>
+                    }
+                    <li class="flex items-center gap-2"><span class="as-ex-key"></span>@L["لسه"] (<span data-count="left">@(total - answered)</span>)</li>
+                </ul>
+                <p class="mt-4 rounded-xl bg-[rgb(var(--rgb-surface-2)/60%)] p-3 text-xs leading-relaxed text-[rgb(var(--rgb-text-muted))]">
+                    @(Model.RemainingSeconds.HasValue ? L["الامتحان بيتسلّم تلقائيًا لما الوقت يخلص. لو النت قطع، كمّل من نفس المكان."] : L["لو النت قطع، كمّل من نفس المكان — إجاباتك محفوظة."])
+                </p>
+            </aside>
+        </main>
+
+        <button type="button" class="as-ex-sheet-btn lg:hidden" data-sheet-open>
+            <i data-lucide="layout-grid" class="w-4 h-4"></i> @L["الأسئلة"] <span dir="ltr"><span data-count="answered">@answered</span>/@total</span>
+        </button>
+        <div class="as-ex-backdrop" data-sheet-backdrop hidden></div>
+    }
+</div>
+
+@if (!Model.IsPreview)
+{
+    <form id="as-ex-submit" method="post" action="@Url.Action("Submit", "MyAssessments", new { id = Model.AttemptId })">
+        <input type="hidden" name="__RequestVerificationToken" value="@tokens!.RequestToken" />
+        <input type="hidden" name="auto" value="false" data-auto />
+    </form>
+
+    <div class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/65%)] backdrop-blur-sm z-50 hidden items-center justify-center p-4" data-submit-dialog>
+        <div role="dialog" aria-modal="true" aria-labelledby="as-ex-sub-title" class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border-strong))] rounded-2xl p-6 w-full max-w-sm space-y-4 text-center">
+            <span class="w-12 h-12 mx-auto rounded-2xl inline-flex items-center justify-center bg-[rgb(var(--rgb-accent)/14%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="send" class="w-5 h-5"></i></span>
+            <h2 id="as-ex-sub-title" class="text-lg font-black">@L["تسليم الاختبار؟"]</h2>
+            <p class="text-sm text-[rgb(var(--rgb-text-muted))]" data-submit-text></p>
+            <div class="flex gap-2">
+                <button type="button" class="bh-btn bh-btn-primary flex-1 justify-center py-3" data-submit-confirm>@L["تسليم"]</button>
+                <button type="button" class="bh-btn bh-btn-ghost flex-1 justify-center py-3" data-submit-cancel>@L["رجوع للأسئلة"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        window.examText = {
+            unanswered: @Json.Serialize(L["فاضل {0} جزء من غير إجابة — هيتحسبوا صفر."].Value),
+            allAnswered: @Json.Serialize(L["جاوبت على كل الأسئلة. بعد التسليم مش هتقدر تغيّر إجاباتك."].Value),
+            saving: @Json.Serialize(L["بنحفظ..."].Value),
+            saved: @Json.Serialize(L["إجاباتك بتتحفظ تلقائيًا"].Value),
+            offline: @Json.Serialize(L["مفيش اتصال — إجاباتك محفوظة على الجهاز وهتتبعت أول ما النت يرجع"].Value),
+            timeUp: @Json.Serialize(L["الوقت خلص — بنسلّم الاختبار..."].Value),
+            expired: @Json.Serialize(L["الوقت خلص والاختبار اتسلّم."].Value),
+            submitFailed: @Json.Serialize(L["مقدرناش نحفظ كل الإجابات — اتأكد من النت وحاول تاني."].Value),
+            badNumber: @Json.Serialize(L["اكتب رقم بس (مثال: 120 أو 2.5)"].Value),
+            words: @Json.Serialize(L["{0} كلمة"].Value)
+        };
+    </script>
+    <script src="~/js/assessment-exam.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,60 @@
+@model GradingQueueViewModel
+@*
+    2026-10-02 (v2): «بانتظار التصحيح» — every attempt with written parts waiting for the Quality Manager,
+    oldest first. «صحّح» opens AssessmentResults/Grade (mockup question-types/6-grading.png).
+*@
+@{
+    ViewData["Title"] = L["بانتظار التصحيح"].Value;
+    var culture = QmDashboardFormat.DisplayCulture;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["النتائج"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["بانتظار التصحيح"]</span>
+</div>
+
+<div>
+    <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@L["تصحيح الإجابات المكتوبة"]</h1>
+    <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">@L["{0} اختبارات بانتظار التصحيح", Model.Rows.Count]</p>
+</div>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="bh-card bh-empty">
+        <i data-lucide="check-check" class="w-8 h-8 mx-auto mb-2 text-[rgb(var(--rgb-accent-text))]"></i>
+        @L["مفيش اختبارات مستنية تصحيح دلوقتي 👏"]
+    </div>
+}
+else
+{
+    <div class="bh-card p-0 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-[rgb(var(--rgb-surface-2)/50%)] text-xs text-[rgb(var(--rgb-text-muted))] font-semibold">
+                    <tr>
+                        <th class="p-3.5 text-start">@L["مدير الفرع"]</th>
+                        <th class="p-3.5 text-start">@L["الفرع"]</th>
+                        <th class="p-3.5 text-start">@L["الامتحان"]</th>
+                        <th class="p-3.5 text-start">@L["اتسلّم"]</th>
+                        <th class="p-3.5 text-start">@L["التصحيح"]</th>
+                        <th class="p-3.5"><span class="sr-only">@L["إجراءات"]</span></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@r.UserName</td>
+                            <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">@(r.BranchName ?? "—")</td>
+                            <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">@r.ExamName</td>
+                            <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))] whitespace-nowrap">@r.SubmittedAtLocal.ToString("d MMMM h:mm tt", culture)</td>
+                            <td class="p-3.5 whitespace-nowrap"><span class="as-badge" style="--tone: var(--rgb-violet)">@L["{0} من {1} أجزاء", r.PartsGraded, r.PartsToGrade]</span></td>
+                            <td class="p-3.5 text-end"><a asp-action="Grade" asp-route-id="@r.AttemptId" class="bh-btn bh-btn-primary no-underline py-2"><i data-lucide="pen-line" class="w-4 h-4"></i> @L["صحّح"]</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

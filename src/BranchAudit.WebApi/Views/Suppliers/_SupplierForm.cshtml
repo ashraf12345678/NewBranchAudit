@@ -1,0 +1,78 @@
+@model SupplierFormViewModel
+@using BranchAudit.Domain.Enums
+@{
+    // 2026-10-06: shared by Suppliers/Create and Suppliers/Edit (posts to Create or Update).
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    var isEdit = Model.Id.HasValue;
+}
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5">
+    <form asp-action="@(isEdit ? "Update" : "Create")" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        @if (isEdit)
+        {
+            <input type="hidden" name="Id" value="@Model.Id" />
+        }
+        <div>
+            <label class="@label">@L["الاسم"]</label>
+            <input type="text" name="Name" value="@Model.Name" required maxlength="200" class="@field" />
+        </div>
+        <div>
+            <label class="@label">@L["النوع"]</label>
+            <select name="Kind" class="@field">
+                @foreach (var k in Enum.GetValues<SupplierKind>())
+                {
+                    <option value="@k" selected="@(Model.Kind == k)">@MaintenanceText.SupplierKindLabel(k)</option>
+                }
+            </select>
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["«بدون تكلفة» متاح بس مع فني داخلي."]</p>
+        </div>
+        <div>
+            <label class="@label">@L["الهاتف (اختياري)"]</label>
+            <input type="text" name="Phone" value="@Model.Phone" maxlength="30" dir="ltr" class="@field" />
+        </div>
+        <div>
+            <label class="@label">@L["مسجل في ضريبة القيمة المضافة"]</label>
+            <select name="IsVatRegistered" class="@field">
+                <option value="true" selected="@Model.IsVatRegistered">@L["نعم — الضريبة بتتحسب على عروضه"]</option>
+                <option value="false" selected="@(!Model.IsVatRegistered)">@L["لا — بدون ضريبة"]</option>
+            </select>
+        </div>
+        <div class="md:col-span-2">
+            <label class="@label">@L["ملاحظات (اختياري)"]</label>
+            <textarea name="Notes" maxlength="1000" rows="2" class="@field">@Model.Notes</textarea>
+        </div>
+        @if (isEdit)
+        {
+            <div>
+                <label class="@label">@L["الحالة"]</label>
+                <select name="IsActive" class="@field">
+                    <option value="true" selected="@Model.IsActive">@L["نشط"]</option>
+                    <option value="false" selected="@(!Model.IsActive)">@L["غير نشط"]</option>
+                </select>
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="IsActive" value="true" />
+        }
+        <div class="md:col-span-2 flex items-center gap-3">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i> @(isEdit ? L["حفظ التعديلات"] : L["إضافة"])
+            </button>
+            <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-primary))] no-underline text-sm">@L["إلغاء"]</a>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,172 @@
+@model VisitsIndexViewModel
+@using System.Globalization
+@*
+    2026-10-01: Visits/Index?view=calendar — the body of the admin Visits page in calendar mode (same
+    KPIs, filters and status tabs above it). Month grid, Saturday first; in Arabic the grid flows
+    right-to-left on its own (dir="rtl"). Each visit is a chip colored by VisitStatus (.visit-* in
+    site.css) → the report when completed, otherwise Edit. Below md the grid is replaced by a day list.
+    Not the Supervisor's own calendar (VisitsController.Calendar) — that one is unchanged.
+*@
+@{
+    var f = Model.Filter;
+    var month = Model.Month;
+    var today = Model.Today;
+    var daysInMonth = DateTime.DaysInMonth(month.Year, month.Month);
+    // Saturday-first: Saturday = column 0 … Friday = column 6.
+    var leading = ((int)month.DayOfWeek + 1) % 7;
+    var totalCells = (int)Math.Ceiling((leading + daysInMonth) / 7.0) * 7;
+    var byDay = Model.MonthVisits.GroupBy(v => v.ScheduledDate).ToDictionary(g => g.Key, g => g.ToList());
+
+    var monthNames = new[] { "", L["يناير"], L["فبراير"], L["مارس"], L["أبريل"], L["مايو"], L["يونيو"], L["يوليو"], L["أغسطس"], L["سبتمبر"], L["أكتوبر"], L["نوفمبر"], L["ديسمبر"] };
+    var dayNames = new[] { L["السبت"], L["الأحد"], L["الاثنين"], L["الثلاثاء"], L["الأربعاء"], L["الخميس"], L["الجمعة"] };
+
+    string MonthKey(DateOnly d) => d.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    // 2026-10-09: a «زيارة مجمّعة» chip → its group page.
+    string ChipHref(VisitListRow v) => v.IsGroup ? Url.Action("Details", "VisitGroups", new { id = v.VisitGroupId })!
+        : v.Status == VisitStatus.Completed && v.AuditId.HasValue
+        ? Url.Action("Details", "Audits", new { auditId = v.AuditId })!
+        : Url.Action("Edit", "Visits", new { id = v.Id })!;
+    string DayName(DateOnly d) => dayNames[((int)d.DayOfWeek + 1) % 7];
+    var navBtn = "w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline transition";
+}
+
+<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-4 items-start">
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+        <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-[rgb(var(--rgb-border))]">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@monthNames[month.Month] <span dir="ltr" class="inline-block">@month.Year</span></h2>
+            <div class="flex items-center gap-1.5">
+                <a asp-action="Index" asp-all-route-data="f.RouteValues(month: MonthKey(month.AddMonths(-1)))" class="@navBtn" title="@L["الشهر السابق"]" aria-label="@L["الشهر السابق"]">
+                    <i data-lucide="chevron-right" class="flip-ltr w-4 h-4"></i>
+                </a>
+                <a asp-action="Index" asp-all-route-data="f.RouteValues(month: MonthKey(today))"
+                   class="h-8 px-3 inline-flex items-center rounded-lg border border-[rgb(var(--rgb-border-strong))] text-xs font-bold text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline transition">@L["اليوم"]</a>
+                <a asp-action="Index" asp-all-route-data="f.RouteValues(month: MonthKey(month.AddMonths(1)))" class="@navBtn" title="@L["الشهر التالي"]" aria-label="@L["الشهر التالي"]">
+                    <i data-lucide="chevron-left" class="flip-ltr w-4 h-4"></i>
+                </a>
+            </div>
+        </div>
+
+        @* md+: month grid *@
+        <div class="hidden md:block">
+            <div class="grid grid-cols-7 text-[10px] font-bold uppercase tracking-wider text-[rgb(var(--rgb-text-muted))] border-b border-[rgb(var(--rgb-border))]">
+                @foreach (var d in dayNames)
+                {
+                    <div class="px-2 py-2 text-center">@d</div>
+                }
+            </div>
+            <div class="grid grid-cols-7">
+                @for (var i = 0; i < totalCells; i++)
+                {
+                    var dayNumber = i - leading + 1;
+                    var inMonth = dayNumber >= 1 && dayNumber <= daysInMonth;
+                    var lastCol = i % 7 == 6;
+                    var cell = "min-h-[104px] p-1.5 border-b border-[rgb(var(--rgb-border))] " + (lastCol ? "" : "border-e ");
+                    if (!inMonth)
+                    {
+                        <div class="@cell bg-[rgb(var(--rgb-page)/40%)]"></div>
+                        continue;
+                    }
+                    var date = new DateOnly(month.Year, month.Month, dayNumber);
+                    var isToday = date == today;
+                    byDay.TryGetValue(date, out var dayVisits);
+                    <div class="@cell @(isToday ? "bg-[rgb(var(--rgb-info)/6%)]" : "")">
+                        <div class="flex justify-end mb-1">
+                            <span class="text-[11px] font-bold w-6 h-6 inline-flex items-center justify-center rounded-full @(isToday ? "bg-[rgb(var(--rgb-info))] text-white" : "text-[rgb(var(--rgb-text-muted))]")">@dayNumber</span>
+                        </div>
+                        @if (dayVisits is not null)
+                        {
+                            <div class="space-y-1 max-h-[120px] overflow-y-auto">
+                                @foreach (var v in dayVisits)
+                                {
+                                    <a href="@ChipHref(v)" title="@($"{v.BranchName} — {(v.IsGroup ? VisitListQuery.GroupProgressLabel(v) + " — " : "")}{v.SupervisorName} — {VisitListQuery.RowStatusLabel(v)}")"
+                                       class="@VisitListQuery.StatusCss(v.Status) block truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold no-underline hover:opacity-80 transition">@if (v.IsGroup) { <i data-lucide="layers" class="w-2.5 h-2.5 inline-block me-0.5"></i> }@v.BranchName</a>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* < md: day list *@
+        <div class="md:hidden divide-y divide-[rgb(var(--rgb-border))]">
+            @foreach (var day in byDay.OrderBy(d => d.Key))
+            {
+                <div class="p-3 space-y-2">
+                    <div class="text-xs font-bold @(day.Key == today ? "text-[rgb(var(--rgb-info-text))]" : "text-[rgb(var(--rgb-text-heading))]")">
+                        @DayName(day.Key) <span dir="ltr" class="inline-block font-mono">@day.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</span>
+                        @if (day.Key == today) { <text>· @L["اليوم"]</text> }
+                    </div>
+                    @foreach (var v in day.Value)
+                    {
+                        <a href="@ChipHref(v)" class="@VisitListQuery.StatusCss(v.Status) flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs no-underline">
+                            <span class="font-bold truncate">@v.BranchName @if (v.IsGroup) { <text> · @VisitListQuery.GroupProgressLabel(v)</text> }</span>
+                            <span class="shrink-0 opacity-80">@v.SupervisorName · @VisitListQuery.RowStatusLabel(v)</span>
+                        </a>
+                    }
+                </div>
+            }
+            @if (!byDay.Any())
+            {
+                <div class="p-8 text-center text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش زيارات في الشهر ده"]</div>
+            }
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 px-4 py-3 border-t border-[rgb(var(--rgb-border))] text-[11px] text-[rgb(var(--rgb-text-muted))]">
+            @foreach (var s in Enum.GetValues<VisitStatus>())
+            {
+                <span class="inline-flex items-center gap-1.5"><span class="@VisitListQuery.StatusCss(s) w-3 h-3 rounded"></span>@VisitListQuery.StatusLabel(s)</span>
+            }
+        </div>
+    </div>
+
+    @* Side panel *@
+    <div class="space-y-4">
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+                <h3 class="text-xs font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-1.5"><i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-[rgb(var(--rgb-info-text))]"></i> @L["زيارات اليوم"]</h3>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-secondary))]">@Model.TodayVisits.Count</span>
+            </div>
+            <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var v in Model.TodayVisits)
+                {
+                    <a href="@ChipHref(v)" class="flex items-center justify-between gap-2 px-4 py-2.5 no-underline hover:bg-[rgb(var(--rgb-surface-2)/60%)] transition">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))] truncate">@v.BranchName</span>
+                            <span class="block text-[11px] text-[rgb(var(--rgb-text-faint))] truncate">@v.SupervisorName</span>
+                        </span>
+                        <span class="badge-status @VisitListQuery.StatusCss(v.Status)">@VisitListQuery.RowStatusLabel(v)</span>
+                    </a>
+                }
+                @if (!Model.TodayVisits.Any())
+                {
+                    <div class="px-4 py-6 text-center text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش زيارات النهاردة"]</div>
+                }
+            </div>
+        </div>
+
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+                <h3 class="text-xs font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-[rgb(var(--rgb-danger-text))]"></i> @L["تحتاج متابعة"]</h3>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-secondary))]">@Model.FollowUpVisits.Count</span>
+            </div>
+            <p class="px-4 pt-2 text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["زيارات فائتة في الشهر ده — عدّلها لتاريخ جديد أو احذفها."]</p>
+            <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var v in Model.FollowUpVisits)
+                {
+                    <a href="@ChipHref(v)" class="flex items-center justify-between gap-2 px-4 py-2.5 no-underline hover:bg-[rgb(var(--rgb-surface-2)/60%)] transition">
+                        <span class="min-w-0">
+                            <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))] truncate">@v.BranchName</span>
+                            <span class="block text-[11px] text-[rgb(var(--rgb-text-faint))] truncate">@v.SupervisorName</span>
+                        </span>
+                        <span class="text-[11px] font-mono text-[rgb(var(--rgb-danger-text))] shrink-0"><span dir="ltr" class="inline-block">@v.ScheduledDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</span></span>
+                    </a>
+                }
+                @if (!Model.FollowUpVisits.Any())
+                {
+                    <div class="px-4 py-6 text-center text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش زيارات فائتة"]</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

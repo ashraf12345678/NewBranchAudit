@@ -1,0 +1,147 @@
+@model TaskCreateViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["مهمة جديدة"].Value;
+    var inputClass = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    // 2026-09-26: who the task goes to — the controller resolves the actual recipients server-side.
+    var targets = new[]
+    {
+        (Value: WorkTaskTarget.Person, Label: L["شخص بعينه"], Icon: "user", Hint: L["موظف واحد من قسمك"]),
+        (Value: WorkTaskTarget.Team, Label: L["فريقي كله"], Icon: "users", Hint: L["{0} موظف في {1}", Model.TeamMemberCount, Model.DepartmentName].Value),
+        (Value: WorkTaskTarget.AllBranches, Label: L["كل الفروع"], Icon: "store", Hint: L["مدير كل فرع ({0} فرع)", Model.BranchesWithManagerCount].Value),
+        (Value: WorkTaskTarget.Branch, Label: L["فرع معين"], Icon: "map-pin", Hint: L["مدير الفرع اللي تختاره"])
+    };
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Tasks" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["مهامي"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["مهمة جديدة"]</span>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 max-w-xl space-y-4">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="clipboard-plus" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مهمة جديدة"]
+    </h2>
+    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["كل شخص بتوصله المهمة بياخد نسخة ينفذها بنفسه، ويوصله إشعار، ويلاقيها في \"مهامي\" لحد ما يسجلها كمنفذة. المهام اللي للفروع بتروح لمدير الفرع."]</p>
+
+    @if (Model.ErrorMessages.Any())
+    {
+        <div class="alert-box alert-danger">
+            <ul class="list-disc ps-4 space-y-0.5">
+                @foreach (var error in Model.ErrorMessages)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <form asp-controller="Tasks" asp-action="Create" method="post" class="space-y-4" id="task-form">
+        @Html.AntiForgeryToken()
+
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["المهمة لمين؟"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <div class="grid grid-cols-2 gap-2">
+                @foreach (var t in targets)
+                {
+                    <label class="task-target flex items-start gap-2.5 p-3 rounded-xl border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page))] cursor-pointer transition has-[:checked]:border-[rgb(var(--rgb-accent))] has-[:checked]:bg-[rgb(var(--rgb-accent-600)/12%)]">
+                        <input type="radio" name="target" value="@t.Value" checked="@(Model.Target == t.Value)" class="mt-0.5 accent-emerald-500" />
+                        <span class="min-w-0">
+                            <span class="flex items-center gap-1.5 text-xs font-bold text-[rgb(var(--rgb-text-heading))]"><i data-lucide="@t.Icon" class="w-3.5 h-3.5"></i>@t.Label</span>
+                            <span class="block text-[10px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@t.Hint</span>
+                        </span>
+                    </label>
+                }
+            </div>
+        </div>
+
+        <div data-target-field="Person">
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الموظف المسؤول"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="assigneeId" class="@inputClass">
+                <option value="" selected="@(Model.AssigneeId is null)">@L["اختر موظف من قسمك..."]</option>
+                @foreach (var a in Model.Assignees)
+                {
+                    <option value="@a.Id" selected="@(a.Id == Model.AssigneeId)">@a.FullName</option>
+                }
+            </select>
+            @if (Model.Assignees.Count == 0)
+            {
+                <p class="text-[11px] text-[rgb(var(--rgb-warning-text))] mt-1">@L["مفيش موظفين نشطين في قسم {0} حاليًا.", Model.DepartmentName]</p>
+            }
+        </div>
+
+        <div data-target-field="Branch">
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الفرع"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <select name="branchId" class="@inputClass">
+                <option value="" selected="@(Model.BranchId is null)">@L["اختر فرع..."]</option>
+                @foreach (var b in Model.Branches)
+                {
+                    <option value="@b.Id" selected="@(b.Id == Model.BranchId)" disabled="@(b.ManagerName is null)">
+                        @b.Name — @(b.ManagerName ?? L["بدون مدير"])
+                    </option>
+                }
+            </select>
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["المهمة بتروح لمدير الفرع اللي مكتوب جنب اسمه."]</p>
+        </div>
+
+        <div data-target-field="Team" class="flex items-center gap-2 rounded-xl border border-[rgb(var(--rgb-accent)/30%)] bg-[rgb(var(--rgb-accent-600)/12%)] text-[rgb(var(--rgb-accent-text))] px-4 py-3 text-xs font-semibold">
+            <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+            <span>@L["هتتبعت نسخة لكل موظف نشط في {0} ({1} موظف)، من غيرك.", Model.DepartmentName, Model.TeamMemberCount]</span>
+        </div>
+
+        <div data-target-field="AllBranches" class="flex items-center gap-2 rounded-xl border border-[rgb(var(--rgb-accent)/30%)] bg-[rgb(var(--rgb-accent-600)/12%)] text-[rgb(var(--rgb-accent-text))] px-4 py-3 text-xs font-semibold">
+            <i data-lucide="store" class="w-4 h-4 shrink-0"></i>
+            <span>
+                @L["هتتبعت نسخة لمدير كل فرع نشط ({0} فرع).", Model.BranchesWithManagerCount]
+                @if (Model.Branches.Count > Model.BranchesWithManagerCount)
+                {
+                    <text>@L["{0} فرع مالوش مدير ومش هيوصله.", Model.Branches.Count - Model.BranchesWithManagerCount]</text>
+                }
+            </span>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["العنوان"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+            <input type="text" name="title" value="@Model.Title" required maxlength="200" class="@inputClass" />
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الوصف"]</label>
+            <textarea name="description" rows="4" maxlength="2000" placeholder="@L["تفاصيل المطلوب..."]" class="@inputClass">@Model.Description</textarea>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الموعد النهائي (اختياري)"]</label>
+            <input type="date" name="dueDate" value="@(Model.DueDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" class="@inputClass" />
+        </div>
+
+        <div class="flex items-center gap-2 pt-2">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
+                @L["إرسال المهمة"]
+            </button>
+            <a asp-controller="Tasks" asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] px-4 py-2.5 no-underline">@L["إلغاء"]</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Show only the field that belongs to the chosen target (the server re-validates everything).
+    (function () {
+        var form = document.getElementById('task-form');
+        function sync() {
+            var checked = form.querySelector('input[name="target"]:checked');
+            var target = checked ? checked.value : 'Person';
+            form.querySelectorAll('[data-target-field]').forEach(function (el) {
+                var on = el.getAttribute('data-target-field') === target;
+                el.style.display = on ? '' : 'none';
+                var select = el.querySelector('select');
+                if (select) select.required = on;
+            });
+        }
+        form.querySelectorAll('input[name="target"]').forEach(function (r) { r.addEventListener('change', sync); });
+        sync();
+    })();
+</script>

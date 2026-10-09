@@ -1,0 +1,135 @@
+@model AuditsIndexViewModel
+@using System.Globalization
+@*
+    2026-09-29: "تقارير التدقيق" — every submitted audit, any branch (Policies.ViewAnyVisit).
+    Added with the sidebar redesign (docs/design/qm-dashboard); rows open Audits/Details.
+*@
+@{
+    ViewData["Title"] = L["تقارير التدقيق"].Value;
+    var input = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    var label = "block text-[11px] font-bold text-[rgb(var(--rgb-text-muted))] mb-1";
+
+    // ScoreRating tiers (2026-10-01), on the "0.##" value shown below.
+    string ScoreClass(decimal s) => ScoreRating.Of(s, 2).CssClass;
+}
+
+<div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+    <div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["تقارير التدقيق"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["كل التدقيقات المرسلة في كل الفروع"]</p>
+    </div>
+    <div class="text-xs text-[rgb(var(--rgb-text-muted))]">
+        @L["{0} تقرير", Model.TotalCount]
+        @if (Model.AverageScore.HasValue)
+        {
+            <text> · @L["المتوسط"] <b class="text-[rgb(var(--rgb-text-heading))]"><span dir="ltr" class="inline-block">@Model.AverageScore.Value.ToString("0.#", CultureInfo.InvariantCulture)%</span></b></text>
+        }
+    </div>
+</div>
+
+<form method="get" asp-controller="Audits" asp-action="Index"
+      class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+    <div>
+        <label class="@label" for="f-branch">@L["الفرع"]</label>
+        <select id="f-branch" name="branchId" class="@input">
+            <option value="">@L["كل الفروع"]</option>
+            @foreach (var b in Model.Branches)
+            {
+                <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="@label" for="f-supervisor">@L["المشرف"]</label>
+        <select id="f-supervisor" name="supervisorId" class="@input">
+            <option value="">@L["كل المشرفين"]</option>
+            @foreach (var s in Model.Supervisors)
+            {
+                <option value="@s.Id" selected="@(Model.SupervisorId == s.Id)">@s.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="@label" for="f-from">@L["من تاريخ"]</label>
+        <input id="f-from" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" class="@input" />
+    </div>
+    <div>
+        <label class="@label" for="f-to">@L["إلى تاريخ"]</label>
+        <input id="f-to" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" class="@input" />
+    </div>
+    <div class="flex gap-2">
+        <button type="submit" class="flex-1 text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition inline-flex items-center justify-center gap-1.5">
+            <i data-lucide="filter" class="w-3.5 h-3.5"></i> @L["تصفية"]
+        </button>
+        @if (Model.HasFilters)
+        {
+            <a asp-controller="Audits" asp-action="Index" class="text-xs font-bold px-3 py-2 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline transition">@L["مسح"]</a>
+        }
+    </div>
+</form>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">@L["رقم"]</th>
+                    <th class="p-3.5 text-start">@L["الفرع"]</th>
+                    <th class="p-3.5 text-start">@L["المشرف"]</th>
+                    <th class="p-3.5 text-start">@L["القالب"]</th>
+                    <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                    <th class="p-3.5 text-start">@L["السكور"]</th>
+                    <th class="p-3.5 text-start"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var r in Model.Rows)
+                {
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                        <td class="p-3.5 font-mono text-[rgb(var(--rgb-text-faint))]"><span dir="ltr" class="inline-block">#@r.AuditId</span></td>
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@r.BranchName</td>
+                        <td class="p-3.5">@r.SupervisorName</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">
+                            @r.TemplateName
+                            @if (!r.IncludeInScoring)
+                            {
+                                <span class="ms-1 text-[10px] font-bold bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-muted))] px-1.5 py-0.5 rounded-md border border-[rgb(var(--rgb-border-strong))]"
+                                      title="@L["تدقيقات القالب ده ما بتدخلش في السكور والمؤشرات."]">@L["غير محتسب"]</span>
+                            }
+                        </td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@r.VisitDate.ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5"><span class="@ScoreClass(r.TotalScore) font-mono font-bold px-2 py-0.5 rounded-md"><span dir="ltr" class="inline-block">@r.TotalScore.ToString("0.##", CultureInfo.InvariantCulture)%</span></span></td>
+                        <td class="p-3.5 text-end">
+                            <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@r.AuditId"
+                               class="text-xs bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] transition no-underline whitespace-nowrap">@L["عرض التقرير"]</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Rows.Any())
+                {
+                    <tr><td colspan="7" class="p-8 text-center text-[rgb(var(--rgb-text-faint))]">@(Model.HasFilters ? L["مفيش تقارير مطابقة للفلتر"] : L["لا توجد تقارير بعد."])</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.PageCount > 1)
+    {
+        <div class="flex items-center justify-between gap-2 px-4 py-3 border-t border-[rgb(var(--rgb-border))] text-xs">
+            <span class="text-[rgb(var(--rgb-text-muted))]">@L["صفحة {0} من {1}", Model.Page, Model.PageCount]</span>
+            <div class="flex gap-2">
+                @if (Model.Page > 1)
+                {
+                    <a asp-controller="Audits" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-branchId="@Model.BranchId" asp-route-supervisorId="@Model.SupervisorId"
+                       asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"
+                       class="px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline">@L["السابق"]</a>
+                }
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a asp-controller="Audits" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-branchId="@Model.BranchId" asp-route-supervisorId="@Model.SupervisorId"
+                       asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")"
+                       class="px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] no-underline">@L["التالي"]</a>
+                }
+            </div>
+        </div>
+    }
+</div>

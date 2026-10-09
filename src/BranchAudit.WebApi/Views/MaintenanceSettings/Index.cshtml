@@ -1,0 +1,178 @@
+@model MaintenanceSettingsPageViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = L["إعدادات الصيانة"].Value;
+    // 2026-10-06: maintenance phase 4 — settings + monthly budget. Editable only by the OperationsManager
+    // (ManageMaintenanceFinance since 2026-10-07, re-checked on every POST); everyone else sees the same page read-only.
+    var s = Model.Settings;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5";
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    var ro = !Model.CanEdit;
+    string FieldLabel(string f) => f switch
+    {
+        "SlaHoursUrgent" => L["SLA عاجلة (ساعة)"].Value,
+        "SlaHoursHigh" => L["SLA عالية (ساعة)"].Value,
+        "SlaHoursNormal" => L["SLA عادية (ساعة)"].Value,
+        "SlaHoursLow" => L["SLA منخفضة (ساعة)"].Value,
+        "VatRatePercent" => L["نسبة الضريبة %"].Value,
+        "RepairTimeTargetHours" => L["هدف وقت الإصلاح (ساعة)"].Value,
+        "SlaComplianceTargetPercent" => L["هدف الالتزام بالـSLA %"].Value,
+        _ when f.StartsWith("Budget ") => L["ميزانية {0}", f["Budget ".Length..]].Value,
+        _ => f
+    };
+}
+
+<div>
+    <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+    <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["إعدادات الصيانة"]</h1>
+    @if (ro)
+    {
+        <p class="text-xs text-[rgb(var(--rgb-text-faint))] mt-1">@L["للعرض فقط — التعديل لمدير التشغيل."]</p>
+    }
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    </div>
+}
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+    @{
+        // 2026-10-07: viewers without ManageMaintenanceFinance (MaintenanceManager, QM, CEO) get plain read-only
+        // values — no disabled inputs that look editable, no form, no save button. Update re-checks the policy anyway.
+        var settingFields = new (string Label, string Name, string? Value, string Min, string Max, string? Step, bool Required)[]
+        {
+            (L["عاجلة (ساعة)"].Value, "slaHoursUrgent", s.SlaHoursUrgent.ToString(inv), "1", "2000", null, true),
+            (L["عالية (ساعة)"].Value, "slaHoursHigh", s.SlaHoursHigh.ToString(inv), "1", "2000", null, true),
+            (L["عادية (ساعة)"].Value, "slaHoursNormal", s.SlaHoursNormal.ToString(inv), "1", "2000", null, true),
+            (L["منخفضة (ساعة)"].Value, "slaHoursLow", s.SlaHoursLow.ToString(inv), "1", "2000", null, true),
+            (L["نسبة الضريبة %"].Value, "vatRatePercent", s.VatRatePercent.ToString("0.##", inv), "0", "100", "0.01", true),
+            (L["هدف وقت الإصلاح (ساعة، اختياري)"].Value, "repairTimeTargetHours", s.RepairTimeTargetHours?.ToString(inv), "1", "2000", null, false),
+            (L["هدف الالتزام بالـSLA % (اختياري)"].Value, "slaComplianceTargetPercent", s.SlaComplianceTargetPercent?.ToString(inv), "1", "100", null, false),
+        };
+
+        void SettingsBody()
+        {
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["الـSLA والضريبة"]</h2>
+            <div class="rounded-xl border border-[rgb(var(--rgb-info)/40%)] bg-[rgb(var(--rgb-info)/10%)] px-3 py-2 text-xs text-[rgb(var(--rgb-text-secondary))]">
+                @L["تغيير ساعات الـSLA بيتطبق على أوامر العمل الجديدة بس — أوامر العمل الموجودة بتحتفظ بموعد الاستحقاق اللي اتحدد لها. الساعات تقويمية ومفيش إيقاف وقت انتظار قطع الغيار."]
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                @foreach (var f in settingFields)
+                {
+                    <div>
+                        <label class="@label">@f.Label</label>
+                        @if (ro)
+                        {
+                            <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] py-2">@if (f.Value is null) { <span class="font-normal text-[rgb(var(--rgb-text-faint))]">—</span> } else { <span dir="ltr" class="inline-block">@f.Value</span> }</div>
+                        }
+                        else
+                        {
+                            <input type="number" name="@f.Name" value="@f.Value" min="@f.Min" max="@f.Max" step="@f.Step" required="@f.Required" dir="ltr" class="@field" />
+                        }
+                    </div>
+                }
+                <div class="col-span-2">
+                    <label class="@label">@L["العملة"]</label>
+                    <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@s.CurrencySymbolAr · <span dir="ltr" class="inline-block">@s.CurrencyCodeEn</span> <span class="text-[11px] font-normal text-[rgb(var(--rgb-text-faint))]">@L["(ثابتة)"]</span></div>
+                </div>
+            </div>
+        }
+    }
+    @if (ro)
+    {
+        <div class="@card space-y-4">@{ SettingsBody(); }</div>
+    }
+    else
+    {
+        <form asp-action="Update" method="post" class="@card space-y-4">
+            @{ SettingsBody(); }
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="save" class="w-4 h-4"></i> @L["حفظ"]</button>
+        </form>
+    }
+
+    <div class="@card space-y-3">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["الميزانية الشهرية"]</h2>
+        @if (!ro) { <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["ميزانية الصيانة الإجمالية لكل شهر. الشهر اللي خلص بيتقفل للتعديل. سيب الخانة فاضية لإلغاء ميزانية شهر."]</p> }
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-2 text-start">@L["الشهر"]</th>
+                    <th class="p-2 text-start">@L["الميزانية ({0})", MaintenanceText.Currency(s)]</th>
+                    <th class="p-2 text-start">@L["المصروف"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var b in Model.Budgets)
+                {
+                    var monthName = new DateTime(b.Year, b.Month, 1).ToString("MMMM yyyy", culture);
+                    <tr class="@(b.IsCurrent ? "bg-[rgb(var(--rgb-accent)/6%)]" : null)">
+                        <td class="p-2 whitespace-nowrap">@monthName @if (b.IsCurrent) { <span class="text-[10px] text-[rgb(var(--rgb-accent-text))]">· @L["الحالي"]</span> }</td>
+                        <td class="p-2">
+                            @if (b.IsPast || ro)
+                            {
+                                <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@(b.Amount is decimal am ? MaintenanceText.Money(am, s) : "—")</span>
+                            }
+                            else
+                            {
+                                <form asp-action="SetBudget" method="post" class="flex items-center gap-2">
+                                    <input type="hidden" name="year" value="@b.Year" />
+                                    <input type="hidden" name="month" value="@b.Month" />
+                                    <input type="number" name="amount" value="@(b.Amount?.ToString("0.##", inv))" min="1" step="0.01" dir="ltr" class="@field max-w-[9rem] py-1.5" />
+                                    <button type="submit" class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] hover:underline">@L["حفظ"]</button>
+                                </form>
+                            }
+                        </td>
+                        <td class="p-2 whitespace-nowrap">
+                            @if (b.Spend is decimal sp)
+                            {
+                                <span>@MaintenanceText.Money(sp, s)</span>
+                                @if (b.Amount is > 0) { <span class="text-[10px] text-[rgb(var(--rgb-text-faint))]"> · @((int)Math.Round(sp / b.Amount!.Value * 100))%</span> }
+                            }
+                            else { <span class="text-[rgb(var(--rgb-text-faint))]">—</span> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="@card space-y-3">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["سجل التغييرات"]</h2>
+    @if (Model.Changes.Any())
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                    <tr>
+                        <th class="p-2 text-start">@L["الوقت"]</th>
+                        <th class="p-2 text-start">@L["الإعداد"]</th>
+                        <th class="p-2 text-start">@L["من → إلى"]</th>
+                        <th class="p-2 text-start">@L["بواسطة"]</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var c in Model.Changes)
+                    {
+                        <tr>
+                            <td class="p-2 font-mono whitespace-nowrap">@MaintenanceText.When(c.ChangedAt)</td>
+                            <td class="p-2">@FieldLabel(c.Field)</td>
+                            <td class="p-2 font-mono"><span dir="ltr" class="inline-block">@(c.OldValue ?? "—") → @(c.NewValue ?? "—")</span></td>
+                            <td class="p-2">@c.ChangedByName</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <p class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["لا توجد تغييرات مسجلة بعد."]</p>
+    }
+</div>

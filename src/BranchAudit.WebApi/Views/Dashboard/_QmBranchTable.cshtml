@@ -1,0 +1,104 @@
+@model QualityManagerDashboardViewModel
+@using System.Globalization
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@* 2026-09-30: branch performance table, follows ?city — refreshed without a page reload. *@
+@{
+    var card = Card; var muted = Muted; var faint = Faint; var heading = Heading; var chip = Chip;
+    var target = Model.ComplianceTarget;
+}
+        <div data-qm-part="branches" class="lg:col-span-8 @card p-5 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-sm font-black @heading">@L["أداء الفروع"]</h3>
+                    <span class="@chip">@L["{0} فرع", Model.Branches.Count]</span>
+                </div>
+                @if (Model.Cities.Count > 1)
+                {
+                    <div class="inline-flex flex-wrap p-1 rounded-xl bg-[rgb(var(--rgb-surface-2))] border border-[rgb(var(--rgb-border))]" role="group" aria-label="@L["المنطقة"]">
+                        <a asp-controller="Dashboard" asp-action="Index" asp-route-range="@Model.Range" data-qm-filter="city" data-qm-value=""
+                           class="text-xs px-3 py-1 rounded-lg no-underline @(Model.City is null ? "bg-[rgb(var(--rgb-surface))] font-bold shadow-sm " + heading : muted)">@L["الكل"]</a>
+                        @foreach (var c in Model.Cities)
+                        {
+                            <a asp-controller="Dashboard" asp-action="Index" asp-route-range="@Model.Range" asp-route-city="@c" data-qm-filter="city" data-qm-value="@c"
+                               class="text-xs px-3 py-1 rounded-lg no-underline @(Model.City == c ? "bg-[rgb(var(--rgb-surface))] font-bold shadow-sm " + heading : muted)">@c</a>
+                        }
+                    </div>
+                }
+            </div>
+            @if (!Model.Branches.Any())
+            {
+                <div class="text-center py-10 text-xs @muted">@L["مفيش فروع نشطة"]</div>
+            }
+            else
+            {
+                <div class="overflow-x-auto -mx-5 px-5">
+                    <table class="w-full min-w-[680px] text-sm">
+                        <thead>
+                            <tr class="text-[11px] @faint border-b border-[rgb(var(--rgb-border))]">
+                                <th class="text-start font-medium py-2 pe-3">@L["الفرع"]</th>
+                                <th class="text-start font-medium py-2 px-3">@L["مدير الفرع"]</th>
+                                <th class="text-start font-medium py-2 px-3">@L["آخر تقييم"]</th>
+                                <th class="text-start font-medium py-2 px-3">@L["الاتجاه (آخر {0} زيارات)", 8]</th>
+                                <th class="text-center font-medium py-2 px-3">@L["تذاكر مفتوحة"]</th>
+                                <th class="text-end font-medium py-2 ps-3">@L["آخر زيارة"]</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                            @foreach (var b in Model.Branches)
+                            {
+                                var r = b.Row;
+                                <tr>
+                                    <td class="py-3 pe-3">
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-surface-2))] border border-[rgb(var(--rgb-border))] @faint"><i data-lucide="store" class="w-3.5 h-3.5"></i></span>
+                                            <div class="min-w-0">
+                                                <a asp-controller="Dashboard" asp-action="Branch" asp-route-id="@r.BranchId" class="block font-bold @heading no-underline hover:underline hover:text-[rgb(var(--rgb-accent-text))]">@r.BranchName</a>
+                                                @if (!string.IsNullOrWhiteSpace(r.AreaRegion)) { <div class="text-[11px] @faint">@r.AreaRegion</div> }
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 px-3 text-xs text-[rgb(var(--rgb-text-secondary))]">@(r.BranchManagerName ?? "—")</td>
+                                    <td class="py-3 px-3">
+                                        @if (r.LastScore.HasValue)
+                                        {
+                                            var scoreVar = ScoreRating.Of(r.LastScore.Value, 0).CssVar;
+                                            <div class="flex items-center gap-2.5">
+                                                <a href="@ScoredResultLinks.For(Url, r.LastAuditId, r.LastVisitGroupId)" class="no-underline font-black text-xs w-10 @heading"><span dir="ltr" class="inline-block">@r.LastScore.Value.ToString("0", CultureInfo.InvariantCulture)%</span></a>
+                                                <div class="w-28 h-1.5 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden"><div class="h-full rounded-full" style="width:@(Math.Clamp((int)r.LastScore.Value, 0, 100))%; background: rgb(var(@scoreVar))"></div></div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs @faint">@L["لا يوجد تدقيق بعد"]</span>
+                                        }
+                                    </td>
+                                    <td class="py-3 px-3">
+                                        @if (b.TrendDelta.HasValue)
+                                        {
+                                            var trendVar = b.TrendDelta >= 0 ? "--rgb-success" : "--rgb-danger";
+                                            <div class="flex items-center gap-2">
+                                                <svg width="74" height="22" viewBox="0 0 74 22" aria-hidden="true" class="shrink-0">
+                                                    <polyline points="@SparkPoints(b.Trend)" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" style="stroke: rgb(var(@trendVar))" />
+                                                </svg>
+                                                <span dir="ltr" class="inline-block text-xs font-bold" style="color: rgb(var(@trendVar))">@Signed(Math.Round(b.TrendDelta.Value, 0))</span>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-xs @faint">—</span>
+                                        }
+                                    </td>
+                                    <td class="py-3 px-3 text-center">
+                                        @{ var openVarB = r.OpenTicketsCount >= 7 ? "--rgb-sev-high" : r.OpenTicketsCount >= 4 ? "--rgb-sev-medium" : "--rgb-sev-low"; }
+                                        <a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@r.BranchId"
+                                           class="inline-flex min-w-[26px] justify-center text-[11px] font-bold px-1.5 py-0.5 rounded-md no-underline border"
+                                           style="background: rgb(var(@openVarB) / 12%); color: rgb(var(@openVarB)); border-color: rgb(var(@openVarB) / 30%)">@r.OpenTicketsCount</a>
+                                    </td>
+                                    <td class="py-3 ps-3 text-end text-xs @faint whitespace-nowrap">@RelativeDay(r.LastVisitDate, Model.Today)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>

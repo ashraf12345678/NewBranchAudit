@@ -1,18 +1,32 @@
 @model TicketsViewModel
 @using BranchAudit.Domain.Enums
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
 @{
-    ViewData["Title"] = "التذاكر";
+    ViewData["Title"] = L["التذاكر"].Value;
     // BranchManager بيشوف تذاكر فرعه بس (عمود الفرع مش محتاج يتعرض)، QualityManager بيشوف كل
     // الفروع (والفرع بيتعرض) — نفس الفرق اللي كان بين BranchManagerController.Tickets و
     // QualityManagerController.Tickets قبل الدمج، هنا بقى شرط عرض واحد بدل صفحتين منفصلتين.
-    var showBranchColumn = User.IsInRole("QualityManager");
+    // 2026-09-16: also show the branch column for every full-access role (OperationsManager/
+    // MaintenanceManager/CEO now see every branch too, not just QualityManager — see
+    // BranchAccessService.IsFullAccessRole).
+    var showBranchColumn = User.IsInRole("QualityManager") || User.IsInRole("OperationsManager") || User.IsInRole("MaintenanceManager") || User.IsInRole("CEO");
     // 2026-09-15: resolve/validate split. BranchManager (Handler) can only resolve a ticket
     // (Open/Reopened → Resolved); QualityManager (Validator) can only approve/reject a Resolved
     // ticket (→ Closed/Reopened). Neither role can jump straight to Closed anymore.
-    var canResolve = User.IsInRole("BranchManager");
-    var canValidate = User.IsInRole("QualityManager");
-    var showActionsColumn = canResolve || canValidate;
-    var columnCount = 7 + (showBranchColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
+    // 2026-09-16: department routing. Resolve rights are now per-row (t.CanResolve) — a
+    // department-routed ticket can only be resolved by that department's manager, not just any
+    // BranchManager. canValidate stays role-level since approve/reject is unaffected by routing.
+    // 2026-09-16, later same day: OperationsManager/MaintenanceManager share QualityManager's
+    // validation rights (Policies.ValidateTickets); CEO (read-only) stays excluded.
+    // 2026-10-06: MaintenanceManager no longer validates (security fix — Policies.ValidateTickets),
+    // but keeps the actions column for the per-row «حل التذكرة» on its department's tickets.
+    var canValidate = User.IsInRole("QualityManager") || User.IsInRole("OperationsManager");
+    // 2026-10-06 (maintenance phase 2): stage 7 «تأكيد الاستلام» for the branch's own manager (POST re-checks).
+    var isBranchManagerUser = User.IsInRole("BranchManager");
+    var awaitingConfirmation = isBranchManagerUser ? Model.Tickets.Count(t => t.WorkOrderStage == WorkOrderStage.BranchConfirmation) : 0;
+    var showActionsColumn = User.IsInRole("BranchManager") || User.IsInRole("MaintenanceManager") || canValidate;
+    var columnCount = 8 + (showBranchColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
     // 2026-09-16: dashboard stat-box deep links (?severity=High, ?openOnly=true) — see
     // TicketsController.Index.
     var isFiltered = Model.FilterSeverity.HasValue || Model.FilterOpenOnly;
@@ -27,9 +41,9 @@
 
     string SeverityLabel(string severity) => severity switch
     {
-        "High" => "عالية",
-        "Medium" => "متوسطة",
-        _ => "منخفضة"
+        "High" => L["عالية"],
+        "Medium" => L["متوسطة"],
+        _ => L["منخفضة"]
     };
 
     string StatusBadgeClass(string status) => status switch
@@ -44,100 +58,159 @@
 
     string StatusLabel(string status) => status switch
     {
-        "Open" => "مفتوحة",
-        "InProgress" => "قيد المعالجة",
-        "Resolved" => "تم الحل",
-        "Reopened" => "أعيد فتحها",
-        "Closed" => "مغلقة",
-        _ => "مرفوضة"
+        "Open" => L["مفتوحة"],
+        "InProgress" => L["قيد المعالجة"],
+        "Resolved" => L["تم الحل"],
+        "Reopened" => L["أعيد فتحها"],
+        "Closed" => L["مغلقة"],
+        _ => L["مرفوضة"]
     };
 }
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+@if (awaitingConfirmation > 0)
+{
+    <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-[rgb(var(--rgb-info)/40%)] bg-[rgb(var(--rgb-info)/10%)] px-5 py-4 text-sm text-[rgb(var(--rgb-text-secondary))]">
+        <i data-lucide="wrench" class="w-4 h-4 text-[rgb(var(--rgb-info-text))]"></i>
+        <span class="font-bold">@L["أعمال صيانة بانتظار تأكيد استلامك: {0}", awaitingConfirmation]</span>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["افتح التذكرة، راجع صور «بعد»، واضغط «تم الاستلام» أو ارفض بسبب."]</span>
+    </div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between flex-wrap gap-2">
         <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-sm font-bold text-white">@(showBranchColumn ? "كل التذاكر — جميع الفروع" : "تذاكر فرعك")</h2>
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@(showBranchColumn ? L["كل التذاكر — جميع الفروع"] : L["تذاكر فرعك"])</h2>
             @if (Model.FilterSeverity == SeverityLevel.High)
             {
-                <span class="text-[11px] font-semibold text-red-400 bg-red-500/10 border border-red-800/60 rounded-full px-2.5 py-0.5">عالية الخطورة فقط</span>
+                <span class="text-[11px] font-semibold text-[rgb(var(--rgb-danger-text))] bg-[rgb(var(--rgb-danger)/10%)] border border-[rgb(var(--rgb-danger-border)/60%)] rounded-full px-2.5 py-0.5">@L["عالية الخطورة فقط"]</span>
             }
             @if (Model.FilterOpenOnly)
             {
-                <span class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-800/60 rounded-full px-2.5 py-0.5">المفتوحة فقط</span>
+                <span class="text-[11px] font-semibold text-[rgb(var(--rgb-accent-text))] bg-[rgb(var(--rgb-accent)/10%)] border border-[rgb(var(--rgb-accent-800)/60%)] rounded-full px-2.5 py-0.5">@L["المفتوحة فقط"]</span>
             }
             @if (isFiltered)
             {
-                <a asp-controller="Tickets" asp-action="Index" class="text-[11px] text-slate-400 hover:text-white no-underline hover:underline">مسح الفلتر</a>
+                <a asp-controller="Tickets" asp-action="Index" class="text-[11px] text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline hover:underline">@L["مسح الفلتر"]</a>
             }
         </div>
-        <span class="text-xs text-slate-400">@Model.Tickets.Count تذكرة</span>
+        <div class="flex items-center gap-3">
+            <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} تذكرة", Model.Tickets.Count]</span>
+            @* 2026-10-07: QualityManager / OperationsManager open tickets for any branch (CreateTickets; the BranchManager
+               keeps its home-page entry point). Server re-checks the policy. *@
+            @if (!User.IsInRole("BranchManager") && (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.CreateTickets)).Succeeded)
+            {
+                <a asp-controller="Tickets" asp-action="Create" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition no-underline inline-flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> @L["تذكرة جديدة"]
+                </a>
+            }
+        </div>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-xs text-slate-300">
-            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
                 <tr>
                     @if (showBranchColumn)
                     {
-                        <th class="p-3.5 text-start">الفرع</th>
+                        <th class="p-3.5 text-start">@L["الفرع"]</th>
                     }
-                    <th class="p-3.5 text-start">النوع</th>
-                    <th class="p-3.5 text-start">الخطورة</th>
-                    <th class="p-3.5 text-start">الحالة</th>
-                    <th class="p-3.5 text-start">الوصف</th>
-                    <th class="p-3.5 text-start">المسؤول</th>
-                    <th class="p-3.5 text-start">تاريخ الفتح</th>
-                    <th class="p-3.5 text-start">التفاصيل</th>
+                    <th class="p-3.5 text-start">@L["النوع"]</th>
+                    <th class="p-3.5 text-start">@L["الخطورة"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["الوصف"]</th>
+                    <th class="p-3.5 text-start">@L["المسؤول"]</th>
+                    <th class="p-3.5 text-start">@L["تاريخ الفتح"]</th>
+                    <th class="p-3.5 text-start">@L["الموعد النهائي"]</th>
+                    <th class="p-3.5 text-start">@L["التفاصيل"]</th>
                     @if (showActionsColumn)
                     {
                         <th class="p-3.5 text-start"></th>
                     }
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800">
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
                 @foreach (var t in Model.Tickets)
                 {
-                    <tr class="hover:bg-slate-900/50 transition">
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
                         @if (showBranchColumn)
                         {
-                            <td class="p-3.5 font-bold text-white">@t.BranchName</td>
+                            <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@t.BranchName</td>
                         }
-                        <td class="p-3.5 font-semibold text-white">@t.TicketTypeName</td>
+                        <td class="p-3.5 font-semibold text-[rgb(var(--rgb-text-heading))]">@t.TicketTypeName</td>
                         <td class="p-3.5"><span class="badge-severity @SeverityBadgeClass(t.Severity)">@SeverityLabel(t.Severity)</span></td>
-                        <td class="p-3.5"><span class="badge-status @StatusBadgeClass(t.Status)">@StatusLabel(t.Status)</span></td>
-                        <td class="p-3.5 text-slate-400 max-w-xs truncate">@t.Description</td>
-                        <td class="p-3.5 text-slate-300">@(t.AssignedToName ?? "غير محدد")</td>
-                        <td class="p-3.5 text-slate-400 font-mono">@t.CreatedAt.ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5">
+                            <span class="badge-status @StatusBadgeClass(t.Status)">@StatusLabel(t.Status)</span>
+                            @* 2026-10-06 (maintenance phase 2): stages 7 and 8 are both Resolved — the work-order stage tells them apart. *@
+                            @if (t.WorkOrderStage is WorkOrderStage woStage)
+                            {
+                                <div class="mt-1 text-[10px] font-semibold whitespace-nowrap inline-flex items-center gap-1" style="color: rgb(var(@MaintenanceText.StageTone(woStage)))"><i data-lucide="wrench" class="w-3 h-3"></i>@MaintenanceText.StageChip(woStage)</div>
+                            }
+                        </td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] max-w-xs truncate">@t.Description</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">
+                            @if (!string.IsNullOrWhiteSpace(t.AssignedToDepartmentName))
+                            {
+                                <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))]">
+                                    <i data-lucide="network" class="w-3 h-3"></i> @t.AssignedToDepartmentName
+                                </span>
+                            }
+                            else
+                            {
+                                @(t.AssignedToName ?? L["غير محدد"])
+                            }
+                        </td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@t.CreatedAt.ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5 font-mono">
+                            @if (!t.DueDate.HasValue)
+                            {
+                                <span class="text-[rgb(var(--rgb-text-subtle))]">-</span>
+                            }
+                            else if (t.IsOverdue)
+                            {
+                                <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-danger-text))] font-bold" title="@L["متأخرة"]">
+                                    <i data-lucide="alert-circle" class="w-3 h-3"></i> @t.DueDate.Value.ToString("yyyy-MM-dd")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-[rgb(var(--rgb-text-muted))]">@t.DueDate.Value.ToString("yyyy-MM-dd")</span>
+                            }
+                        </td>
                         <td class="p-3.5">
                             <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
-                               class="text-emerald-400 hover:text-emerald-300 no-underline hover:underline inline-flex items-center gap-1">
-                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> عرض
+                               class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline hover:underline inline-flex items-center gap-1">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> @L["عرض"]
                             </a>
                         </td>
                         @if (showActionsColumn)
                         {
                             <td class="p-3.5">
                                 <div class="flex items-center gap-1.5">
-                                    @if (canResolve && (t.Status == "Open" || t.Status == "Reopened"))
+                                    @if (isBranchManagerUser && t.WorkOrderStage == WorkOrderStage.BranchConfirmation)
+                                    {
+                                        <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
+                                           class="text-xs no-underline bg-[rgb(var(--rgb-info)/15%)] text-[rgb(var(--rgb-info-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-info)/40%)] whitespace-nowrap">@L["تأكيد الاستلام"]</a>
+                                    }
+                                    @if (t.CanResolve)
                                     {
                                         <button type="button" onclick="openResolveTicketModal(@t.Id)"
-                                                class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 px-3 py-1.5 rounded-lg border border-emerald-800/60 transition whitespace-nowrap">
-                                            حل التذكرة
+                                                class="text-xs bg-[rgb(var(--rgb-accent-600)/20%)] hover:bg-[rgb(var(--rgb-accent-600)/30%)] text-[rgb(var(--rgb-accent-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-accent-800)/60%)] transition whitespace-nowrap">
+                                            @L["حل التذكرة"]
                                         </button>
                                     }
-                                    @if (canValidate && t.Status == "Resolved")
+                                    @if (canValidate && t.Status == "Resolved" && (t.WorkOrderStage is null || t.WorkOrderStage == WorkOrderStage.Closure))
                                     {
                                         <form asp-controller="Tickets" asp-action="Approve" method="post"
-                                              onsubmit="return confirm('تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟');" class="inline">
+                                              onsubmit="return confirm(@Json.Serialize(L["تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟"].Value));" class="inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="ticketId" value="@t.Id" />
                                             <button type="submit"
-                                                    class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 px-3 py-1.5 rounded-lg border border-emerald-800/60 transition whitespace-nowrap">
-                                                اعتماد الإغلاق
+                                                    class="text-xs bg-[rgb(var(--rgb-accent-600)/20%)] hover:bg-[rgb(var(--rgb-accent-600)/30%)] text-[rgb(var(--rgb-accent-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-accent-800)/60%)] transition whitespace-nowrap">
+                                                @L["اعتماد الإغلاق"]
                                             </button>
                                         </form>
                                         <button type="button" onclick="openRejectTicketModal(@t.Id)"
-                                                class="text-xs bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 px-3 py-1.5 rounded-lg border border-amber-800/60 transition whitespace-nowrap">
-                                            رفض
+                                                class="text-xs bg-[rgb(var(--rgb-warning)/20%)] hover:bg-[rgb(var(--rgb-warning)/30%)] text-[rgb(var(--rgb-warning-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-warning-border)/60%)] transition whitespace-nowrap">
+                                            @L["رفض"]
                                         </button>
                                     }
                                 </div>
@@ -147,14 +220,14 @@
                 }
                 @if (!Model.Tickets.Any())
                 {
-                    <tr><td colspan="@columnCount" class="p-6 text-center text-slate-500">لا توجد تذاكر حاليًا.</td></tr>
+                    <tr><td colspan="@columnCount" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد تذاكر حاليًا."]</td></tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
 
-@if (canResolve)
+@if (Model.Tickets.Any(t => t.CanResolve))
 {
     @await Html.PartialAsync("_CloseTicketModal")
 }
@@ -168,6 +241,7 @@
         function openResolveTicketModal(ticketId) {
             var form = document.getElementById('resolve-ticket-form');
             if (form) form.reset();
+            if (typeof toggleResolveInvoiceSection === 'function') toggleResolveInvoiceSection();
             document.getElementById('resolve-ticket-id-input').value = ticketId;
             var overlay = document.getElementById('resolve-ticket-overlay');
             overlay.classList.remove('hidden');

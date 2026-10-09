@@ -1,0 +1,732 @@
+@model CreateAuditViewModel
+@{
+    // 2026-10-09 — TEMPORARY «إعادة الزيارة»: AuditsController.Revisit renders this same view with
+    // Model.IsRevisit (pre-filled answers, existing photos, posts to Audits/Revisit).
+    ViewData["Title"] = Model.IsRevisit ? L["إعادة الزيارة"].Value : L["تعبئة زيارة"].Value;
+    // 2026-10-06: the local draft is keyed by user + visit, so a shared phone never restores someone else's answers.
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+}
+
+<div class="bg-gradient-to-r from-[rgb(var(--rgb-surface))] via-[rgb(var(--rgb-surface))] to-[rgb(var(--rgb-accent-950)/20%)] border border-[rgb(var(--rgb-accent-900)/40%)] rounded-2xl p-5">
+    <h2 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.BranchName</h2>
+    <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["القالب: {0}", Model.TemplateName]</p>
+</div>
+
+@if (Model.IsRevisit)
+{
+    <div class="alert-box alert-warning flex-wrap">
+        <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <div class="flex-1 space-y-1">
+            <div class="font-bold">@L["إعادة الزيارة — تعديل نتيجة زيارة {0}", Model.RevisitVisitDate?.ToString("yyyy-MM-dd") ?? ""]</div>
+            <div class="text-[11px] font-normal">@L["النتيجة القديمة تفضل زي ما هي لحد ما تضغط «إرسال التعديل». بعد الإرسال النتيجة الجديدة بتحل محل القديمة، وتذاكر الزيارة القديمة بتتمسح وتتعمل تذاكر جديدة من الإجابات الجديدة."]</div>
+            @if (Model.RevisitSupervisorName is not null)
+            {
+                @* 2026-10-09: QualityManager editing a supervisor's visit (Policies.RevisitAnyVisit). *@
+                <div class="text-[11px] font-bold">@L["بتعدّل زيارة المشرف {0} — الزيارة والتذاكر هتفضل باسمه.", Model.RevisitSupervisorName]</div>
+            }
+        </div>
+    </div>
+}
+
+@* 2026-10-06: session warning (keep-alive ping below) — stays on screen while the form is scrolled; the
+   form is never left, the supervisor signs in again in another tab and comes back. *@
+<div id="audit-session-banner" class="hidden sticky top-0 z-30" role="alert" aria-live="assertive">
+    <div class="alert-box alert-danger flex-wrap shadow-lg backdrop-blur">
+        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <div class="flex-1 space-y-1">
+            <div data-session-text></div>
+            <div data-session-login class="text-[11px] font-normal">
+                @L["إجاباتك محفوظة في الصفحة دي وعلى الجهاز. بعد تسجيل الدخول ارجع هنا واضغط «إرسال التقرير» تاني."]
+                <a href="@Url.Action("Login", "Account")" target="_blank" rel="noopener" class="underline font-bold ms-1">@L["تسجيل الدخول في تبويب جديد"]</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* 2026-10-06: shown when answers were restored from this device's draft (localStorage). *@
+<div id="audit-draft-banner" class="hidden">
+    <div class="alert-box alert-warning flex-wrap">
+        <i data-lucide="history" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <div class="flex-1 space-y-1">
+            <div data-draft-text></div>
+            <div data-draft-photos class="hidden">@L["الصور مش بتتحفظ في المسودة — لازم تضيف الصور تاني للأسئلة المعلّمة."]</div>
+        </div>
+        <button type="button" data-draft-discard class="text-[11px] underline font-bold shrink-0">@L["مسح المسودة والبدء من جديد"]</button>
+    </div>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<form asp-controller="Audits" asp-action="@(Model.IsRevisit ? "Revisit" : "Create")" asp-route-visitId="@Model.VisitId" method="post" enctype="multipart/form-data" class="space-y-6">
+    <input type="hidden" name="visitId" value="@Model.VisitId" />
+
+    @{
+        var groupedByCategory = Model.Questions.GroupBy(q => q.CategoryName);
+    }
+
+    @foreach (var group in groupedByCategory)
+    {
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+            <div class="px-5 py-3 border-b border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-surface)/80%)]">
+                <span class="text-xs font-bold uppercase tracking-wider text-[rgb(var(--rgb-accent-text))]">@group.Key</span>
+            </div>
+            <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var q in group)
+                {
+                    var i = Model.Questions.IndexOf(q);
+                    // 2026-09-19: لو الفورم رجعت بسبب فاليديشن فشلت (مثلاً سؤال تاني ناقصه صورة)،
+                    // Model.Answers بيوصل معبّى من الـ POST اللي فات (AuditsController.Create).
+                    // من غير السطرين دول كل حقول الفورم كانت بترجع لقيمها الافتراضية — يعني كل
+                    // إجابات/ملاحظات/أعداد المشرف اللي دخلها بتتمسح وهو مضطر يعيد الاستبيان بالكامل
+                    // عشان صورة واحدة ناقصة. الصور نفسها للأسف مينفعش تترجع (المتصفح بيمنع تعبئة
+                    // input[type=file] برمجيًا لأسباب أمنية) — ده قيد HTML حقيقي، مش حاجة ينفع نصلحها
+                    // من جوانا، فبنعوّض عنه بتنبيه للمشرف بدل ما نسيبه يكتشف إن الصورة اتمسحت بنفسه.
+                    var existingAnswer = Model.Answers.FirstOrDefault(a => a.QuestionId == q.Id);
+                    var answerWasNegative = existingAnswer is not null && (q.QuestionType == "Count"
+                        ? (existingAnswer.CountValue ?? 0) > 0
+                        : !existingAnswer.IsChecked);
+                    <div class="p-4 flex flex-col md:flex-row md:items-start justify-between gap-4"
+                         data-photo-required="@(q.RequiresPhotoOnNegative ? "true" : "false")"
+                         data-question-type="@q.QuestionType" data-question-text="@q.Text">
+                        <div class="flex-1 space-y-2">
+                            <input type="hidden" name="Answers[@i].QuestionId" value="@q.Id" />
+                            <div class="text-sm font-semibold text-[rgb(var(--rgb-text-heading))]"><span class="font-mono text-xs font-bold text-[rgb(var(--rgb-accent-text))] me-1" dir="ltr">@q.Reference</span> @q.Text</div>
+                            @if (q.QuestionType == "Count")
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["العدد 1 = -{0} نقطة · من 2: كل وحدة = -{1} (حد أقصى -{2})", q.Weight, q.PointsPerUnit!, q.MaxDeduction!]</div>
+                            }
+                            @if (q.RequiresPhotoOnNegative)
+                            {
+                                var hint = q.QuestionType == "Count" ? L["لازم صورة لو العدد أكبر من صفر (ومينفعش صورة لو العدد صفر)"] : L["لازم صورة لو الإجابة \"لا\" (ومينفعش صورة مع \"نعم\")"];
+                                <div class="text-[11px] text-[rgb(var(--rgb-danger-text))] flex items-center gap-1"><i data-lucide="camera" class="w-3.5 h-3.5"></i> @hint</div>
+                            }
+                            @* 2026-10-01: كمان لو المشرف كان رافع صور على السؤال ده (حتى لو مش إجبارية) — أي صورة اتبعتت في المحاولة اللي فشلت لازم تتضاف تاني. *@
+                            @* 2026-10-09 (revisit): the answers are pre-filled on GET and the saved photos are still
+                               listed below, so only NEW photos lost by a failed plain post need adding again. *@
+                            @if (existingAnswer is not null && (Model.IsRevisit
+                                     ? Model.ErrorMessages.Any() && existingAnswer.Photos.Count > 0
+                                     : (answerWasNegative && q.RequiresPhotoOnNegative) || existingAnswer.Photos.Count > 0))
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-warning-text))] flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> @L["لازم تضيف الصور تاني — الصور مش بتتحفظ لو الإرسال فشل"]</div>
+                            }
+                            @* 2026-10-06: same idea after a draft restore — this question had photos in the saved draft. *@
+                            <div data-draft-photo-warning class="hidden text-[11px] text-[rgb(var(--rgb-warning-text))]"><span class="flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> @L["كان فيه صور على السؤال ده — لازم تضيفها تاني"]</span></div>
+                            <textarea name="Answers[@i].Notes" placeholder="@L["ملاحظات (اختياري)"]" rows="2"
+                                      class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">@existingAnswer?.Notes</textarea>
+                            @* 2026-10-01: "تم التصحيح فورًا" — بيظهر ويتفعّل بس مع إجابة سلبية ("لا" / عدد > 0)؛
+                               خانة "إيه اللي اتعمل؟" بتظهر لما المربع يتعلّم. الحقول المقفولة (disabled) مبتتبعتش،
+                               والسيرفر كمان بيتجاهلهم على الإجابة الإيجابية. لو البند اتصحح، مفيش تذكرة بتتفتح له. *@
+                            @{
+                                var correctedChecked = answerWasNegative && existingAnswer!.CorrectedOnSite;
+                            }
+                            <div data-correction class="@(answerWasNegative ? "" : "hidden") space-y-2 rounded-xl border border-[rgb(var(--rgb-accent-900)/40%)] bg-[rgb(var(--rgb-accent-950)/15%)] px-3 py-2">
+                                <label class="flex items-center gap-2 text-xs font-semibold text-[rgb(var(--rgb-accent-text))] cursor-pointer w-fit">
+                                    <input type="checkbox" name="Answers[@i].CorrectedOnSite" value="true" data-correction-check
+                                           checked="@correctedChecked" disabled="@(!answerWasNegative)" class="accent-emerald-500 w-4 h-4" />
+                                    @L["تم التصحيح فورًا"]
+                                </label>
+                                <input type="text" name="Answers[@i].CorrectionNote" maxlength="500" data-correction-note
+                                       value="@(correctedChecked ? existingAnswer!.CorrectionNote : null)" placeholder="@L["إيه اللي اتعمل؟"]"
+                                       disabled="@(!correctedChecked)"
+                                       class="@(correctedChecked ? "" : "hidden") w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                            </div>
+                            @* 2026-10-01: لحد 5 صور للسؤال. الـ input الحقيقي لسه هو اللي بيتبعت مع الفورم، بس مخفي
+                               ورا زرار "إضافة صورة" — السكريبت تحت بيجمع الاختيارات في array ويعيد بناء input.files
+                               بعد كل إضافة/حذف. من غير attribute الـ capture عشان الموبايل يعرض الكاميرا والمعرض الاتنين. *@
+                            <div class="space-y-2" data-photo-picker>
+                                <input type="file" id="photos-@i" name="Answers[@i].Photos" accept="image/*" multiple
+                                       class="sr-only text-xs text-[rgb(var(--rgb-text-muted))]" tabindex="-1" />
+                                @* 2026-10-09 — TEMPORARY «إعادة الزيارة»: the saved photos. Each cell carries its own
+                                   KeepAttachmentIds hidden input, so removing the cell = that photo is deleted on submit. *@
+                                @if (Model.IsRevisit && Model.ExistingPhotos.TryGetValue(q.Id, out var savedPhotos) && savedPhotos.Count > 0)
+                                {
+                                    <div data-kept-strip class="flex flex-wrap gap-2">
+                                        @foreach (var photo in savedPhotos)
+                                        {
+                                            <div data-kept-photo="@photo.Id" class="relative w-16 h-16 rounded-lg overflow-hidden border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page))]">
+                                                <input type="hidden" name="Answers[@i].KeepAttachmentIds" value="@photo.Id" />
+                                                <img src="@photo.Url" alt="@L["صورة محفوظة"]" class="w-full h-full object-cover"
+                                                     data-lightbox data-lightbox-type="image" data-lightbox-group="audit-saved-@i" tabindex="0" role="button" />
+                                                <button type="button" data-kept-remove title="@L["حذف الصورة"]" aria-label="@L["حذف الصورة"]"
+                                                        class="absolute top-0.5 end-0.5 w-5 h-5 rounded-full flex items-center justify-center text-sm leading-none font-bold text-white bg-[rgb(var(--rgb-danger)/85%)] hover:bg-[rgb(var(--rgb-danger))] shadow">×</button>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" data-photo-add
+                                            class="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-primary))] hover:bg-[rgb(var(--rgb-surface-3))] disabled:opacity-50 disabled:cursor-not-allowed transition">
+                                        <i data-lucide="camera" class="w-3.5 h-3.5"></i> @L["إضافة صورة"]
+                                    </button>
+                                    <span data-photo-count class="hidden text-[11px] font-semibold text-[rgb(var(--rgb-text-muted))]"></span>
+                                    <span data-photo-message class="hidden text-[11px] text-[rgb(var(--rgb-warning-text))]" role="status"></span>
+                                </div>
+                                <div data-photo-strip class="hidden flex flex-wrap gap-2"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4 shrink-0 text-xs font-semibold">
+                            @if (q.QuestionType == "Count")
+                            {
+                                <label class="flex items-center gap-1.5">
+                                    <input type="number" name="Answers[@i].CountValue" value="@(existingAnswer?.CountValue ?? 0)" min="0" step="1" required
+                                           class="w-24 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+                                    <span class="text-[rgb(var(--rgb-text-muted))]">@L["العدد"]</span>
+                                </label>
+                            }
+                            else
+                            {
+                                var isYesChecked = existingAnswer is null || existingAnswer.IsChecked;
+                                <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-accent-text))]">
+                                    <input type="radio" name="Answers[@i].IsChecked" value="true" checked="@isYesChecked" class="accent-emerald-500 w-4 h-4" />
+                                    @L["نعم"]
+                                </label>
+                                <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-danger-text))]">
+                                    <input type="radio" name="Answers[@i].IsChecked" value="false" checked="@(!isYesChecked)" class="accent-red-500 w-4 h-4" />
+                                    @L["لا"]
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    @* 2026-10-06: errors from the fetch submit (session, network, server validation) — the form stays as is. *@
+    <div id="audit-submit-error" class="hidden" role="alert" aria-live="assertive">
+        <div class="alert-box alert-danger">
+            <ul class="list-disc ps-5 space-y-1 flex-1"></ul>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-white text-sm font-bold px-6 py-3 rounded-xl transition flex items-center gap-2">
+            <i data-lucide="send" class="w-4 h-4"></i> <span data-submit-label>@(Model.IsRevisit ? L["إرسال التعديل"] : L["إرسال التقرير"])</span>
+        </button>
+        @if (Model.IsRevisit)
+        {
+            @* 2026-10-09: leaving changes nothing on the server (the old result stays). *@
+            <a href="@(Model.RevisitSupervisorName is not null ? Url.Action("Details", "Audits", new { auditId = Model.RevisitAuditId }) : Url.Action("Calendar", "Visits"))" class="text-xs font-bold px-4 py-3 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-primary))] hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">@L["رجوع بدون تعديل"]</a>
+        }
+        <span id="audit-draft-status" class="text-[11px] text-[rgb(var(--rgb-text-faint))]" role="status">@L["إجاباتك بتتحفظ تلقائيًا على الجهاز ده (الصور لا)."]</span>
+    </div>
+</form>
+
+<script>
+    // 2026-10-01: اختيار أكتر من صورة لكل سؤال + حذف أي صورة قبل الإرسال. المتصفح بيستبدل
+    // input.files كل مرة المستخدم يختار، فكل سؤال ليه array بالصور المختارة، وبعد كل إضافة/حذف
+    // بنعيد بناء input.files بـ DataTransfer — فالفورم العادية بتبعت بالظبط اللي ظاهر في الشريط.
+    // لو المتصفح قديم ومش بيدعم DataTransfer بنرجع للـ input العادي (صورة/اختيار واحد كل مرة).
+    var photoText = {
+        one: @Json.Serialize(L["صورة واحدة"].Value),
+        two: @Json.Serialize(L["صورتان"].Value),
+        many: @Json.Serialize(L["{0} صور"].Value),
+        tooMany: @Json.Serialize(L["الحد الأقصى {0} صور لكل سؤال — تم تجاهل الباقي."].Value),
+        notImage: @Json.Serialize(L["تم تجاهل ملف ليس صورة."].Value),
+        remove: @Json.Serialize(L["حذف الصورة"].Value),
+        tooLarge: @Json.Serialize(L["حجم الصور كلها ({0} ميجابايت) أكبر من المسموح ({1} ميجابايت). قلّل عدد الصور أو حجمها."].Value)
+    };
+    var maxPhotos = @AuditUploadLimits.MaxPhotosPerQuestion;
+    var maxRequestBytes = @AuditUploadLimits.MaxRequestBytes;
+    var canEditFileList = (function () {
+        try { return !!new DataTransfer().files; } catch (err) { return false; }
+    })();
+
+    document.querySelectorAll('[data-photo-picker]').forEach(function (picker, pickerIndex) {
+        var input = picker.querySelector('input[type=file]');
+        var addButton = picker.querySelector('[data-photo-add]');
+        var countLabel = picker.querySelector('[data-photo-count]');
+        var message = picker.querySelector('[data-photo-message]');
+        var strip = picker.querySelector('[data-photo-strip]');
+        var items = []; // { file, url }
+        picker.photoFiles = function () { return items.map(function (it) { return it.file; }); };
+
+        // 2026-10-09 — TEMPORARY «إعادة الزيارة»: saved photos (edit mode only) count toward the cap and
+        // the photo rules; × removes the cell together with its KeepAttachmentIds input.
+        picker.keptCount = function () { return picker.querySelectorAll('[data-kept-photo]').length; };
+        picker.refresh = function () { };
+        picker.querySelectorAll('[data-kept-remove]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var cell = button.closest('[data-kept-photo]');
+                if (cell) cell.remove();
+                picker.refresh();
+                picker.dispatchEvent(new CustomEvent('audit:photos', { bubbles: true }));
+            });
+        });
+
+        if (!canEditFileList) {
+            input.classList.remove('sr-only');
+            input.removeAttribute('tabindex');
+            addButton.classList.add('hidden');
+            picker.photoFiles = function () { return Array.prototype.slice.call(input.files || []); };
+            return;
+        }
+
+        function showMessage(text) {
+            message.textContent = text;
+            message.classList.toggle('hidden', !text);
+        }
+
+        function syncInput() {
+            var dt = new DataTransfer();
+            items.forEach(function (it) { dt.items.add(it.file); });
+            input.files = dt.files;
+        }
+
+        function render() {
+            strip.innerHTML = '';
+            items.forEach(function (it, index) {
+                var cell = document.createElement('div');
+                cell.className = 'relative w-16 h-16 rounded-lg overflow-hidden border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page))]';
+                var img = document.createElement('img');
+                img.src = it.url;
+                img.alt = it.file.name;
+                img.className = 'w-full h-full object-cover';
+                // 2026-10-08: tap a preview to view it in the site lightbox (one slider per question).
+                img.setAttribute('data-lightbox', '');
+                img.setAttribute('data-lightbox-type', 'image');
+                img.setAttribute('data-lightbox-group', 'audit-upload-' + pickerIndex);
+                img.tabIndex = 0;
+                img.setAttribute('role', 'button');
+                var del = document.createElement('button');
+                del.type = 'button';
+                del.title = photoText.remove;
+                del.setAttribute('aria-label', photoText.remove);
+                del.textContent = '×';
+                del.className = 'absolute top-0.5 end-0.5 w-5 h-5 rounded-full flex items-center justify-center text-sm leading-none font-bold text-white bg-[rgb(var(--rgb-danger)/85%)] hover:bg-[rgb(var(--rgb-danger))] shadow';
+                del.addEventListener('click', function () {
+                    URL.revokeObjectURL(it.url);
+                    items.splice(index, 1);
+                    showMessage('');
+                    update();
+                });
+                cell.appendChild(img);
+                cell.appendChild(del);
+                strip.appendChild(cell);
+            });
+            strip.classList.toggle('hidden', items.length === 0);
+            var n = items.length + picker.keptCount();
+            countLabel.classList.toggle('hidden', n === 0);
+            countLabel.textContent = n === 1 ? photoText.one : n === 2 ? photoText.two : photoText.many.replace('{0}', n);
+            addButton.disabled = n >= maxPhotos;
+        }
+        picker.refresh = render;
+        render();
+
+        function update() {
+            syncInput();
+            render();
+            // 2026-10-06: the local draft records how many photos each question had.
+            picker.dispatchEvent(new CustomEvent('audit:photos', { bubbles: true }));
+        }
+
+        addButton.addEventListener('click', function () { input.click(); });
+
+        input.addEventListener('change', function () {
+            // input.files هنا = الاختيار الجديد بس — نضيفه على اللي موجود.
+            var picked = Array.prototype.slice.call(input.files || []);
+            var note = '';
+            picked.forEach(function (file) {
+                if (file.type && file.type.indexOf('image/') !== 0) { note = note || photoText.notImage; return; }
+                if (items.length + picker.keptCount() >= maxPhotos) { note = photoText.tooMany.replace('{0}', maxPhotos); return; }
+                items.push({ file: file, url: URL.createObjectURL(file) });
+            });
+            showMessage(note);
+            update();
+        });
+    });
+
+    // 2026-10-01: "تم التصحيح فورًا" — يظهر/يتفعّل بس والإجابة سلبية ("لا" أو عدد > 0)، وخانة
+    // الوصف بس والمربع متعلّم. disabled = مش بيتبعت مع الفورم.
+    document.querySelectorAll('[data-question-type]').forEach(function (row) {
+        var box = row.querySelector('[data-correction]');
+        if (!box) return;
+        var check = box.querySelector('[data-correction-check]');
+        var note = box.querySelector('[data-correction-note]');
+        var isCount = row.dataset.questionType === 'Count';
+
+        function isNegative() {
+            if (isCount) {
+                var n = row.querySelector('input[type=number]');
+                return !!n && (parseInt(n.value, 10) || 0) > 0;
+            }
+            var no = row.querySelector('input[type=radio][value=false]');
+            return !!no && no.checked;
+        }
+
+        function sync() {
+            var negative = isNegative();
+            box.classList.toggle('hidden', !negative);
+            check.disabled = !negative;
+            var showNote = negative && check.checked;
+            note.classList.toggle('hidden', !showNote);
+            note.disabled = !showNote;
+        }
+
+        row.querySelectorAll('input[type=radio], input[type=number]').forEach(function (input) {
+            input.addEventListener('change', sync);
+            input.addEventListener('input', sync);
+        });
+        check.addEventListener('change', function () {
+            sync();
+            if (check.checked) note.focus();
+        });
+        sync();
+    });
+
+    // 2026-09-19: نفس قاعدة SubmitAuditCommandHandler، بس قبل الإرسال — الصورة دليل على مخالفة:
+    // "نعم"/عدد 0 ممنوع معاها صورة (لكل الأسئلة)، و"لا"/عدد > 0 لازم صورة (للإجبارية بس).
+    // السيرفر لسه هو المرجع الفعلي (ده مجرد تنبيه سريع).
+    document.querySelector('form[enctype="multipart/form-data"]').addEventListener('submit', function (e) {
+        var problems = [];
+        var totalBytes = 0;
+        this.querySelectorAll('[data-photo-required]').forEach(function (row) {
+            var required = row.dataset.photoRequired === 'true';
+            var isCount = row.dataset.questionType === 'Count';
+            var negative;
+            if (isCount) {
+                var n = row.querySelector('input[type=number]');
+                negative = n && (parseInt(n.value, 10) || 0) > 0;
+            } else {
+                var no = row.querySelector('input[type=radio][value=false]');
+                negative = no && no.checked;
+            }
+            // 2026-10-01: العدد من الـ array بتاع السؤال (data-photo-picker) — اللي ظاهر في الشريط.
+            var picker = row.querySelector('[data-photo-picker]');
+            var photos = picker && picker.photoFiles ? picker.photoFiles() : [];
+            photos.forEach(function (f) { totalBytes += f.size; });
+            // 2026-10-09 (revisit): saved photos still on the form count too (already on the server).
+            var hasPhoto = photos.length + (picker && picker.keptCount ? picker.keptCount() : 0) > 0;
+            var text = row.dataset.questionText;
+            if (!negative && hasPhoto)
+                problems.push('"' + text + '": ' + @Json.Serialize(L["لا يمكن إرفاق صورة مع إجابة \"نعم\" — الصورة دليل على وجود مخالفة."].Value));
+            else if (required && negative && !hasPhoto)
+                problems.push('"' + text + '": ' + @Json.Serialize(L["لازم تُرفق صورة مع المخالفة."].Value));
+        });
+        // 2026-10-01: حد حجم الطلب كله (AuditUploadLimits.MaxRequestBytes) — نوقف هنا قبل ما الموبايل
+        // يرفع عشرات الميجات عشان السيرفر يرفضها في الآخر. 1 ميجا هامش لباقي حقول الفورم.
+        if (totalBytes > maxRequestBytes - 1024 * 1024) {
+            var mb = function (b) { return Math.round(b / (1024 * 1024) * 10) / 10; };
+            problems.push(photoText.tooLarge.replace('{0}', mb(totalBytes)).replace('{1}', mb(maxRequestBytes)));
+        }
+        if (problems.length) {
+            e.preventDefault();
+            alert(problems.join('\n'));
+            return;
+        }
+        // 2026-10-06: send with fetch (below) so a failure never leaves the page; without fetch the
+        // plain form post still works as before.
+        if (window.auditSubmit) {
+            e.preventDefault();
+            window.auditSubmit();
+        }
+    });
+
+    // 2026-10-06: visit submit logout / data-loss fix — three parts:
+    //  1) keep-alive: ping Account/KeepAlive every few minutes (and when the page comes back to the
+    //     foreground); a 401/403/redirect shows the session banner without leaving the page.
+    //  2) local draft: every answer/note/count/correction is saved to localStorage (user + visit) on
+    //     each change, restored when the page is reopened, cleared only after a confirmed submit.
+    //     Photos can't be stored there — the restored draft says which questions need them again.
+    //  3) submit via fetch: refresh the session + antiforgery token first, then POST; any failure
+    //     (session, antiforgery, network, server) shows a message and keeps the form intact.
+    (function () {
+        var form = document.querySelector('form[enctype="multipart/form-data"]');
+        var text = {
+            sessionExpired: @Json.Serialize(L["انتهت الجلسة — سجّل الدخول قبل الإرسال"].Value),
+            forbidden: @Json.Serialize(L["الحساب الحالي مش مسموح له يرسل الزيارة دي (ممكن الصلاحيات اتغيرت أو لازم تغيّر كلمة السر). إجاباتك محفوظة — سجّل الدخول في تبويب جديد وحاول تاني."].Value),
+            unreachable: @Json.Serialize(L["تعذّر الاتصال بالسيرفر دلوقتي — إجاباتك محفوظة على الجهاز. اتأكد من الإنترنت قبل الإرسال."].Value),
+            antiforgery: @Json.Serialize(L["تعذّر التحقق من أمان الطلب. إجاباتك وصورك لسه في الصفحة — اضغط «إرسال التقرير» تاني، ولو تكررت سجّل الدخول في تبويب جديد."].Value),
+            networkError: @Json.Serialize(L["انقطع الاتصال أثناء الإرسال. إجاباتك وصورك لسه في الصفحة — اتأكد من الإنترنت واضغط «إرسال التقرير» تاني."].Value),
+            tooLarge: @Json.Serialize(L["حجم الطلب أكبر من المسموح — قلّل عدد الصور أو حجمها وحاول تاني."].Value),
+            notFound: @Json.Serialize(L["الزيارة دي مش موجودة."].Value),
+            serverError: @Json.Serialize(L["حصل خطأ في السيرفر ({0}). إجاباتك وصورك لسه في الصفحة — حاول الإرسال تاني بعد شوية."].Value),
+            sending: @Json.Serialize(L["جارٍ الإرسال…"].Value),
+            draftRestored: @Json.Serialize(L["تم استرجاع إجاباتك المحفوظة على الجهاز (آخر حفظ {0})."].Value),
+            draftDiscardConfirm: @Json.Serialize(L["هتتمسح كل الإجابات المحفوظة على الجهاز للزيارة دي. متأكد؟"].Value),
+            savedAt: @Json.Serialize(L["اتحفظت على الجهاز {0} (الصور لا)."].Value),
+            storageOff: @Json.Serialize(L["الحفظ التلقائي على الجهاز مش متاح في المتصفح ده."].Value)
+        };
+        var keepAliveUrl = @Json.Serialize(Url.Action("KeepAlive", "Account"));
+        var keepAliveEveryMs = 4 * 60 * 1000;
+        var draftPrefix = 'branchaudit.auditDraft.';
+        var draftKey = draftPrefix + @Json.Serialize(currentUserId) + '.' + @Model.VisitId;
+        // 2026-10-09 — TEMPORARY «إعادة الزيارة»: an edit draft has its own key (audit id + last save
+        // time), so it never mixes with a new-visit draft and a later resubmit starts clean.
+        var revisitStamp = @Json.Serialize(Model.RevisitDraftStamp);
+        if (revisitStamp) draftKey += '.revisit.' + revisitStamp;
+        var savedPhotoIds = Array.prototype.map.call(form.querySelectorAll('[data-kept-photo]'), function (el) {
+            return el.getAttribute('data-kept-photo');
+        });
+        var draftMaxAgeMs = 3 * 24 * 60 * 60 * 1000;
+        // After a failed plain (no-script) post the server already re-rendered the posted values.
+        var serverRerender = @Json.Serialize(Model.ErrorMessages.Any());
+
+        var sessionBanner = document.getElementById('audit-session-banner');
+        var draftBanner = document.getElementById('audit-draft-banner');
+        var errorBox = document.getElementById('audit-submit-error');
+        var draftStatus = document.getElementById('audit-draft-status');
+        var submitButton = form.querySelector('button[type=submit]');
+        var submitLabel = submitButton.querySelector('[data-submit-label]');
+        var submitLabelText = submitLabel.textContent;
+        var submitting = false;
+        var submitted = false;
+
+        function storage() {
+            try { var s = window.localStorage; s.getItem(draftKey); return s; } catch (err) { return null; }
+        }
+        function timeText(ms) {
+            try { return new Date(ms).toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit' }); }
+            catch (err) { return new Date(ms).toLocaleTimeString(); }
+        }
+
+        // ---------- 1) session keep-alive ----------
+        function showSession(state) {
+            if (state === 'ok') { sessionBanner.classList.add('hidden'); return; }
+            sessionBanner.querySelector('[data-session-text]').textContent =
+                state === 'unreachable' ? text.unreachable : state === 'forbidden' ? text.forbidden : text.sessionExpired;
+            sessionBanner.querySelector('[data-session-login]').classList.toggle('hidden', state === 'unreachable');
+            sessionBanner.classList.remove('hidden');
+        }
+
+        // → 'ok' | 'expired' | 'forbidden' | 'unreachable'. On 'ok' the form gets a fresh antiforgery token.
+        var lastPingAt = 0;
+        function checkSession() {
+            lastPingAt = Date.now();
+            return fetch(keepAliveUrl, {
+                credentials: 'same-origin', cache: 'no-store', redirect: 'manual',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (res) {
+                if (res.status === 401 || res.type === 'opaqueredirect') return 'expired';
+                if (res.status === 403) return 'forbidden';
+                if (!res.ok) return 'unreachable';
+                return res.json().then(function (data) {
+                    var tokenInput = form.querySelector('input[name=__RequestVerificationToken]');
+                    if (data && data.token && tokenInput) tokenInput.value = data.token;
+                    return 'ok';
+                }, function () { return 'unreachable'; });
+            }, function () { return 'unreachable'; }).then(function (state) {
+                showSession(state);
+                return state;
+            });
+        }
+
+        function checkSessionSoon() {
+            if (!submitting && Date.now() - lastPingAt > 15000) checkSession();
+        }
+
+        // ---------- 2) local draft ----------
+        var indexToQuestionId = {};
+        form.querySelectorAll('input[name$="].QuestionId"]').forEach(function (el) {
+            var m = /^Answers\[(\d+)\]\.QuestionId$/.exec(el.name);
+            if (m) indexToQuestionId[m[1]] = el.value;
+        });
+        // "Answers[3].Notes" → "<questionId>.Notes" (keyed by question, not by position).
+        function draftField(el) {
+            var m = el.name && /^Answers\[(\d+)\]\.(\w+)$/.exec(el.name);
+            if (!m || m[2] === 'QuestionId' || m[2] === 'KeepAttachmentIds' || el.type === 'file') return null;
+            var qid = indexToQuestionId[m[1]];
+            return qid ? qid + '.' + m[2] : null;
+        }
+
+        function collectDraft() {
+            var fields = {};
+            var photos = {};
+            Array.prototype.forEach.call(form.elements, function (el) {
+                var key = draftField(el);
+                if (!key) return;
+                if (el.type === 'radio') { if (el.checked) fields[key] = el.value; }
+                else if (el.type === 'checkbox') fields[key] = el.checked;
+                else fields[key] = el.value;
+            });
+            form.querySelectorAll('[data-photo-picker]').forEach(function (picker) {
+                var m = /^Answers\[(\d+)\]/.exec(picker.querySelector('input[type=file]').name);
+                var n = picker.photoFiles ? picker.photoFiles().length : 0;
+                if (m && n > 0) photos[indexToQuestionId[m[1]]] = n;
+            });
+            // 2026-10-09 (revisit): saved photos the supervisor removed — restored as removed too.
+            var removedPhotos = savedPhotoIds.filter(function (id) {
+                return !form.querySelector('[data-kept-photo="' + id + '"]');
+            });
+            return { v: 1, savedAt: Date.now(), fields: fields, photos: photos, removedPhotos: removedPhotos };
+        }
+
+        var saveTimer = null;
+        function saveDraftSoon() {
+            if (submitted) return;
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(saveDraft, 300);
+        }
+        function saveDraft() {
+            if (submitted) return;
+            var store = storage();
+            if (!store) { draftStatus.textContent = text.storageOff; return; }
+            try {
+                var draft = collectDraft();
+                store.setItem(draftKey, JSON.stringify(draft));
+                draftStatus.textContent = text.savedAt.replace('{0}', timeText(draft.savedAt));
+            } catch (err) {
+                draftStatus.textContent = text.storageOff;
+            }
+        }
+        function clearDraft() {
+            var store = storage();
+            if (!store) return;
+            try { store.removeItem(draftKey); } catch (err) { }
+        }
+
+        // Old drafts (other visits/users on this device) are only useful on the visit's own day.
+        function pruneOldDrafts() {
+            var store = storage();
+            if (!store) return;
+            try {
+                var stale = [];
+                for (var k = 0; k < store.length; k++) {
+                    var key = store.key(k);
+                    if (!key || key.indexOf(draftPrefix) !== 0) continue;
+                    var savedAt = 0;
+                    try { savedAt = JSON.parse(store.getItem(key)).savedAt || 0; } catch (err) { }
+                    if (Date.now() - savedAt > draftMaxAgeMs) stale.push(key);
+                }
+                stale.forEach(function (key) { store.removeItem(key); });
+            } catch (err) { }
+        }
+
+        function restoreDraft() {
+            var store = storage();
+            if (!store) { draftStatus.textContent = text.storageOff; return; }
+            var draft = null;
+            try { draft = JSON.parse(store.getItem(draftKey) || 'null'); } catch (err) { }
+            if (!draft || draft.v !== 1 || !draft.fields) return;
+            if (serverRerender) return;
+
+            Array.prototype.forEach.call(form.elements, function (el) {
+                var key = draftField(el);
+                if (!key || !Object.prototype.hasOwnProperty.call(draft.fields, key)) return;
+                var value = draft.fields[key];
+                if (el.type === 'radio') el.checked = el.value === value;
+                else if (el.type === 'checkbox') el.checked = !!value;
+                else el.value = value;
+            });
+            // Re-run each row's show/hide logic ("تم التصحيح فورًا" box) for the restored answers.
+            form.querySelectorAll('input[type=radio]:checked, input[type=number]').forEach(function (el) {
+                el.dispatchEvent(new Event('change'));
+            });
+
+            (draft.removedPhotos || []).forEach(function (id) {
+                var cell = form.querySelector('[data-kept-photo="' + id + '"]');
+                var picker = cell && cell.closest('[data-photo-picker]');
+                if (cell) cell.remove();
+                if (picker && picker.refresh) picker.refresh();
+            });
+
+            var photoQuestions = Object.keys(draft.photos || {});
+            photoQuestions.forEach(function (qid) {
+                var hidden = form.querySelector('input[name$="].QuestionId"][value="' + qid + '"]');
+                var row = hidden && hidden.closest('[data-question-type]');
+                var warning = row && row.querySelector('[data-draft-photo-warning]');
+                if (warning) warning.classList.remove('hidden');
+            });
+
+            draftBanner.querySelector('[data-draft-text]').textContent = text.draftRestored.replace('{0}', timeText(draft.savedAt));
+            draftBanner.querySelector('[data-draft-photos]').classList.toggle('hidden', photoQuestions.length === 0);
+            draftBanner.classList.remove('hidden');
+            draftStatus.textContent = text.savedAt.replace('{0}', timeText(draft.savedAt));
+        }
+
+        draftBanner.querySelector('[data-draft-discard]').addEventListener('click', function () {
+            if (!confirm(text.draftDiscardConfirm)) return;
+            clearDraft();
+            submitted = true; // no autosave while reloading
+            window.location.reload();
+        });
+
+        // ---------- 3) submit via fetch ----------
+        function showErrors(messages) {
+            var list = errorBox.querySelector('ul');
+            list.innerHTML = '';
+            messages.forEach(function (m) {
+                var li = document.createElement('li');
+                li.textContent = m;
+                list.appendChild(li);
+            });
+            errorBox.classList.toggle('hidden', messages.length === 0);
+            if (messages.length) errorBox.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+        function setBusy(busy) {
+            submitting = busy;
+            submitButton.disabled = busy;
+            submitLabel.textContent = busy ? text.sending : submitLabelText;
+        }
+        function fail(messages) {
+            showErrors(messages);
+            setBusy(false);
+        }
+
+        function handleResponse(res) {
+            if (res.status === 401 || res.type === 'opaqueredirect') { showSession('expired'); return fail([text.sessionExpired]); }
+            if (res.status === 403) { showSession('forbidden'); return fail([text.forbidden]); }
+            if (res.status === 400) return fail([text.antiforgery]);
+            if (res.status === 413) return fail([text.tooLarge]);
+            if (res.status === 404) return fail([text.notFound]);
+            if (res.ok || res.status === 422) {
+                return res.json().then(function (data) {
+                    if (data && data.ok && data.redirectUrl) {
+                        submitted = true;
+                        clearTimeout(saveTimer);
+                        clearDraft();
+                        window.location.href = data.redirectUrl;
+                        return;
+                    }
+                    fail(data && data.errors && data.errors.length ? data.errors : [text.serverError.replace('{0}', res.status)]);
+                }, function () { fail([text.serverError.replace('{0}', res.status)]); });
+            }
+            fail([text.serverError.replace('{0}', res.status)]);
+        }
+
+        function submitAudit() {
+            if (submitting) return;
+            setBusy(true);
+            showErrors([]);
+            saveDraft();
+            // Check the session (and refresh the antiforgery token) before uploading what may be
+            // tens of MB of photos.
+            checkSession().then(function (state) {
+                if (state === 'expired') return fail([text.sessionExpired]);
+                if (state === 'forbidden') return fail([text.forbidden]);
+                if (state === 'unreachable') return fail([text.unreachable]);
+                return fetch(form.action, {
+                    method: 'POST', body: new FormData(form), credentials: 'same-origin', redirect: 'manual',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                }).then(handleResponse, function () { fail([text.networkError]); });
+            });
+        }
+
+        // ---------- wiring ----------
+        if (!window.fetch || !window.FormData || !window.Promise) return; // plain form post, as before
+
+        window.auditSubmit = submitAudit;
+        pruneOldDrafts();
+        restoreDraft();
+        form.addEventListener('input', saveDraftSoon);
+        form.addEventListener('change', saveDraftSoon);
+        form.addEventListener('audit:photos', saveDraftSoon);
+
+        setInterval(function () { if (!submitting) checkSession(); }, keepAliveEveryMs);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') checkSessionSoon();
+        });
+        window.addEventListener('focus', checkSessionSoon);
+        window.addEventListener('online', checkSessionSoon);
+    })();
+</script>

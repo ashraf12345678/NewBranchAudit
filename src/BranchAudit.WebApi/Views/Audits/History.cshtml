@@ -1,0 +1,41 @@
+@model HistoryViewModel
+@{
+    ViewData["Title"] = L["زياراتي السابقة"].Value;
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["زياراتي السابقة"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} زيارة", Model.Visits.Count]</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
+                <tr>
+                    <th class="p-3.5 text-start">@L["الفرع"]</th>
+                    <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                    <th class="p-3.5 text-start">@L["السكور"]</th>
+                    <th class="p-3.5 text-start"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var v in Model.Visits)
+                {
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@v.BranchName</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@v.VisitDate.ToString("yyyy-MM-dd")</td>
+                        <td class="p-3.5 font-mono font-bold text-[rgb(var(--rgb-accent-text))]">@v.TotalScore%</td>
+                        <td class="p-3.5">
+                            <a asp-controller="Audits" asp-action="Report" asp-route-auditId="@v.AuditId"
+                               class="text-xs bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] transition no-underline">@L["عرض التقرير"]</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Visits.Any())
+                {
+                    <tr><td colspan="4" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد زيارات بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

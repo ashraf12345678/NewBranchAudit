@@ -19,6 +19,7 @@ public class BranchListRow
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? NameEn { get; set; }
     public string? Code { get; set; }
     public string? Address { get; set; }
     public string? City { get; set; }
@@ -44,6 +45,7 @@ public class BranchEditViewModel
 {
     public int BranchId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? NameEn { get; set; }
     public string? Code { get; set; }
     public string? Address { get; set; }
     public string? City { get; set; }
@@ -54,4 +56,15 @@ public class BranchEditViewModel
     public List<AvailableManagerOption> AvailableManagers { get; set; } = new();
 
     public List<string> ErrorMessages { get; set; } = new();
+}
+
+/// <summary>Confirmation page for BranchesController.Delete (2026-09-19).</summary>
+public class BranchDeleteViewModel
+{
+    public int BranchId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? ManagerName { get; set; }
+    public int AuditsCount { get; set; }
+    public int OpenTicketsCount { get; set; }
+    public int PendingVisitsCount { get; set; }
 }

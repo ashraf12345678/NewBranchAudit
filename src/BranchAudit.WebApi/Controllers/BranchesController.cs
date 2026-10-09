@@ -1,4 +1,6 @@
 using BranchAudit.Application.Common.Interfaces;
+using BranchAudit.Application.Visits;
+using BranchAudit.WebApi.Localization;
 using BranchAudit.Domain.Entities;
 using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
@@ -26,6 +28,15 @@ namespace BranchAudit.WebApi.Controllers;
 /// plus whoever currently manages this branch; picking someone new frees the previous
 /// manager's ManagedBranchId automatically, following the same diff-and-update approach as
 /// SupervisorsController.EditBranches/UpdateBranches.
+///
+/// 2026-09-19: policy change — every branch must have a manager. Create() now requires
+/// managerUserId (both client-side via the view's `required` select and server-side here);
+/// Update() can no longer unassign a branch's manager, only reassign to a different eligible
+/// BranchManager — the "-- بدون مدير --" option was removed from the Edit dropdown entirely.
+/// Branches that already had no manager before this change (only possible via direct DB edits,
+/// since the UI never allowed it before Create existed either) aren't blocked from loading —
+/// LoadBranchesViewModelAsync/DashboardController.Admin surface them as a warning instead so a
+/// QualityManager can fix them via Edit, which still enforces the "must pick someone" rule.
 /// </summary>
 [Authorize(Policy = Policies.ManageBranches)]
 public class BranchesController : Controller
@@ -48,35 +59,41 @@ public class BranchesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(string name, string? code, string? address, string? city, string? managerUserId)
+    public async Task<IActionResult> Create(string name, string? nameEn, string? code, string? address, string? city, string? managerUserId)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             var vm = await LoadBranchesViewModelAsync();
-            vm.ErrorMessages.Add("اسم الفرع مطلوب.");
+            vm.ErrorMessages.Add(UiText.T("اسم الفرع مطلوب."));
             return View(nameof(Index), vm);
         }
 
-        // لو تم اختيار مدير فرع من القائمة، تأكد إنه فعلاً بدور BranchManager ومش مربوط بفرع تاني
-        ApplicationUser? manager = null;
-        if (!string.IsNullOrWhiteSpace(managerUserId))
+        // 2026-09-19: مدير الفرع بقى إلزامي — كل فرع لازم يتربط بمدير فرع وقت الإنشاء، مفيش
+        // فروع من غير مدير بعد النهاردة (استثناء الفروع القديمة اللي اتعملت قبل القاعدة دي).
+        if (string.IsNullOrWhiteSpace(managerUserId))
         {
-            manager = await _userManager.FindByIdAsync(managerUserId);
-            var isValidManager = manager is not null
-                && !manager.ManagedBranchId.HasValue
-                && await _userManager.IsInRoleAsync(manager, nameof(UserRole.BranchManager));
+            var vm = await LoadBranchesViewModelAsync();
+            vm.ErrorMessages.Add(UiText.T("مدير الفرع مطلوب — لازم تختار مدير فرع عند إنشاء فرع جديد."));
+            return View(nameof(Index), vm);
+        }
 
-            if (!isValidManager)
-            {
-                var vm = await LoadBranchesViewModelAsync();
-                vm.ErrorMessages.Add("مدير الفرع المحدد غير صالح أو مرتبط بفرع آخر بالفعل.");
-                return View(nameof(Index), vm);
-            }
+        // تأكد إن المدير المختار فعلاً بدور BranchManager ومش مربوط بفرع تاني
+        var manager = await _userManager.FindByIdAsync(managerUserId);
+        var isValidManager = manager is not null
+            && !manager.ManagedBranchId.HasValue
+            && await _userManager.IsInRoleAsync(manager, nameof(UserRole.BranchManager));
+
+        if (!isValidManager)
+        {
+            var vm = await LoadBranchesViewModelAsync();
+            vm.ErrorMessages.Add(UiText.T("مدير الفرع المحدد غير صالح أو مرتبط بفرع آخر بالفعل."));
+            return View(nameof(Index), vm);
         }
 
         var branch = new Branch
         {
             Name = name.Trim(),
+            NameEn = string.IsNullOrWhiteSpace(nameEn) ? null : nameEn.Trim(),
             Code = string.IsNullOrWhiteSpace(code) ? null : code.Trim(),
             Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim(),
             City = string.IsNullOrWhiteSpace(city) ? null : city.Trim(),
@@ -86,12 +103,9 @@ public class BranchesController : Controller
         _context.Branches.Add(branch);
         await _context.SaveChangesAsync(CancellationToken.None);
 
-        // اربط مدير الفرع المختار (لو فيه) بالفرع اللي اتعمل دلوقتي — لازم بعد الحفظ عشان نعرف Branch.Id
-        if (manager is not null)
-        {
-            manager.ManagedBranchId = branch.Id;
-            await _userManager.UpdateAsync(manager);
-        }
+        // اربط مدير الفرع المختار بالفرع اللي اتعمل دلوقتي — لازم بعد الحفظ عشان نعرف Branch.Id
+        manager!.ManagedBranchId = branch.Id;
+        await _userManager.UpdateAsync(manager);
 
         return RedirectToAction(nameof(Index));
     }
@@ -109,7 +123,7 @@ public class BranchesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Update(int id, string name, string? code, string? address, string? city, string? managerUserId)
+    public async Task<IActionResult> Update(int id, string name, string? nameEn, string? code, string? address, string? city, string? managerUserId)
     {
         var branch = await _context.Branches.FirstOrDefaultAsync(b => b.Id == id);
         if (branch is null)
@@ -118,21 +132,29 @@ public class BranchesController : Controller
         if (string.IsNullOrWhiteSpace(name))
         {
             var vm = await LoadBranchEditViewModelAsync(branch);
-            vm.ErrorMessages.Add("اسم الفرع مطلوب.");
+            vm.ErrorMessages.Add(UiText.T("اسم الفرع مطلوب."));
             return View(nameof(Edit), vm);
         }
 
         // مدير الفرع الحالي (لو موجود) — نفس ApplicationUser.ManagedBranchId المستخدم في Create
         var currentManager = await _userManager.Users.FirstOrDefaultAsync(u => u.ManagedBranchId == branch.Id);
 
-        var managerIdProvided = !string.IsNullOrWhiteSpace(managerUserId);
+        // 2026-09-19: مدير الفرع بقى إلزامي هنا كمان — الفرع ممكن يتغيّر مديره لمدير تاني، لكن
+        // مينفعش يتفصل بدون بديل (اختيار "بدون مدير" اتشال من الـ view خالص).
+        if (string.IsNullOrWhiteSpace(managerUserId))
+        {
+            var vm = await LoadBranchEditViewModelAsync(branch);
+            vm.ErrorMessages.Add(UiText.T("مدير الفرع مطلوب — لا يمكن ترك الفرع بدون مدير."));
+            return View(nameof(Edit), vm);
+        }
+
         ApplicationUser? newManager = null;
 
         // لو الاختيار اتغير عن المدير الحالي، تحقق إن المدير الجديد فعلاً بدور BranchManager
         // ومش مربوط بفرع تاني (السماح له فقط لو مش مرتبط بأي فرع، أو مرتبط بنفس الفرع ده أصلاً)
-        if (managerIdProvided && managerUserId != currentManager?.Id)
+        if (managerUserId != currentManager?.Id)
         {
-            newManager = await _userManager.FindByIdAsync(managerUserId!);
+            newManager = await _userManager.FindByIdAsync(managerUserId);
             var isValidManager = newManager is not null
                 && await _userManager.IsInRoleAsync(newManager, nameof(UserRole.BranchManager))
                 && (!newManager.ManagedBranchId.HasValue || newManager.ManagedBranchId == branch.Id);
@@ -140,28 +162,20 @@ public class BranchesController : Controller
             if (!isValidManager)
             {
                 var vm = await LoadBranchEditViewModelAsync(branch);
-                vm.ErrorMessages.Add("مدير الفرع المحدد غير صالح أو مرتبط بفرع آخر بالفعل.");
+                vm.ErrorMessages.Add(UiText.T("مدير الفرع المحدد غير صالح أو مرتبط بفرع آخر بالفعل."));
                 return View(nameof(Edit), vm);
             }
         }
 
         branch.Name = name.Trim();
+        branch.NameEn = string.IsNullOrWhiteSpace(nameEn) ? null : nameEn.Trim();
         branch.Code = string.IsNullOrWhiteSpace(code) ? null : code.Trim();
         branch.Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
         branch.City = string.IsNullOrWhiteSpace(city) ? null : city.Trim();
 
-        if (!managerIdProvided)
+        if (newManager is not null)
         {
-            // تم اختيار "بدون مدير" — افصل المدير الحالي لو موجود
-            if (currentManager is not null)
-            {
-                currentManager.ManagedBranchId = null;
-                await _userManager.UpdateAsync(currentManager);
-            }
-        }
-        else if (newManager is not null)
-        {
-            // اتغير المدير: افصل القديم واربط الجديد
+            // اتغير المدير: افصل القديم (لو موجود) واربط الجديد
             if (currentManager is not null && currentManager.Id != newManager.Id)
             {
                 currentManager.ManagedBranchId = null;
@@ -171,15 +185,69 @@ public class BranchesController : Controller
             newManager.ManagedBranchId = branch.Id;
             await _userManager.UpdateAsync(newManager);
         }
-        // لو managerIdProvided صح وnewManager null، يبقى المدير المختار هو نفسه الحالي — مفيش تغيير مطلوب
+        // لو newManager null، يبقى المدير المختار هو نفسه الحالي — مفيش تغيير مطلوب في الربط
 
         await _context.SaveChangesAsync(CancellationToken.None);
         return RedirectToAction(nameof(Index));
     }
 
+    /// <summary>2026-09-19: confirmation page for removing a branch — always shown, with counts of
+    /// what's attached to it.</summary>
+    [HttpGet]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var branch = await _context.Branches.FirstOrDefaultAsync(b => b.Id == id && b.IsActive);
+        if (branch is null)
+            return NotFound();
+
+        var manager = await _userManager.Users.FirstOrDefaultAsync(u => u.ManagedBranchId == id);
+
+        return View(new BranchDeleteViewModel
+        {
+            BranchId = id,
+            Name = UiLanguage.Pick(branch.Name, branch.NameEn),
+            ManagerName = manager?.FullName,
+            AuditsCount = await _context.Audits.CountAsync(a => a.BranchId == id),
+            OpenTicketsCount = await _context.Tickets.CountAsync(t => t.BranchId == id
+                && t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected),
+            PendingVisitsCount = await _context.Visits.NotCancelled().CountAsync(v => v.BranchId == id && v.AuditId == null && !v.IsCompleted)
+        });
+    }
+
+    /// <summary>
+    /// 2026-09-19: soft delete (IsActive = false), same pattern as questions/templates — audits,
+    /// tickets and visits reference Branch by FK (Restrict), so a hard delete would either fail or
+    /// wipe history. The branch disappears from the branches list, visit pickers and dashboards
+    /// (all already filter IsActive); old audits/tickets keep showing its name. The branch's
+    /// manager is released (ManagedBranchId = null) so they can be assigned to another branch —
+    /// otherwise they'd stay tied to a dead one and never show up in any manager dropdown.
+    /// Pending visits and open tickets are NOT cancelled; the confirmation page reports the counts.
+    /// </summary>
+    [HttpPost, ActionName("Delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteConfirmed(int id)
+    {
+        var branch = await _context.Branches.FirstOrDefaultAsync(b => b.Id == id && b.IsActive);
+        if (branch is null)
+            return NotFound();
+
+        branch.IsActive = false;
+        await _context.SaveChangesAsync(CancellationToken.None);
+
+        var manager = await _userManager.Users.FirstOrDefaultAsync(u => u.ManagedBranchId == id);
+        if (manager is not null)
+        {
+            manager.ManagedBranchId = null;
+            await _userManager.UpdateAsync(manager);
+        }
+
+        TempData["ToastSuccess"] = UiText.T("تم حذف الفرع.");
+        return RedirectToAction(nameof(Index));
+    }
+
     private async Task<BranchesViewModel> LoadBranchesViewModelAsync()
     {
-        var branches = await _context.Branches.OrderBy(b => b.Name).ToListAsync();
+        var branches = await _context.Branches.Where(b => b.IsActive).OrderBy(b => b.Name).ToListAsync();
 
         var branchManagers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
         var managerNameByBranchId = branchManagers
@@ -193,6 +261,7 @@ public class BranchesController : Controller
             {
                 Id = b.Id,
                 Name = b.Name,
+                NameEn = b.NameEn,
                 Code = b.Code,
                 Address = b.Address,
                 City = b.City,
@@ -216,6 +285,7 @@ public class BranchesController : Controller
         {
             BranchId = branch.Id,
             Name = branch.Name,
+            NameEn = branch.NameEn,
             Code = branch.Code,
             Address = branch.Address,
             City = branch.City,

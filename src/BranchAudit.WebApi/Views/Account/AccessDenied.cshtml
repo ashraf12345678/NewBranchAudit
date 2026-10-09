@@ -1,10 +1,10 @@
 @{
-    ViewData["Title"] = "غير مصرح";
+    ViewData["Title"] = L["غير مصرح"].Value;
 }
-<div class="max-w-md mx-auto mt-10 text-center bg-slate-900/70 border border-red-900/40 rounded-2xl p-8 space-y-3">
-    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-red-950/60 border border-red-800/60 text-red-400 mx-auto">
+<div class="max-w-md mx-auto mt-10 text-center bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-danger-border-2)/40%)] rounded-2xl p-8 space-y-3">
+    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[rgb(var(--rgb-danger-bg)/60%)] border border-[rgb(var(--rgb-danger-border)/60%)] text-[rgb(var(--rgb-danger-text))] mx-auto">
         <i data-lucide="shield-x" class="w-7 h-7"></i>
     </div>
-    <h2 class="text-xl font-black text-white">عذرًا</h2>
-    <p class="text-sm text-slate-400">مالكش صلاحية توصل للصفحة دي.</p>
+    <h2 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["عذرًا"]</h2>
+    <p class="text-sm text-[rgb(var(--rgb-text-muted))]">@L["مالكش صلاحية توصل للصفحة دي."]</p>
 </div>

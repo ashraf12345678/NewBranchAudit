@@ -1,0 +1,44 @@
+@*
+    2026-10-02: full-screen layout for taking an exam (docs/design/assessments/6-taking-exam.png) — no
+    sidebar, no app top bar; the page draws its own minimal bar. Same <head> essentials as _Layout
+    (theme before first paint, Tailwind CDN + config, Lucide, Cairo, site.css) so tokens and themes match.
+*@
+<!DOCTYPE html>
+<html lang="@UiLanguage.Lang" dir="@UiLanguage.Dir" class="h-full">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>@ViewData["Title"] - @L["رقيب"]</title>
+    <link rel="icon" href="~/favicon.ico" sizes="any" asp-append-version="true">
+    <script>
+        (function () {
+            try { if (localStorage.getItem('theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) { }
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: {
+                fontFamily: { sans: ['Cairo', '"Segoe UI"', 'Tahoma', 'Arial', 'sans-serif'], mono: ['ui-monospace', 'Consolas', 'Cairo', 'monospace'] },
+                fontWeight: { black: '700' }
+            } }
+        }
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/lightbox.css" asp-append-version="true" />
+</head>
+<body class="min-h-full font-sans antialiased bg-[rgb(var(--rgb-page))] text-[rgb(var(--rgb-text-heading))]"
+      data-toast-success="@TempData["ToastSuccess"]" data-toast-error="@TempData["ToastError"]">
+    @RenderBody()
+    <div id="toast-container" class="fixed bottom-5 end-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <partial name="_LightboxScript" />
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

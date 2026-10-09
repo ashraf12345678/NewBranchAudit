@@ -1,0 +1,9 @@
+@model QualityManagerDashboardViewModel
+@*
+    2026-09-30: response of DashboardController.QualityPart(part = "period") — the three parts the
+    period filter drives. The dashboard script swaps each [data-qm-part] into the page.
+*@
+<partial name="_QmRangeFilter" model="Model" />
+<partial name="_QmCompliance" model="Model" />
+<partial name="_QmKpis" model="Model" />
+<partial name="_QmTopViolations" model="Model" />

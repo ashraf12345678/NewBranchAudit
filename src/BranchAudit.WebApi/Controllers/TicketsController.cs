@@ -1,4 +1,5 @@
 using BranchAudit.Application.Common.Interfaces;
+using BranchAudit.WebApi.Localization;
 using BranchAudit.Domain.Entities;
 using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
@@ -18,6 +19,12 @@ namespace BranchAudit.WebApi.Controllers;
 /// Authorization ("can this role view/close tickets") is expressed with named policies
 /// (Authorization/Policies.cs); Data Scope ("which branch's tickets") comes from
 /// IBranchAccessService, not from role-specific code paths.
+///
+/// 2026-09-16: optional department (team) routing added — see Ticket.AssignedToDepartmentId,
+/// Department.cs and DepartmentsController. A ticket with a department assigned can only be
+/// resolved by that department's manager (ApplicationUser.ManagedDepartmentId), not by the
+/// branch's own manager; see CanResolveTicket, used consistently by Index/Details (to decide
+/// whether to show the "حل التذكرة" button) and Resolve (to actually enforce it server-side).
 /// </summary>
 [Authorize(Policy = Policies.ViewTickets)]
 public class TicketsController : Controller
@@ -26,17 +33,23 @@ public class TicketsController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IBranchAccessService _branchAccess;
     private readonly IFileStorageService _fileStorage;
+    private readonly INotificationService _notifications;
+    private readonly IWorkOrderService _workOrders;
 
     public TicketsController(
         IApplicationDbContext context,
         UserManager<ApplicationUser> userManager,
         IBranchAccessService branchAccess,
-        IFileStorageService fileStorage)
+        IFileStorageService fileStorage,
+        INotificationService notifications,
+        IWorkOrderService workOrders)
     {
         _context = context;
         _userManager = userManager;
         _branchAccess = branchAccess;
         _fileStorage = fileStorage;
+        _notifications = notifications;
+        _workOrders = workOrders;
     }
 
     /// <summary>
@@ -45,27 +58,38 @@ public class TicketsController : Controller
     /// (as QualityManagerController.Tickets did). The view decides whether to render the
     /// branch column / resolve / validate actions based on role, same as before.
     ///
-    /// 2026-09-16: optional <paramref name="severity"/> / <paramref name="openOnly"/> query-string
-    /// filters, so the Home dashboard's "تذاكر عالية الخطورة" and "التذاكر المفتوحة" stat boxes can
-    /// deep-link to just the tickets they're counting instead of the full unfiltered list (flagged
-    /// as a gap in the 2026-09-15 clickable-stat-boxes work). <paramref name="openOnly"/> uses the
-    /// same "still open" definition as every open-ticket count elsewhere in this controller/
-    /// DashboardController (Status != Closed && Status != Rejected — i.e. also covers InProgress/
-    /// Resolved/Reopened, not just the literal "Open" status), so the list a box links to always
-    /// matches the number printed on that box.
+    /// 2026-09-16: also includes any ticket routed to a department the caller manages, even on a
+    /// branch outside their normal branch scope (e.g. a Supervisor who manages the "الصيانة"
+    /// department needs to see Maintenance-routed tickets on branches they don't personally
+    /// supervise) — see Ticket.AssignedToDepartmentId.
+    ///
+    /// Optional <paramref name="severity"/> / <paramref name="openOnly"/> query-string filters
+    /// (also 2026-09-16), so the Home dashboard's "تذاكر عالية الخطورة" and "التذاكر المفتوحة" stat
+    /// boxes can deep-link to just the tickets they're counting instead of the full unfiltered
+    /// list (flagged as a gap in the 2026-09-15 clickable-stat-boxes work). <paramref
+    /// name="openOnly"/> uses the same "still open" definition as every open-ticket count
+    /// elsewhere in this controller/DashboardController (Status != Closed && Status != Rejected
+    /// — i.e. also covers InProgress/Resolved/Reopened, not just the literal "Open" status), so
+    /// the list a box links to always matches the number printed on that box.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Index(SeverityLevel? severity, bool openOnly = false)
     {
         var accessibleBranchIds = await _branchAccess.GetAccessibleBranchIdsAsync();
+        var currentUser = await GetCurrentUserAsync();
+        var managedDepartmentId = currentUser?.ManagedDepartmentId;
 
         var query = _context.Tickets
             .Include(t => t.TicketType)
             .Include(t => t.Branch)
+            .Include(t => t.AssignedToDepartment)
             .AsQueryable();
 
         if (accessibleBranchIds is not null)
-            query = query.Where(t => accessibleBranchIds.Contains(t.BranchId));
+        {
+            query = query.Where(t => accessibleBranchIds.Contains(t.BranchId)
+                || (managedDepartmentId.HasValue && t.AssignedToDepartmentId == managedDepartmentId));
+        }
 
         if (severity.HasValue)
             query = query.Where(t => t.Severity == severity.Value);
@@ -78,19 +102,42 @@ public class TicketsController : Controller
             .Select(t => new TicketRow
             {
                 Id = t.Id,
-                TicketTypeName = t.TicketType.Name,
+                TicketTypeName = (UiLanguage.IsEnglish && t.TicketType.NameEn != null ? t.TicketType.NameEn : t.TicketType.Name),
                 Severity = t.Severity.ToString(),
                 Status = t.Status.ToString(),
                 Description = t.Description,
                 CreatedAt = t.CreatedAt,
-                BranchName = t.Branch.Name,
-                BranchId = t.BranchId
+                DueDate = t.DueDate,
+                BranchName = (UiLanguage.IsEnglish && t.Branch.NameEn != null ? t.Branch.NameEn : t.Branch.Name),
+                BranchId = t.BranchId,
+                AssignedToDepartmentId = t.AssignedToDepartmentId,
+                AssignedToDepartmentName = t.AssignedToDepartment != null ? (UiLanguage.IsEnglish && t.AssignedToDepartment.NameEn != null ? t.AssignedToDepartment.NameEn : t.AssignedToDepartment.Name) : null
             })
             .ToListAsync();
 
         var managerByBranchId = await GetManagerByBranchIdAsync();
+        var isBranchManager = User.IsInRole(nameof(UserRole.BranchManager));
+        // 2026-10-06: tickets with a work order leave the «حل التذكرة» flow (maintenance module).
+        var departmentTicketIds = tickets.Where(t => t.AssignedToDepartmentId.HasValue).Select(t => t.Id).ToList();
+        // 2026-10-06 (phase 2): + the stage, so lists can tell «بانتظار تأكيد الفرع» (7) from «بانتظار الإغلاق» (8)
+        // without a new TicketStatus value.
+        var workOrderByTicketId = departmentTicketIds.Count == 0
+            ? new Dictionary<int, (int Id, WorkOrderStage Stage)>()
+            : (await _context.WorkOrders.Where(w => departmentTicketIds.Contains(w.TicketId))
+                    .Select(w => new { w.TicketId, w.Id, w.Stage }).ToListAsync())
+                .ToDictionary(w => w.TicketId, w => (w.Id, w.Stage));
         foreach (var ticket in tickets)
+        {
             ticket.AssignedToName = managerByBranchId.TryGetValue(ticket.BranchId, out var manager) ? manager.FullName : null;
+            var hasBranchAccess = accessibleBranchIds is null || accessibleBranchIds.Contains(ticket.BranchId);
+            if (workOrderByTicketId.TryGetValue(ticket.Id, out var wo))
+            {
+                ticket.WorkOrderId = wo.Id;
+                ticket.WorkOrderStage = wo.Stage;
+            }
+            ticket.CanResolve = ticket.WorkOrderId is null
+                && CanResolveTicket(ticket.AssignedToDepartmentId, ticket.Status, isBranchManager, hasBranchAccess, managedDepartmentId);
+        }
 
         return View(new TicketsViewModel
         {
@@ -104,7 +151,9 @@ public class TicketsController : Controller
     /// Reached by clicking through the Dashboard's branch table: current open tickets for one
     /// branch (was QualityManagerController.BranchTickets). Scoped through the same
     /// IBranchAccessService as everything else here, so a BranchManager could reach their own
-    /// branch through this route too, not just QualityManager.
+    /// branch through this route too, not just QualityManager. Read-only (no resolve/validate
+    /// actions on this view), so it doesn't need CanResolve — department name is still shown for
+    /// context though.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Branch(int branchId)
@@ -118,34 +167,54 @@ public class TicketsController : Controller
 
         var tickets = await _context.Tickets
             .Include(t => t.TicketType)
+            .Include(t => t.AssignedToDepartment)
             .Where(t => t.BranchId == branchId && t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected)
             .OrderByDescending(t => t.CreatedAt)
             .Select(t => new TicketRow
             {
                 Id = t.Id,
-                TicketTypeName = t.TicketType.Name,
+                TicketTypeName = (UiLanguage.IsEnglish && t.TicketType.NameEn != null ? t.TicketType.NameEn : t.TicketType.Name),
                 Severity = t.Severity.ToString(),
                 Status = t.Status.ToString(),
                 Description = t.Description,
                 CreatedAt = t.CreatedAt,
-                BranchId = t.BranchId
+                DueDate = t.DueDate,
+                BranchId = t.BranchId,
+                AssignedToDepartmentId = t.AssignedToDepartmentId,
+                AssignedToDepartmentName = t.AssignedToDepartment != null ? (UiLanguage.IsEnglish && t.AssignedToDepartment.NameEn != null ? t.AssignedToDepartment.NameEn : t.AssignedToDepartment.Name) : null
             })
             .ToListAsync();
 
         var managerByBranchId = await GetManagerByBranchIdAsync();
         var assignedToName = managerByBranchId.TryGetValue(branchId, out var manager) ? manager.FullName : null;
+        // 2026-10-06 (maintenance phase 2): work-order stage for the «بانتظار تأكيد الفرع / الإغلاق» chip.
+        var ticketIds = tickets.Select(t => t.Id).ToList();
+        var stages = await _context.WorkOrders.Where(w => ticketIds.Contains(w.TicketId))
+            .Select(w => new { w.TicketId, w.Id, w.Stage }).ToListAsync();
         foreach (var ticket in tickets)
+        {
             ticket.AssignedToName = assignedToName;
+            var wo = stages.FirstOrDefault(s => s.TicketId == ticket.Id);
+            ticket.WorkOrderId = wo?.Id;
+            ticket.WorkOrderStage = wo?.Stage;
+        }
 
         return View(new BranchTicketsViewModel
         {
             BranchId = branch.Id,
-            BranchName = branch.Name,
+            BranchName = UiLanguage.Pick(branch.Name, branch.NameEn),
             Tickets = tickets
         });
     }
 
-    /// <summary>Ticket details + status log. Was duplicated on both former role controllers.</summary>
+    /// <summary>
+    /// Ticket details + status log. Was duplicated on both former role controllers.
+    ///
+    /// 2026-09-16: access is granted either the original way (the caller's branch scope covers
+    /// this ticket's branch) or, new, when the ticket is routed to a department the caller
+    /// manages — same widened visibility as Index above, needed so a department manager can open
+    /// a ticket's details even for a branch outside their normal scope.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> Details(int ticketId)
     {
@@ -154,77 +223,155 @@ public class TicketsController : Controller
             .Include(t => t.Branch)
             .Include(t => t.StatusLogs)
             .Include(t => t.Attachments)
+            .Include(t => t.AssignedToDepartment)
             .FirstOrDefaultAsync(t => t.Id == ticketId);
 
-        if (ticket is null || !await _branchAccess.CanAccessBranchAsync(ticket.BranchId))
+        if (ticket is null)
             return NotFound();
 
-        var vm = await BuildTicketDetailsViewModelAsync(ticket);
+        var currentUser = await GetCurrentUserAsync();
+        var canAccessByDepartment = ticket.AssignedToDepartmentId.HasValue
+            && currentUser?.ManagedDepartmentId == ticket.AssignedToDepartmentId;
+
+        if (!canAccessByDepartment && !await _branchAccess.CanAccessBranchAsync(ticket.BranchId))
+            return NotFound();
+
+        var vm = await BuildTicketDetailsViewModelAsync(ticket, currentUser);
         return View(vm);
     }
 
     /// <summary>
-    /// Manual ticket creation for the caller's own branch (2026-09-15, "إنشاء قضية جديدة" quick
+    /// Manual ticket creation for the caller's own branch (2026-09-15, "إنشاء تذكرة جديدة" quick
     /// action on Dashboard/BranchHome). BranchManager only (Policies.CreateTickets) — whether a
     /// Supervisor should also get an entry point for this is still an open question from
     /// `ticket-workflow-assignment-resolution-closure-rules.md`. Ticket already had
     /// CreatedManually/TicketTypeId/Severity/Description; this is simply the first UI path that
     /// actually sets CreatedManually = true instead of leaving every ticket auto-generated.
+    ///
+    /// 2026-09-16: the form gained an optional department picker and optional evidence photos —
+    /// see the POST overload below.
     /// </summary>
     [HttpGet]
     [Authorize(Policy = Policies.CreateTickets)]
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(int? branchId = null)
     {
-        var branchId = await GetOwnBranchIdAsync();
-        if (branchId is null)
+        // 2026-10-07: QualityManager / OperationsManager pick the branch on the form — no own branch needed.
+        if (!PicksBranch && await GetOwnBranchIdAsync() is null)
         {
-            TempData["ToastError"] = "لا يوجد فرع مرتبط بحسابك بعد — تواصل مع مدير الجودة.";
+            TempData["ToastError"] = UiText.T("لا يوجد فرع مرتبط بحسابك بعد — تواصل مع مدير الجودة.");
             return RedirectToAction(nameof(Index));
         }
 
-        return View(await BuildTicketCreateViewModelAsync());
+        // 2026-10-08: ?branchId= preselects the «الفرع» picker («فتح تذكرة» on Dashboard/Branch). Only for roles that
+        // pick a branch; the POST still re-checks the branch. A BranchManager's own branch is never overridden.
+        return View(await BuildTicketCreateViewModelAsync(PicksBranch ? branchId : null));
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = Policies.CreateTickets)]
-    public async Task<IActionResult> Create(int ticketTypeId, SeverityLevel severity, string? description)
+    public async Task<IActionResult> Create(
+        int ticketTypeId,
+        SeverityLevel severity,
+        string? description,
+        int? departmentId,
+        DateTime? dueDate,
+        List<IFormFile>? evidenceImages,
+        int? branchId = null)
     {
-        var branchId = await GetOwnBranchIdAsync();
-        if (branchId is null)
+        // 2026-10-08: a validation error re-renders the form with the posted type + department kept as they
+        // were (the maintenance auto-fill script leaves a posted form alone).
+        async Task<IActionResult> RedisplayAsync(string error)
         {
-            TempData["ToastError"] = "لا يوجد فرع مرتبط بحسابك بعد — تواصل مع مدير الجودة.";
-            return RedirectToAction(nameof(Index));
+            var vm = await BuildTicketCreateViewModelAsync(branchId);
+            vm.ErrorMessage = error;
+            vm.Posted = true;
+            vm.SelectedTicketTypeId = ticketTypeId > 0 ? ticketTypeId : null;
+            vm.SelectedDepartmentId = departmentId;
+            return View(vm);
+        }
+
+        // 2026-10-07: BranchManager → always its own branch (a posted branchId is ignored). QualityManager /
+        // OperationsManager → the required «الفرع» picker, re-checked against the active branches here.
+        int ticketBranchId;
+        if (PicksBranch)
+        {
+            if (branchId is null || !await _context.Branches.AnyAsync(b => b.Id == branchId && b.IsActive))
+            {
+                return await RedisplayAsync(UiText.T("لازم تختار فرع نشط للتذكرة."));
+            }
+            ticketBranchId = branchId.Value;
+        }
+        else
+        {
+            var ownBranchId = await GetOwnBranchIdAsync();
+            if (ownBranchId is null)
+            {
+                TempData["ToastError"] = UiText.T("لا يوجد فرع مرتبط بحسابك بعد — تواصل مع مدير الجودة.");
+                return RedirectToAction(nameof(Index));
+            }
+            ticketBranchId = ownBranchId.Value;
         }
 
         var ticketType = await _context.TicketTypes.FirstOrDefaultAsync(tt => tt.Id == ticketTypeId && tt.IsActive);
         if (ticketType is null)
         {
-            var vm = await BuildTicketCreateViewModelAsync();
-            vm.ErrorMessage = "لازم تختار نوع قضية صحيح.";
-            return View(vm);
+            return await RedisplayAsync(UiText.T("لازم تختار نوع تذكرة صحيح."));
         }
 
         if (string.IsNullOrWhiteSpace(description))
         {
-            var vm = await BuildTicketCreateViewModelAsync();
-            vm.ErrorMessage = "لازم تكتب وصف للقضية.";
-            return View(vm);
+            return await RedisplayAsync(UiText.T("لازم تكتب وصف للتذكرة."));
+        }
+
+        // القسم اختياري — لو اتحدد، لازم يكون قسم موجود ونشط فعلاً (مش مجرد رقم جاي من الفورم).
+        // 2026-10-08: بيتحفظ اللي اتبعت بالظبط — حتى لو النوع «نوع صيانة» والمستخدم اختار قسم تاني أو «بدون»
+        // (الاختيار التلقائي لقسم الصيانة في الفورم بس، مش هنا).
+        Department? department = null;
+        if (departmentId.HasValue)
+        {
+            department = await _context.Departments.FirstOrDefaultAsync(d => d.Id == departmentId.Value && d.IsActive);
+            if (department is null)
+            {
+                return await RedisplayAsync(UiText.T("القسم المحدد غير صالح."));
+            }
+        }
+
+        // صور توثيق اختيارية عند الإنشاء — على عكس صور "حل التذكرة" (Resolve) اللي إلزامية، هنا
+        // التذكرة ممكن تتسجل من غير صور من الأساس وتتوثق لاحقًا وقت الحل
+        var images = (evidenceImages ?? new List<IFormFile>()).Where(f => f.Length > 0).ToList();
+        if (images.Any(f => !f.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)))
+        {
+            return await RedisplayAsync(UiText.T("الملفات المرفقة لازم تكون صور فقط."));
         }
 
         var createdById = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 
         var ticket = new Ticket
         {
-            BranchId = branchId.Value,
+            BranchId = ticketBranchId,
             TicketTypeId = ticketType.Id,
             Severity = severity,
             Description = description.Trim(),
             Status = TicketStatus.Open,
             CreatedManually = true,
-            CreatedById = createdById
+            CreatedById = createdById,
+            AssignedToDepartmentId = department?.Id,
+            DueDate = dueDate?.Date
         };
         _context.Tickets.Add(ticket);
+
+        // 2026-10-06 (maintenance phase 1): routed to a maintenance department (Department.IsMaintenance)
+        // → a stage-1 work order is added in this same SaveChangesAsync. Any other department or no
+        // department: nothing happens here, the ticket behaves exactly as before.
+        await _workOrders.AttachIfMaintenanceAsync(ticket, department, createdById, User);
+
+        foreach (var image in images)
+        {
+            await using var stream = image.OpenReadStream();
+            var url = await _fileStorage.SaveAsync(stream, image.FileName, image.ContentType, HttpContext.RequestAborted);
+            ticket.Attachments.Add(new TicketAttachment { FileUrl = url, Purpose = AttachmentPurpose.Creation });
+        }
 
         // بنربط الـ log بالـ navigation property (Ticket = ticket) مش TicketId مباشرة، عشان EF
         // Core يظبط الـ FK لوحده بعد ما يتحفظ الـ ticket الجديد — كله في نفس SaveChangesAsync.
@@ -238,65 +385,170 @@ public class TicketsController : Controller
 
         await _context.SaveChangesAsync(CancellationToken.None);
 
-        TempData["ToastSuccess"] = "تم إنشاء القضية بنجاح.";
+        // 2026-09-26: notify the ticket's Handler — the department's manager when routed to a
+        // department, otherwise this branch's manager (i.e. the creator, who is excluded).
+        await _notifications.NotifyTicketAssignedAsync(new[] { ticket.Id }, excludeUserId: createdById);
+
+        // 2026-10-07: opened by someone else (QualityManager / OperationsManager) AND routed to a department →
+        // the branch's manager is not the Handler, so it wasn't told above; tell it through the same service.
+        // (Not routed → it IS the Handler and was already notified.) Stored text → Arabic.
+        if (department is not null && PicksBranch)
+        {
+            var creatorName = (await GetCurrentUserAsync())?.FullName ?? "مدير";
+            var branchManagerIds = (await _workOrders.ActiveBranchManagerIdsAsync(ticket.BranchId))
+                .Where(id => id != createdById).ToList();
+            if (branchManagerIds.Count > 0)
+            {
+                var text = (ticket.Description ?? string.Empty).Trim();
+                var message = $"{creatorName} فتح تذكرة جديدة #{ticket.Id} على فرعك (محوّلة لقسم {department.Name}): "
+                    + (text.Length > 150 ? text[..147] + "..." : text);
+                await _notifications.NotifyManyAsync(
+                    branchManagerIds.Select(id => (id, message, ticket.Id)).ToList(), NotificationEntityType.Ticket);
+            }
+        }
+
+        TempData["ToastSuccess"] = UiText.T("تم إنشاء التذكرة بنجاح.");
         return RedirectToAction(nameof(Details), new { ticketId = ticket.Id });
     }
 
     /// <summary>
     /// Handler action (was BranchManagerController.CloseTicket, then TicketsController.Close
-    /// before 2026-09-15's resolve/validate split). A BranchManager can no longer close a ticket
+    /// before 2026-09-15's resolve/validate split). The Handler can no longer close a ticket
     /// directly — this only moves it to "Resolved" and hands it to QualityManager, who alone can
     /// Approve (→ Closed) or Reopen it (see below). Still reached through the "حل التذكرة" popup
     /// (Views/Tickets/_CloseTicketModal.cshtml, Index.cshtml and Details.cshtml), which still
     /// requires a resolution description and at least one evidence photo — both enforced here
     /// server-side, because a resolution with no explanation or evidence isn't useful to whoever
     /// validates it later.
+    ///
+    /// 2026-09-16: [Authorize(Policy = ResolveTickets)] now only confirms the caller has one of
+    /// the three real roles (see Policies.ResolveTickets' doc comment) — the actual "is this
+    /// person the Handler for THIS ticket" check happens here, and mirrors CanResolveTicket
+    /// exactly (used by Index/Details to decide whether to show the button in the first place):
+    /// a ticket with a department assigned may only be resolved by that department's manager; a
+    /// ticket with no department keeps the original rule — must be a BranchManager with access to
+    /// the ticket's branch.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = Policies.ResolveTickets)]
-    public async Task<IActionResult> Resolve(int ticketId, string? resolutionNotes, List<IFormFile>? evidenceImages)
+    public async Task<IActionResult> Resolve(
+        int ticketId,
+        string? resolutionNotes,
+        List<IFormFile>? evidenceImages,
+        bool requiredInvoice,
+        List<decimal?>? invoiceAmounts,
+        List<IFormFile>? invoiceImages)
     {
         var redirectBack = RedirectBackOr(nameof(Index));
 
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId);
-        if (ticket is null || !await _branchAccess.CanAccessBranchAsync(ticket.BranchId))
+        if (ticket is null)
             return redirectBack;
+
+        var currentUser = await GetCurrentUserAsync();
+        var isAllowed = ticket.AssignedToDepartmentId.HasValue
+            ? currentUser?.ManagedDepartmentId == ticket.AssignedToDepartmentId
+            : User.IsInRole(nameof(UserRole.BranchManager)) && await _branchAccess.CanAccessBranchAsync(ticket.BranchId);
+
+        if (!isAllowed)
+            return Forbid();
+
+        // 2026-10-06 (maintenance phase 1): a ticket with a work order is closed through the work
+        // order's stages, never through «حل التذكرة» — blocked server-side, not only hidden.
+        if (await _context.WorkOrders.AnyAsync(w => w.TicketId == ticket.Id))
+        {
+            TempData["ToastError"] = UiText.T("التذكرة دي ليها أمر عمل صيانة — بتتقفل من خلال مراحل أمر العمل، مش من «حل التذكرة».");
+            return redirectBack;
+        }
 
         if (ticket.Status is TicketStatus.Resolved or TicketStatus.Closed)
         {
-            TempData["ToastError"] = "التذكرة اتحلت أو اتقفلت بالفعل.";
+            TempData["ToastError"] = UiText.T("التذكرة اتحلت أو اتقفلت بالفعل.");
             return redirectBack;
         }
 
         if (string.IsNullOrWhiteSpace(resolutionNotes))
         {
-            TempData["ToastError"] = "لازم تكتب وصف لطريقة حل المشكلة قبل تسجيل الحل.";
+            TempData["ToastError"] = UiText.T("لازم تكتب وصف لطريقة حل المشكلة قبل تسجيل الحل.");
             return redirectBack;
         }
 
         var images = (evidenceImages ?? new List<IFormFile>()).Where(f => f.Length > 0).ToList();
         if (images.Count == 0)
         {
-            TempData["ToastError"] = "لازم ترفع صورة واحدة على الأقل توثّق الحل قبل تسجيل الحل.";
+            TempData["ToastError"] = UiText.T("لازم ترفع صورة واحدة على الأقل توثّق الحل قبل تسجيل الحل.");
             return redirectBack;
         }
 
         if (images.Any(f => !f.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)))
         {
-            TempData["ToastError"] = "الملفات المرفقة لازم تكون صور فقط.";
+            TempData["ToastError"] = UiText.T("الملفات المرفقة لازم تكون صور فقط.");
             return redirectBack;
         }
 
-        var resolvedById = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        // 2026-09-19: فواتير — الفورم فيه 3 خانات ثابتة (مبلغ + صورة)، كل خانة لازم تتملى كاملة
+        // (الاتنين مع بعض) أو تفضل فاضية بالكامل؛ صف نص متعمّر (مبلغ من غير صورة أو العكس) مرفوض.
+        // لو "هل تطلبت التذكرة فاتورة؟" = نعم، لازم فاتورة واحدة صحيحة على الأقل من الـ 3 خانات.
+        var amounts = invoiceAmounts ?? new List<decimal?>();
+        var invoiceFiles = invoiceImages ?? new List<IFormFile>();
+        var slotCount = Math.Max(amounts.Count, invoiceFiles.Count);
+        var invoicesToCreate = new List<(decimal Amount, IFormFile Image)>();
+
+        for (var i = 0; i < slotCount; i++)
+        {
+            var amount = i < amounts.Count ? amounts[i] : null;
+            var image = i < invoiceFiles.Count ? invoiceFiles[i] : null;
+            var hasAmount = amount.HasValue && amount.Value > 0;
+            var hasImage = image is not null && image.Length > 0;
+
+            if (!hasAmount && !hasImage)
+                continue;
+
+            if (hasAmount != hasImage)
+            {
+                TempData["ToastError"] = UiText.T("كل فاتورة لازم يكون ليها مبلغ وصورة مع بعض — مينفعش واحد من غير التاني.");
+                return redirectBack;
+            }
+
+            if (!image!.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["ToastError"] = UiText.T("صور الفواتير لازم تكون صور فقط.");
+                return redirectBack;
+            }
+
+            invoicesToCreate.Add((amount!.Value, image));
+        }
+
+        if (requiredInvoice && invoicesToCreate.Count == 0)
+        {
+            TempData["ToastError"] = UiText.T("لازم ترفع فاتورة واحدة على الأقل (مبلغ + صورة) لأن التذكرة دي محتاجة فاتورة.");
+            return redirectBack;
+        }
+
+        var resolvedById = currentUser?.Id;
 
         foreach (var image in images)
         {
             await using var stream = image.OpenReadStream();
             var url = await _fileStorage.SaveAsync(stream, image.FileName, image.ContentType, HttpContext.RequestAborted);
-            ticket.Attachments.Add(new TicketAttachment { FileUrl = url });
+            ticket.Attachments.Add(new TicketAttachment { FileUrl = url, Purpose = AttachmentPurpose.Resolution });
         }
 
+        foreach (var (amount, image) in invoicesToCreate)
+        {
+            await using var stream = image.OpenReadStream();
+            var url = await _fileStorage.SaveAsync(stream, image.FileName, image.ContentType, HttpContext.RequestAborted);
+            ticket.Invoices.Add(new Invoice
+            {
+                Amount = amount,
+                ImageUrl = url,
+                CreatedById = resolvedById ?? string.Empty,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        ticket.RequiredInvoice = requiredInvoice;
         ticket.ResolutionNotes = resolutionNotes.Trim();
         ticket.Status = TicketStatus.Resolved;
 
@@ -311,14 +563,15 @@ public class TicketsController : Controller
 
         await _context.SaveChangesAsync(CancellationToken.None);
 
-        TempData["ToastSuccess"] = "تم تسجيل حل التذكرة، وبانتظار اعتماد مدير الجودة.";
+        TempData["ToastSuccess"] = UiText.T("تم تسجيل حل التذكرة، وبانتظار اعتماد مدير الجودة.");
         return redirectBack;
     }
 
     /// <summary>
     /// Validator action (QualityManager only): approves a Resolved ticket's fix and closes it for
     /// good. Can only be reached from "Resolved" — a ticket can't be closed unless the Handler
-    /// resolved it first (ticket-workflow rule, 2026-09-15).
+    /// resolved it first (ticket-workflow rule, 2026-09-15). Unaffected by department routing —
+    /// validation always stays with QualityManager regardless of which department resolved it.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -333,11 +586,38 @@ public class TicketsController : Controller
 
         if (ticket.Status != TicketStatus.Resolved)
         {
-            TempData["ToastError"] = "التذكرة لازم تكون بحالة \"تم الحل\" قبل اعتماد إغلاقها.";
+            TempData["ToastError"] = UiText.T("التذكرة لازم تكون بحالة \"تم الحل\" قبل اعتماد إغلاقها.");
             return redirectBack;
         }
 
         var closedById = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        // 2026-10-06 (maintenance phase 2): a ticket with a work order closes only at stage 8 (after the
+        // branch confirmed receipt), and only when every invoice is Approved/Paid (or «بدون تكلفة»).
+        // Records who closed it and in which role. Tickets without a work order: unchanged.
+        var workOrder = await _context.WorkOrders
+            .Include(w => w.Ticket)
+            .Include(w => w.Invoices)
+            .FirstOrDefaultAsync(w => w.TicketId == ticket.Id);
+        if (workOrder is not null)
+        {
+            if (workOrder.Stage != WorkOrderStage.Closure)
+            {
+                TempData["ToastError"] = UiText.T("أمر العمل لازم يكون مؤكد الاستلام من مدير الفرع قبل الإغلاق.");
+                return redirectBack;
+            }
+            if (!WorkOrderService.InvoicesAllowClosing(workOrder, workOrder.Invoices.ToList()))
+            {
+                TempData["ToastError"] = UiText.T("مينفعش تقفل أمر العمل قبل اعتماد كل فواتيره.");
+                return redirectBack;
+            }
+
+            var role = WorkOrderService.ActorRole(User);
+            workOrder.ClosedAt = DateTime.UtcNow;
+            workOrder.ClosedById = closedById;
+            workOrder.ClosedByRole = role;
+            _workOrders.Move(workOrder, WorkOrderStage.Closed, closedById ?? string.Empty, role, "إغلاق", syncTicketStatus: false);
+        }
 
         ticket.Status = TicketStatus.Closed;
         ticket.ClosedAt = DateTime.UtcNow;
@@ -353,7 +633,7 @@ public class TicketsController : Controller
 
         await _context.SaveChangesAsync(CancellationToken.None);
 
-        TempData["ToastSuccess"] = "تم اعتماد الحل وقفل التذكرة.";
+        TempData["ToastSuccess"] = UiText.T("تم اعتماد الحل وقفل التذكرة.");
         return redirectBack;
     }
 
@@ -374,17 +654,33 @@ public class TicketsController : Controller
 
         if (ticket.Status != TicketStatus.Resolved)
         {
-            TempData["ToastError"] = "التذكرة لازم تكون بحالة \"تم الحل\" قبل رفض حلها وإعادة فتحها.";
+            TempData["ToastError"] = UiText.T("التذكرة لازم تكون بحالة \"تم الحل\" قبل رفض حلها وإعادة فتحها.");
             return redirectBack;
         }
 
         if (string.IsNullOrWhiteSpace(rejectionReason))
         {
-            TempData["ToastError"] = "لازم تكتب سبب رفض الحل قبل إعادة فتح التذكرة.";
+            TempData["ToastError"] = UiText.T("لازم تكتب سبب رفض الحل قبل إعادة فتح التذكرة.");
             return redirectBack;
         }
 
         var changedById = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        // 2026-10-06 (maintenance phase 2): a ticket with a work order reopens only at stage 8, and the
+        // work order goes back to stage 5 (Execution). Tickets without a work order: unchanged.
+        var workOrder = await _context.WorkOrders.Include(w => w.Ticket).FirstOrDefaultAsync(w => w.TicketId == ticket.Id);
+        if (workOrder is not null)
+        {
+            if (workOrder.Stage != WorkOrderStage.Closure)
+            {
+                TempData["ToastError"] = UiText.T("إعادة فتح أمر العمل متاحة بعد تأكيد استلام الفرع بس.");
+                return redirectBack;
+            }
+
+            workOrder.ExecutionCompletedAt = null;
+            _workOrders.Move(workOrder, WorkOrderStage.Execution, changedById ?? string.Empty,
+                WorkOrderService.ActorRole(User), rejectionReason.Trim(), syncTicketStatus: false);
+        }
 
         ticket.Status = TicketStatus.Reopened;
 
@@ -399,7 +695,10 @@ public class TicketsController : Controller
 
         await _context.SaveChangesAsync(CancellationToken.None);
 
-        TempData["ToastSuccess"] = "تم رفض الحل وإعادة فتح التذكرة.";
+        // 2026-09-26: notify the original Handler (whoever submitted the rejected resolution).
+        await _notifications.NotifyTicketReopenedAsync(ticket.Id, rejectionReason);
+
+        TempData["ToastSuccess"] = UiText.T("تم رفض الحل وإعادة فتح التذكرة.");
         return redirectBack;
     }
 
@@ -414,35 +713,93 @@ public class TicketsController : Controller
         return string.IsNullOrWhiteSpace(referer) ? RedirectToAction(fallbackAction) : Redirect(referer);
     }
 
+    /// <summary>
+    /// Whether the current caller may resolve a ticket with these properties (2026-09-16): a
+    /// ticket with a department assigned may only be resolved by that department's manager; a
+    /// ticket with no department keeps the original rule — must be a BranchManager with access to
+    /// the ticket's branch. Also requires the ticket to actually be in a resolvable state (Open or
+    /// Reopened). Shared by Index/Details (to decide whether to show "حل التذكرة") and Resolve (to
+    /// enforce the same rule server-side) so the button never shows where the POST would be
+    /// rejected, and vice versa.
+    /// 2026-10-02: internal so Dashboard/BranchHome («مطلوب منك النهارده») decides its «رفع صور
+    /// الإصلاح» button with this exact rule.
+    /// </summary>
+    internal static bool CanResolveTicket(int? assignedDepartmentId, string status, bool isBranchManager, bool hasBranchAccess, int? managedDepartmentId)
+    {
+        if (status != nameof(TicketStatus.Open) && status != nameof(TicketStatus.Reopened))
+            return false;
+
+        if (assignedDepartmentId.HasValue)
+            return managedDepartmentId.HasValue && managedDepartmentId == assignedDepartmentId;
+
+        return isBranchManager && hasBranchAccess;
+    }
+
+    /// <summary>The signed-in ApplicationUser, or null if the claim can't be resolved. Added
+    /// 2026-09-16 alongside department support — several actions now need the full user (for
+    /// ManagedDepartmentId), not just the id string GetOwnBranchIdAsync already extracts.</summary>
+    private async Task<ApplicationUser?> GetCurrentUserAsync()
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return userId is null ? null : await _userManager.FindByIdAsync(userId);
+    }
+
     /// <summary>The current user's own ManagedBranchId, or null if they're not a BranchManager
     /// with a branch assigned yet. Used by Create (GET/POST) — a BranchManager only ever files a
     /// manual ticket against their own branch, no branch picker needed.</summary>
     private async Task<int?> GetOwnBranchIdAsync()
     {
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        if (userId is null)
-            return null;
-
-        var user = await _userManager.FindByIdAsync(userId);
+        var user = await GetCurrentUserAsync();
         return user?.ManagedBranchId;
     }
 
-    private async Task<TicketCreateViewModel> BuildTicketCreateViewModelAsync()
+    /// <summary>2026-10-07: QualityManager / OperationsManager choose the branch of a manual ticket; the BranchManager uses its own.</summary>
+    private bool PicksBranch => !User.IsInRole(nameof(UserRole.BranchManager));
+
+    private async Task<TicketCreateViewModel> BuildTicketCreateViewModelAsync(int? selectedBranchId = null)
     {
         var ticketTypes = await _context.TicketTypes
             .Where(tt => tt.IsActive)
             .OrderBy(tt => tt.Name)
-            .Select(tt => new TicketTypeOption { Id = tt.Id, Name = tt.Name })
+            .Select(tt => new TicketTypeOption { Id = tt.Id, Name = UiLanguage.IsEnglish && tt.NameEn != null ? tt.NameEn : tt.Name })
             .ToListAsync();
 
-        return new TicketCreateViewModel { TicketTypes = ticketTypes };
+        var departments = await _context.Departments
+            .Where(d => d.IsActive)
+            .OrderBy(d => d.Name)
+            .Select(d => new DepartmentOption { Id = d.Id, Name = UiLanguage.IsEnglish && d.NameEn != null ? d.NameEn : d.Name })
+            .ToListAsync();
+
+        var vm = new TicketCreateViewModel
+        {
+            TicketTypes = ticketTypes,
+            Departments = departments,
+            // 2026-10-08: maintenance type → maintenance department pre-selected on the form (flags, never names)
+            MaintenanceTicketTypeId = await _context.TicketTypes
+                .Where(tt => tt.IsMaintenance && tt.IsActive).Select(tt => (int?)tt.Id).FirstOrDefaultAsync(),
+            MaintenanceDepartmentId = await _context.Departments
+                .Where(d => d.IsMaintenance && d.IsActive).Select(d => (int?)d.Id).FirstOrDefaultAsync()
+        };
+        if (PicksBranch)
+        {
+            vm.PicksBranch = true;
+            vm.SelectedBranchId = selectedBranchId;
+            vm.Branches = await _context.Branches
+                .Where(b => b.IsActive)
+                .OrderBy(b => b.Name)
+                .Select(b => new TicketTypeOption { Id = b.Id, Name = UiLanguage.IsEnglish && b.NameEn != null ? b.NameEn : b.Name })
+                .ToListAsync();
+        }
+        return vm;
     }
 
     /// <summary>
     /// BranchManager-role users keyed by the single branch each manages (ApplicationUser.
     /// ManagedBranchId) — the ticket's "Assigned To" per the ticket-workflow rules (2026-09-15),
-    /// since every ticket source currently hands off to the branch's Branch Manager. Shared by
-    /// Index/Branch/Details so there's one lookup, not three.
+    /// since every ticket source currently hands off to the branch's Branch Manager by default.
+    /// Shared by Index/Branch/Details so there's one lookup, not three. A ticket routed to a
+    /// department (2026-09-16) overrides this for display purposes — see
+    /// TicketRow.AssignedToDepartmentName — but this dictionary itself is unchanged.
     /// </summary>
     private async Task<Dictionary<int, ApplicationUser>> GetManagerByBranchIdAsync()
     {
@@ -453,7 +810,7 @@ public class TicketsController : Controller
             .ToDictionary(g => g.Key, g => g.First());
     }
 
-    private async Task<TicketDetailsViewModel> BuildTicketDetailsViewModelAsync(Ticket ticket)
+    private async Task<TicketDetailsViewModel> BuildTicketDetailsViewModelAsync(Ticket ticket, ApplicationUser? currentUser)
     {
         // اجمع كل الـ user ids اللي محتاجين نعرض اسمهم (منشئ التذكرة + كل صاحب سطر في السجل) بضربة واحدة
         var userIds = new List<string?> { ticket.CreatedById, ticket.ClosedById }
@@ -472,33 +829,66 @@ public class TicketsController : Controller
 
         string? NameOf(string? id) => id is not null && nameById.TryGetValue(id, out var name) ? name : null;
 
+        // 2026-10-07: «أنشأها: {name} · {role}» — QualityManager / OperationsManager can open tickets too now.
+        var creator = string.IsNullOrEmpty(ticket.CreatedById) ? null : await _userManager.FindByIdAsync(ticket.CreatedById);
+        var creatorRole = creator is null ? null : (await _userManager.GetRolesAsync(creator)).FirstOrDefault();
+
         var managerByBranchId = await GetManagerByBranchIdAsync();
         managerByBranchId.TryGetValue(ticket.BranchId, out var assignedManager);
+
+        var isBranchManager = User.IsInRole(nameof(UserRole.BranchManager));
+        var hasBranchAccess = await _branchAccess.CanAccessBranchAsync(ticket.BranchId);
+        // 2026-10-06: a ticket with a work order can't be resolved here (maintenance module).
+        var workOrderInfo = await _context.WorkOrders.Where(w => w.TicketId == ticket.Id)
+            .Select(w => new { w.Id, w.Stage }).FirstOrDefaultAsync();
+        var workOrderId = workOrderInfo?.Id;
+        // 2026-10-06 (phase 2): stage 7 actions show only to this branch's own BranchManager (the POST re-checks).
+        var canConfirmMaintenance = workOrderInfo?.Stage == WorkOrderStage.BranchConfirmation
+            && isBranchManager && hasBranchAccess && currentUser?.ManagedBranchId == ticket.BranchId;
+        var canResolve = workOrderId is null && CanResolveTicket(
+            ticket.AssignedToDepartmentId,
+            ticket.Status.ToString(),
+            isBranchManager,
+            hasBranchAccess,
+            currentUser?.ManagedDepartmentId);
 
         return new TicketDetailsViewModel
         {
             Id = ticket.Id,
-            BranchName = ticket.Branch.Name,
-            TicketTypeName = ticket.TicketType.Name,
+            BranchName = UiLanguage.Pick(ticket.Branch.Name, ticket.Branch.NameEn),
+            TicketTypeName = UiLanguage.Pick(ticket.TicketType.Name, ticket.TicketType.NameEn),
             Severity = ticket.Severity.ToString(),
             Status = ticket.Status.ToString(),
             Description = ticket.Description,
             CreatedManually = ticket.CreatedManually,
-            CreatedByName = NameOf(ticket.CreatedById) ?? "غير معروف",
+            CreatedByName = NameOf(ticket.CreatedById) ?? UiText.T("غير معروف"),
+            CreatedByRole = creatorRole is null ? null : MaintenanceText.RoleLabel(creatorRole),
             CreatedAt = ticket.CreatedAt,
             AssignedToName = assignedManager?.FullName,
             AssignedToEmail = assignedManager?.Email,
+            AssignedDepartmentName = ticket.AssignedToDepartment is null ? null : UiLanguage.Pick(ticket.AssignedToDepartment.Name, ticket.AssignedToDepartment.NameEn),
+            CanResolve = canResolve,
+            WorkOrderId = workOrderId,
+            WorkOrderStage = workOrderInfo?.Stage,
+            CanConfirmMaintenance = canConfirmMaintenance,
             ResolutionNotes = ticket.ResolutionNotes,
             ClosedAt = ticket.ClosedAt,
             ClosedByName = NameOf(ticket.ClosedById),
-            AttachmentUrls = ticket.Attachments.Select(a => a.FileUrl).ToList(),
+            CreationAttachments = ticket.Attachments
+                .Where(a => a.Purpose == AttachmentPurpose.Creation)
+                .Select(a => a.FileUrl)
+                .ToList(),
+            ResolutionAttachments = ticket.Attachments
+                .Where(a => a.Purpose == AttachmentPurpose.Resolution)
+                .Select(a => a.FileUrl)
+                .ToList(),
             StatusLogs = ticket.StatusLogs
                 .OrderBy(l => l.ChangedAt)
                 .Select(l => new TicketStatusLogRow
                 {
                     Status = l.Status.ToString(),
                     ChangedAt = l.ChangedAt,
-                    ChangedByName = NameOf(l.ChangedById) ?? "النظام",
+                    ChangedByName = NameOf(l.ChangedById) ?? UiText.T("النظام"),
                     Notes = l.Notes
                 })
                 .ToList()

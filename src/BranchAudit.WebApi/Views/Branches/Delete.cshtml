@@ -1,0 +1,49 @@
+@model BranchDeleteViewModel
+@{
+    ViewData["Title"] = L["حذف الفرع"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Branches" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["الفروع"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["حذف فرع"]</span>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4 max-w-2xl">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["حذف الفرع \"{0}\"؟", Model.Name]</h2>
+
+    <p class="text-xs text-[rgb(var(--rgb-text-secondary))]">
+        @L["الفرع هيختفي من قايمة الفروع، ومن اختيار الفرع في الزيارات الجديدة، ومن لوحات المتابعة."]
+        @L["التدقيقات ({0}) والتذاكر القديمة هتفضل محفوظة وتعرض اسم الفرع عادي.", Model.AuditsCount]
+        @if (Model.ManagerName is not null)
+        {
+            <span>@L["مدير الفرع ("]<b>@Model.ManagerName</b>@L[") هيتفك ارتباطه بالفرع ويقدر يتعيّن على فرع تاني."]</span>
+        }
+    </p>
+
+    @if (Model.PendingVisitsCount > 0 || Model.OpenTicketsCount > 0)
+    {
+        <div class="alert-box alert-danger space-y-1">
+            <div><b>@L["تنبيه:"]</b> @L["الفرع ده لسه عليه شغل مفتوح، ومش هيتلغي أو يتغيّر تلقائيًا:"]</div>
+            <ul class="list-disc ps-5">
+                @if (Model.PendingVisitsCount > 0)
+                {
+                    <li>@L["{0} زيارة معلّقة (لسه ما اتنفذتش) — المشرف لسه يقدر ينفذها، أو تقدر تعدّلها من شاشة الزيارات.", Model.PendingVisitsCount]</li>
+                }
+                @if (Model.OpenTicketsCount > 0)
+                {
+                    <li>@L["{0} تذكرة مفتوحة — من غير مدير فرع مربوط، محدش هيقدر يحلها غير الأدوار الإدارية.", Model.OpenTicketsCount]</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <form asp-controller="Branches" asp-action="Delete" asp-route-id="@Model.BranchId" method="post" class="flex items-center gap-3 pt-2">
+        <button type="submit" class="bg-red-600 hover:bg-red-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+            <i data-lucide="trash-2" class="w-4 h-4"></i> @L["تأكيد الحذف"]
+        </button>
+        <a asp-controller="Branches" asp-action="Index" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline">@L["إلغاء"]</a>
+    </form>
+</div>

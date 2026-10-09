@@ -1,0 +1,81 @@
+@model SentTasksViewModel
+@{
+    ViewData["Title"] = L["المهام المرسلة"].Value;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+@* 2026-09-26: every task I sent, one row per submission, with how far it has got. Clicking a
+   row opens the task, where the creator sees who has done it and who hasn't. *@
+<partial name="_TasksTabs" model="@("sent")" />
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
+    <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
+            <i data-lucide="send" class="w-6 h-6"></i>
+        </div>
+        <div>
+            <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["المهام المرسلة"]</h1>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">
+                @L["{0} مهمة — {1} خلصت بالكامل · {2} لسه شغالة", Model.Rows.Count, Model.Rows.Count(r => r.IsComplete), Model.Rows.Count(r => !r.IsComplete)]
+            </p>
+        </div>
+    </div>
+    @if (Model.CanCreateTasks)
+    {
+        <a asp-controller="Tasks" asp-action="Create"
+           class="inline-flex items-center justify-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+            <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
+        </a>
+    }
+</div>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-10 text-center">
+        <i data-lucide="send" class="w-10 h-10 mx-auto text-[rgb(var(--rgb-text-faint))]"></i>
+        <p class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] mt-3">@L["لسه ما بعتش أي مهام"]</p>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["المهام اللي تبعتها هتظهر هنا وتقدر تتابع تنفيذها."]</p>
+    </div>
+}
+else
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl divide-y divide-[rgb(var(--rgb-border))] overflow-hidden">
+        @foreach (var row in Model.Rows)
+        {
+            <a asp-controller="Tasks" asp-action="Details" asp-route-id="@row.FirstTaskId"
+               class="flex flex-col sm:flex-row sm:items-center gap-3 p-4 hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@row.Title</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-secondary))]">@row.TargetLabel</span>
+                        @if (row.CommentCount > 0)
+                        {
+                            <span class="inline-flex items-center gap-1 text-[10px] font-bold text-[rgb(var(--rgb-text-muted))]" title="@L["تعليقات"]">
+                                <i data-lucide="message-square" class="w-3 h-3"></i>@row.CommentCount
+                            </span>
+                        }
+                    </div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">
+                        @row.RecipientSummary · @L["اتبعتت"] <span dir="ltr">@row.CreatedAt.ToString("yyyy-MM-dd", inv)</span>
+                        @if (row.DueDate.HasValue)
+                        {
+                            <text> @L["· الموعد"] </text><span dir="ltr" class="@(row.IsOverdue ? "text-[rgb(var(--rgb-danger-text))] font-bold" : "")">@row.DueDate.Value.ToString("yyyy-MM-dd", inv)</span>
+                            @if (row.IsOverdue) { <span class="text-[rgb(var(--rgb-danger-text))] font-bold"> @L["(متأخرة)"]</span> }
+                        }
+                    </div>
+                </div>
+                <div class="sm:w-56 shrink-0 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-bold">
+                        <span class="@(row.IsComplete ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-text-secondary))]")">
+                            @(row.IsComplete ? L["خلصت"] : row.Total == 1 ? L["لسه"] : L["نفذها {0} من {1}", row.Done, row.Total])
+                        </span>
+                        <span class="text-[rgb(var(--rgb-text-faint))]" dir="ltr">@row.Percent%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden">
+                        <div class="h-full @(row.IsComplete ? "bg-[rgb(var(--rgb-accent))]" : row.IsOverdue ? "bg-red-500" : "bg-amber-500")" style="width:@(row.Percent)%"></div>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}

@@ -1,0 +1,87 @@
+@model AssetsIndexViewModel
+@{
+    ViewData["Title"] = L["الأصول والمعدات"].Value;
+    // 2026-10-06: maintenance phase 1 — simple list in the admin pages' style (design C = phase 3).
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+}
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الأصول والمعدات"]</h1>
+    </div>
+    <a asp-action="Create" asp-route-branchId="@Model.FilterBranchId" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
+        <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة أصل"]
+    </a>
+</div>
+
+<form method="get" asp-action="Index" class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+    <div>
+        <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الفرع"]</label>
+        <select name="branchId" class="@field">
+            <option value="">@L["كل الفروع"]</option>
+            @foreach (var b in Model.Branches)
+            {
+                <option value="@b.Id" selected="@(Model.FilterBranchId == b.Id)">@b.Name</option>
+            }
+        </select>
+    </div>
+    <div>
+        <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["بحث بالكود أو الاسم"]</label>
+        <input type="text" name="q" value="@Model.Search" class="@field" />
+    </div>
+    <div class="flex items-center gap-3">
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="search" class="w-4 h-4"></i> @L["بحث"]</button>
+        <a asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] no-underline">@L["مسح"]</a>
+    </div>
+</form>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["قائمة الأصول"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} أصل", Model.Assets.Count]</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-3.5 text-start">@L["الكود"]</th>
+                    <th class="p-3.5 text-start">@L["الاسم"]</th>
+                    <th class="p-3.5 text-start">@L["الفرع"]</th>
+                    <th class="p-3.5 text-start">@L["التصنيف"]</th>
+                    <th class="p-3.5 text-start">@L["سنة الشراء"]</th>
+                    <th class="p-3.5 text-start">@L["الضمان حتى"]</th>
+                    <th class="p-3.5 text-start">@L["تكلفة الاستبدال"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["الإجراءات"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var a in Model.Assets)
+                {
+                    var tone = MaintenanceText.AssetStatusTone(a.Status);
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition @(a.IsActive ? null : "opacity-60")">
+                        <td class="p-3.5 font-mono"><span dir="ltr" class="inline-block">@a.Code</span></td>
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@a.Name</td>
+                        <td class="p-3.5">@a.BranchName</td>
+                        <td class="p-3.5">@a.CategoryName</td>
+                        <td class="p-3.5 font-mono">@(a.PurchaseYear?.ToString() ?? "—")</td>
+                        <td class="p-3.5 font-mono">@(a.WarrantyUntil?.ToString("yyyy-MM-dd") ?? "—")</td>
+                        <td class="p-3.5 whitespace-nowrap">@(a.ReplacementCost is decimal c ? MaintenanceText.Money(c, Model.Settings) : "—")</td>
+                        <td class="p-3.5">
+                            <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap" style="background: rgb(var(@tone) / 15%); color: rgb(var(@tone))">@MaintenanceText.AssetStatusLabel(a.Status)</span>
+                            @if (!a.IsActive) { <span class="badge-status status-closed ms-1">@L["غير نشط"]</span> }
+                        </td>
+                        <td class="p-3.5">
+                            <a asp-action="Edit" asp-route-id="@a.Id" class="text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Assets.Any())
+                {
+                    <tr><td colspan="9" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد أصول بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,112 @@
+@model AssessmentsIndexViewModel
+@using BranchAudit.Domain.Enums
+@using System.Globalization
+@*
+    2026-10-02: «الامتحانات» — every exam with its status, question count, assignments, completion % and
+    average best score. Archived exams (the soft delete) are behind a toggle.
+*@
+@{
+    ViewData["Title"] = L["الامتحانات"].Value;
+    var inv = CultureInfo.InvariantCulture;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <span class="text-[rgb(var(--rgb-text-muted))]">@L["التقييمات"]</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الامتحانات"]</span>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@(Model.ShowArchived ? L["الامتحانات المؤرشفة"] : L["الامتحانات"])</h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">@L["امتحانات أونلاين لمديري الفروع — نتايجها مالهاش أي تأثير على سكور الفروع أو الزيارات."]</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a asp-action="Index" asp-route-archived="@(Model.ShowArchived ? null : "true")" class="bh-link text-[rgb(var(--rgb-text-faint))]">
+            @(Model.ShowArchived ? L["رجوع للامتحانات"] : L["المؤرشفة ({0})", Model.ArchivedCount])
+        </a>
+        <a asp-action="Create" class="bh-btn bh-btn-primary no-underline py-2.5"><i data-lucide="plus" class="w-4 h-4"></i> @L["امتحان جديد"]</a>
+    </div>
+</div>
+
+@if (Model.Rows.Count == 0)
+{
+    <div class="bh-card bh-empty">
+        <i data-lucide="graduation-cap" class="w-8 h-8 mx-auto mb-2 text-[rgb(var(--rgb-text-subtle))]"></i>
+        @(Model.ShowArchived ? L["مفيش امتحانات مؤرشفة."] : L["لسه مفيش امتحانات — ابدأ بإضافة أسئلة في البنك وبعدين ابني أول امتحان."])
+    </div>
+}
+else
+{
+    <div class="bh-card p-0 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-[rgb(var(--rgb-surface-2)/50%)] text-xs text-[rgb(var(--rgb-text-muted))] font-semibold">
+                    <tr>
+                        <th class="p-3.5 text-start">@L["الامتحان"]</th>
+                        <th class="p-3.5 text-start">@L["الحالة"]</th>
+                        <th class="p-3.5 text-start">@L["الأسئلة"]</th>
+                        <th class="p-3.5 text-start">@L["الإسنادات"]</th>
+                        <th class="p-3.5 text-start">@L["نسبة الإكمال"]</th>
+                        <th class="p-3.5 text-start">@L["متوسط الدرجات"]</th>
+                        <th class="p-3.5"><span class="sr-only">@L["إجراءات"]</span></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="p-3.5 min-w-[220px]">
+                                <a asp-action="Edit" asp-route-id="@r.Id" class="font-bold text-[rgb(var(--rgb-text-heading))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@r.Name</a>
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">
+                                    @L["{0} أقسام", r.SectionCount]
+                                    · <span dir="ltr" class="inline-block">@AssessmentLabels.Points(r.MaxPoints)</span> @L["درجة"]
+                                    · @(r.TimeLimitMinutes is int tl ? L["{0} دقيقة", tl] : L["بدون حد للوقت"])
+                                    · @L["النجاح {0}%", r.PassingPercent]
+                                </div>
+                            </td>
+                            <td class="p-3.5"><span class="as-badge as-pill" style="--tone: var(@AssessmentLabels.StatusVar(r.Status))">@AssessmentLabels.Status(r.Status)</span></td>
+                            <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">@r.QuestionCount</td>
+                            <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">@r.AssignmentCount</td>
+                            <td class="p-3.5">
+                                @if (r.AssignmentCount > 0)
+                                {
+                                    <div class="flex items-center gap-2" style="--tone: var(--rgb-info)">
+                                        <span class="as-rate"><span style="width: @r.CompletionPercent.ToString(inv)%"></span></span>
+                                        <span class="text-xs font-bold text-[rgb(var(--rgb-text-secondary))]" dir="ltr">@r.CompletionPercent%</span>
+                                    </div>
+                                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["{0} من {1}", r.CompletedCount, r.AssignmentCount]</div>
+                                }
+                                else
+                                {
+                                    <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                                }
+                            </td>
+                            <td class="p-3.5">
+                                @if (r.AverageScore is decimal avg)
+                                {
+                                    <span class="font-black @(avg >= r.PassingPercent ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-danger-text))]")" dir="ltr">@avg.ToString("0.#", inv)%</span>
+                                }
+                                else
+                                {
+                                    <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                                }
+                            </td>
+                            <td class="p-3.5 whitespace-nowrap text-end">
+                                @if (r.Status == AssessmentStatus.Published)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@r.Id" asp-route-assign="true" class="bh-link me-3">@L["إسناد"]</a>
+                                }
+                                @if (r.AssignmentCount > 0)
+                                {
+                                    <a asp-controller="AssessmentResults" asp-action="Index" asp-route-assessmentId="@r.Id" class="bh-link me-3">@L["النتائج"]</a>
+                                }
+                                <a asp-action="Edit" asp-route-id="@r.Id" class="as-icon-btn" title="@L["تعديل"]" aria-label="@L["تعديل {0}", r.Name]"><i data-lucide="pencil" class="w-4 h-4"></i></a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

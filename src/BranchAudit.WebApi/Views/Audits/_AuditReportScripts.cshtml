@@ -1,0 +1,11 @@
+@model AuditReportViewModel
+@{
+}
+@* 2026-09-22: the report is now the static-SVG "Design B" partial (_AuditReportDesignB) — no
+   Chart.js canvas left to theme-flip for printing (the old failedBySeverityChart donut is gone,
+   replaced by a plain inline <svg>, which prints natively). Only the print-CSS class hook from
+   site.css's "@media print { body.report-print ... }" block (see that block's own comment)
+   remains — the page is already a fixed light/emerald design with nothing to flip. *@
+<script>
+    document.body.classList.add('report-print');
+</script>

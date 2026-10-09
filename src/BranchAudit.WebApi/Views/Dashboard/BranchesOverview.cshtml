@@ -1,80 +1,417 @@
 @model BranchesOverviewViewModel
+@using System.Globalization
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
 @{
-    ViewData["Title"] = "الفروع";
+    // 2026-10-02: «مراقبة الفروع» — docs/design/branch-monitor/branch-monitor-mockup.png. Cards, filters
+    // and motion styles are the .bm-* block in site.css. Filtering/sorting is client-side on the
+    // rendered cards (script at the bottom). Task buttons only when Model.CanCreateTasks.
+    ViewData["Title"] = L["مراقبة الفروع"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = DisplayCulture;
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+
+    string Initials(string? name)
+    {
+        var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "؟",
+            1 => parts[0][..Math.Min(2, parts[0].Length)],
+            _ => string.Concat(parts[0][0], parts[1][0])
+        };
+    }
+
+    // Same geometry as Services/ScoreRing (round caps corrected so the arc ends exactly on the score),
+    // drawn with the theme tokens instead of the report's fixed light colors.
+    const double R = 50, Stroke = 10;
+    var circumference = 2 * Math.PI * R;
+
+    var kpis = new[]
+    {
+        (Label: L["إجمالي الفروع"].Value, Icon: "building-2", Var: "--rgb-info", Value: (decimal)Model.Branches.Count, Decimals: 0, Suffix: "",
+            Hint: L["{0} تمت زيارتها خلال آخر {1} يوم", Model.Branches.Count - Model.LateVisitCount, BranchesOverviewViewModel.LateVisitDays].Value, HintClass: ""),
+        (Label: L["متوسط السكور"].Value, Icon: "trophy", Var: "--rgb-success", Value: Model.AverageScore ?? 0m, Decimals: 1, Suffix: "%",
+            Hint: Model.AverageDelta is { } d
+                ? L["{0} {1} عن الزيارة السابقة", d >= 0 ? "▲" : "▼", Math.Abs(d).ToString("0.0", inv)].Value
+                : L["لا توجد زيارات سابقة للمقارنة"].Value,
+            HintClass: Model.AverageDelta is { } dd ? (dd > 0 ? "text-[rgb(var(--rgb-success))]" : dd < 0 ? "text-[rgb(var(--rgb-danger-text))]" : "") : ""),
+        (Label: L["تحتاج متابعة"].Value, Icon: "triangle-alert", Var: "--rgb-warning", Value: (decimal)Model.NeedsFollowUpCount, Decimals: 0, Suffix: "",
+            Hint: L["سكور أقل من 75%"].Value, HintClass: ""),
+        (Label: L["زيارات متأخرة"].Value, Icon: "clock", Var: "--rgb-danger", Value: (decimal)Model.LateVisitCount, Decimals: 0, Suffix: "",
+            Hint: L["أكثر من {0} يوم أو بدون زيارة", BranchesOverviewViewModel.LateVisitDays].Value, HintClass: "")
+    };
 }
 
-<div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="Index" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> الرئيسية
-    </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">الفروع</span>
-</div>
-
-<div class="flex items-center justify-between">
+@* ---- Header ---- *@
+<div class="flex flex-wrap items-end justify-between gap-3">
     <div>
-        <h1 class="text-lg font-black text-white">الفروع</h1>
-        <p class="text-xs text-slate-400 mt-0.5">اسم الفرع، مدير الفرع وبريده، آخر سكور تدقيق، وأي تذاكر مفتوحة — لكل فرع نشط</p>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["مراقبة الفروع"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["نظرة لحظية على أداء كل فرع"]</p>
     </div>
-    <span class="text-xs text-slate-400">@Model.Branches.Count فرع</span>
+    @if (Model.CanCreateTasks)
+    {
+        <a asp-controller="Tasks" asp-action="Create" asp-route-target="AllBranches"
+           class="inline-flex items-center gap-1.5 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2.5 rounded-xl no-underline">
+            <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة لعدة فروع"]
+        </a>
+    }
 </div>
 
-<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-    @foreach (var b in Model.Branches)
+@* ---- KPI row ---- *@
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+    @foreach (var k in kpis)
     {
-        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <h3 class="text-sm font-bold text-white">@b.BranchName</h3>
-                    @if (!string.IsNullOrWhiteSpace(b.AreaRegion))
+        <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-4 sm:p-5 flex items-center gap-4 min-w-0">
+            <div class="hidden sm:flex w-12 h-12 rounded-xl items-center justify-center shrink-0"
+                 style="background: rgb(var(@k.Var) / 14%); color: rgb(var(@k.Var));">
+                <i data-lucide="@k.Icon" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@k.Label</div>
+                <div class="text-2xl font-black text-[rgb(var(--rgb-text-heading))] leading-tight mt-0.5">
+                    @if (k.Suffix == "%" && Model.AverageScore is null)
                     {
-                        <p class="text-[11px] text-slate-500 mt-0.5">@b.AreaRegion</p>
+                        <span>—</span>
+                    }
+                    else
+                    {
+                        <span dir="ltr" class="inline-block" data-countup="@k.Value.ToString(inv)" data-decimals="@k.Decimals" data-suffix="@k.Suffix">@(k.Value.ToString(k.Decimals == 0 ? "0" : "0.0", inv))@k.Suffix</span>
                     }
                 </div>
-                @if (b.LastScore.HasValue)
+                <div class="text-[11px] mt-0.5 truncate @(k.HintClass == "" ? "text-[rgb(var(--rgb-text-faint))]" : k.HintClass)" title="@k.Hint">@k.Hint</div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (!Model.Branches.Any())
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 text-center text-[rgb(var(--rgb-text-faint))] text-sm">
+        @L["لا توجد فروع نشطة بعد."]
+    </div>
+}
+else
+{
+    @* ---- Toolbar: search · city · sort ---- *@
+    <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+        <label class="bm-search lg:flex-1 min-w-0">
+            <i data-lucide="search" class="w-4 h-4 shrink-0"></i>
+            <input type="search" id="bm-search" autocomplete="off" placeholder="@L["ابحث باسم الفرع أو الكود أو المدير..."]" aria-label="@L["بحث"]" />
+        </label>
+        <div class="flex flex-wrap gap-3">
+            <div class="bm-seg" role="group" aria-label="@L["المدينة"]" data-bm-group="city">
+                <button type="button" class="on" data-value="" aria-pressed="true">@L["الكل"]</button>
+                @foreach (var city in Model.Cities)
                 {
-                    <span class="score-badge @b.ScoreCssClass shrink-0">@b.LastScore%</span>
+                    <button type="button" data-value="@city" aria-pressed="false">@city</button>
+                }
+            </div>
+            <div class="bm-seg" role="group" aria-label="@L["الترتيب"]" data-bm-group="sort">
+                <button type="button" class="on" data-value="score" aria-pressed="true">@L["الأقل سكورًا أولًا"]</button>
+                <button type="button" data-value="visit" aria-pressed="false">@L["الأقدم زيارة"]</button>
+                <button type="button" data-value="name" aria-pressed="false">@L["الاسم"]</button>
+            </div>
+        </div>
+    </div>
+
+    @* ---- Cards ---- *@
+    <div id="bm-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+        @{ var i = 0; }
+        @foreach (var b in Model.Branches)
+        {
+            var rating = b.LastScore is { } s ? ScoreRating.Of(s, 0) : (ScoreRating?)null;
+            var statusVar = rating?.CssVar ?? "--rgb-text-faint";
+            var late = BranchesOverviewViewModel.IsLate(b);
+            var search = string.Join(' ', new[] { b.BranchName, b.BranchCode, b.BranchManagerName }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+            var reportLink = Model.CanViewReports ? ScoredResultLinks.For(Url, b.LastAuditId, b.LastVisitGroupId) : null; // 2026-10-09: or the «زيارة مجمّعة» page
+            // 2026-10-02: name, ring and «التفاصيل» open the branch profile (Dashboard/Branch/{id});
+            // the script keeps returnUrl in sync with the current search/city/sort.
+            var profileLink = Url.Action("Branch", "Dashboard", new { id = b.BranchId, returnUrl });
+
+            <article class="bm-card" style="--st: var(@statusVar); --i: @(i++)" tabindex="-1"
+                     data-search="@search" data-city="@(b.AreaRegion?.Trim())" data-name="@b.BranchName"
+                     data-score="@((b.LastScore ?? -1).ToString(inv))" data-days="@(b.DaysSinceLastVisit ?? int.MaxValue)">
+                <div class="bm-topbar" aria-hidden="true"></div>
+
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-black text-[rgb(var(--rgb-text-heading))] truncate">
+                            <a href="@profileLink" data-bm-profile class="bm-name no-underline">@b.BranchName</a>
+                        </h3>
+                        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1 flex items-center gap-1 min-w-0">
+                            @if (!string.IsNullOrWhiteSpace(b.BranchCode))
+                            {
+                                <span dir="ltr" class="inline-block">@b.BranchCode</span>
+                                @if (!string.IsNullOrWhiteSpace(b.AreaRegion)) { <span>·</span> }
+                            }
+                            @if (!string.IsNullOrWhiteSpace(b.AreaRegion))
+                            {
+                                <i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i><span class="truncate">@b.AreaRegion</span>
+                            }
+                        </div>
+                    </div>
+
+                    @* Score ring *@
+                    <a href="@profileLink" data-bm-profile class="bm-ring shrink-0 no-underline" title="@L["ملف الفرع"]"
+                       aria-label="@(b.LastScore is { } ls ? L["السكور {0}%", Math.Round(ls, 0, MidpointRounding.AwayFromZero).ToString("0", inv)].Value : L["لا توجد زيارات"].Value) — @L["ملف الفرع"]">
+                        <svg viewBox="0 0 120 120" aria-hidden="true">
+                            <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-track" stroke-width="@Stroke.ToString(inv)" />
+                            @if (b.LastScore is { } score && score > 0)
+                            {
+                                var p = (double)Math.Clamp(score, 0, 100);
+                                if (p >= 100)
+                                {
+                                    <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-arc" stroke-width="@Stroke.ToString(inv)"
+                                            stroke-dasharray="@circumference.ToString("0.###", inv) @circumference.ToString("0.###", inv)" transform="rotate(-90 60 60)" />
+                                }
+                                else
+                                {
+                                    var dash = Math.Max(circumference * p / 100 - Stroke, 0.01);
+                                    <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-arc" stroke-width="@Stroke.ToString(inv)" stroke-linecap="round"
+                                            stroke-dasharray="@dash.ToString("0.###", inv) @circumference.ToString("0.###", inv)"
+                                            stroke-dashoffset="@((-Stroke / 2).ToString(inv))" transform="rotate(-90 60 60)" />
+                                }
+                            }
+                        </svg>
+                        @if (b.LastScore is { } shown)
+                        {
+                            <span class="bm-ring-value" dir="ltr">@Math.Round(shown, 0, MidpointRounding.AwayFromZero).ToString("0", inv)%</span>
+                        }
+                        else
+                        {
+                            <span class="bm-ring-empty">@L["لا توجد زيارات"]</span>
+                        }
+                    </a>
+                </div>
+
+                @* Status pill · delta · late chip *@
+                <div class="flex flex-wrap items-center justify-end gap-2 mt-3 min-h-[26px]">
+                    @if (rating is { } r)
+                    {
+                        <span class="bm-pill">@r.Label</span>
+                    }
+                    @if (b.ScoreDelta is { } delta)
+                    {
+                        var deltaClass = delta > 0 ? "text-[rgb(var(--rgb-success))]" : delta < 0 ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-faint))]";
+                        <span class="inline-flex items-center gap-0.5 text-[11px] font-bold @deltaClass" title="@L["مقارنة بالتدقيق السابق"]">
+                            @if (delta != 0)
+                            {
+                                <i data-lucide="@(delta > 0 ? "chevron-up" : "chevron-down")" class="w-3.5 h-3.5"></i>
+                            }
+                            <span dir="ltr" class="inline-block">@Math.Abs(delta).ToString("0.0", inv)</span>
+                        </span>
+                    }
+                    @if (late)
+                    {
+                        <span class="bm-late"><i data-lucide="triangle-alert" class="w-3 h-3"></i> @L["زيارة متأخرة"]</span>
+                    }
+                </div>
+
+                <div class="bm-divider"></div>
+
+                @* Last visit *@
+                @{
+                    var visitText = b.LastVisitDate is { } lv ? lv.ToString("d MMMM", culture) : null;
+                    var agoText = b.DaysSinceLastVisit is not { } days ? null
+                        : days > 0 ? L["منذ {0} يوم", days].Value : L["اليوم"].Value;
+                }
+                @if (visitText is not null && reportLink is not null)
+                {
+                    <a href="@reportLink" class="bm-visit no-underline" title="@L["عرض آخر تقرير"]">
+                        <span class="flex items-center gap-1.5 min-w-0"><i data-lucide="calendar" class="w-3.5 h-3.5 shrink-0"></i> @L["آخر زيارة"] <b class="text-[rgb(var(--rgb-text-heading))]">@visitText</b></span>
+                        <span class="text-[rgb(var(--rgb-text-faint))] shrink-0">@agoText</span>
+                    </a>
                 }
                 else
                 {
-                    <span class="text-[11px] text-slate-600 shrink-0">لا يوجد سكور</span>
+                    <div class="bm-visit">
+                        <span class="flex items-center gap-1.5 min-w-0"><i data-lucide="calendar" class="w-3.5 h-3.5 shrink-0"></i> @L["آخر زيارة"] <b class="text-[rgb(var(--rgb-text-heading))]">@(visitText ?? "—")</b></span>
+                        <span class="text-[rgb(var(--rgb-text-faint))] shrink-0">@agoText</span>
+                    </div>
                 }
-            </div>
 
-            <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 flex items-start gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                    <i data-lucide="user" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0">
-                    <div class="text-xs font-bold text-white truncate">@(b.BranchManagerName ?? "غير محدد مدير فرع")</div>
-                    @if (!string.IsNullOrWhiteSpace(b.BranchManagerEmail))
+                @* Manager *@
+                <div class="bm-manager">
+                    @if (b.BranchManagerName is not null)
                     {
-                        <div class="text-[11px] text-slate-400 truncate" dir="ltr">@b.BranchManagerEmail</div>
+                        <span class="bm-avatar">@Initials(b.BranchManagerName)</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@b.BranchManagerName</div>
+                            @if (!string.IsNullOrWhiteSpace(b.BranchManagerPhone))
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-muted))]"><span dir="ltr" class="inline-block">@b.BranchManagerPhone</span></div>
+                            }
+                            @if (Model.LastExamByBranch.TryGetValue(b.BranchId, out var lastExam))
+                            {
+                                @* 2026-10-02: read-only, released results only — never part of the branch score. *@
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] flex items-center gap-1">
+                                    <i data-lucide="graduation-cap" class="w-3 h-3"></i> @L["آخر امتحان:"]
+                                    <b class="@(lastExam.Passed ? "text-[rgb(var(--rgb-success))]" : "text-[rgb(var(--rgb-danger-text))]")" dir="ltr">@lastExam.ScorePercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%</b>
+                                </div>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(b.BranchManagerPhone))
+                        {
+                            <a href="@PhoneLinks.Tel(b.BranchManagerPhone)" class="bm-call" title="@L["اتصال بـ {0}", b.BranchManagerName]" aria-label="@L["اتصال بـ {0}", b.BranchManagerName]">
+                                <i data-lucide="phone" class="w-4 h-4"></i>
+                            </a>
+                        }
+                    }
+                    else
+                    {
+                        <span class="bm-avatar bm-avatar-empty"><i data-lucide="user-x" class="w-4 h-4"></i></span>
+                        <span class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد مدير"]</span>
                     }
                 </div>
-            </div>
 
-            <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800">
-                <a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@b.BranchId"
-                   class="no-underline hover:underline font-semibold flex items-center gap-1.5 @(b.OpenTicketsCount > 0 ? "text-red-400" : "text-slate-400")">
-                    <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
-                    @(b.OpenTicketsCount > 0 ? $"{b.OpenTicketsCount} تذكرة مفتوحة" : "لا توجد تذاكر مفتوحة")
-                </a>
-
-                @if (b.LastAuditId.HasValue)
-                {
-                    <a asp-controller="Visits" asp-action="Details" asp-route-auditId="@b.LastAuditId"
-                       class="text-emerald-400 hover:text-emerald-300 no-underline hover:underline flex items-center gap-1">
-                        عرض التقرير <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                @* Tickets · tasks *@
+                <div class="flex flex-wrap items-center justify-end gap-2 mt-3">
+                    <a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@b.BranchId"
+                       class="bm-chip no-underline @(b.OpenTicketsCount > 0 ? "bm-chip-hot" : null)">
+                        <i data-lucide="ticket" class="w-3.5 h-3.5"></i> @L["{0} تذاكر مفتوحة", b.OpenTicketsCount]
                     </a>
+                    <span class="bm-chip"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> @L["{0} مهام", b.OpenTasksCount]</span>
+                </div>
+
+                @* Actions (slide open on hover; always visible on touch) *@
+                <div class="bm-actions">
+                    <div class="flex gap-2 pt-3">
+                        @if (Model.CanCreateTasks)
+                        {
+                            if (b.BranchManagerName is not null)
+                            {
+                                <button type="button" class="bm-btn bm-btn-primary" data-bm-task="@b.BranchId" data-branch="@b.BranchName" data-manager="@b.BranchManagerName">
+                                    <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="bm-btn bm-btn-primary" disabled title="@L["الفرع ده مالوش مدير — مينفعش تتبعتله مهمة."]">
+                                    <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
+                                </button>
+                            }
+                        }
+                        <a href="@profileLink" data-bm-profile class="bm-btn bm-btn-ghost no-underline">
+                            <i data-lucide="eye" class="w-4 h-4"></i> @L["التفاصيل"]
+                        </a>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+
+    <div id="bm-empty" hidden class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 text-center text-[rgb(var(--rgb-text-faint))] text-sm">
+        @L["لا توجد فروع مطابقة"]
+    </div>
+}
+
+@* ---- «مهمة جديدة» modal (shared with the branch profile page) ---- *@
+@if (Model.CanCreateTasks)
+{
+    <partial name="_BranchTaskModal" model="returnUrl" />
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // ---- KPI count-up (the final value is already in the HTML; this only animates it) ----
+            if (!reduceMotion) {
+                document.querySelectorAll('[data-countup]').forEach(function (el) {
+                    var target = parseFloat(el.dataset.countup), decimals = +el.dataset.decimals, suffix = el.dataset.suffix || '';
+                    if (!(target > 0)) return;
+                    var start = null, duration = 900;
+                    function frame(t) {
+                        if (start === null) start = t;
+                        var k = Math.min((t - start) / duration, 1), eased = 1 - Math.pow(1 - k, 3);
+                        el.textContent = (target * eased).toFixed(decimals) + suffix;
+                        if (k < 1) requestAnimationFrame(frame);
+                    }
+                    el.textContent = (0).toFixed(decimals) + suffix;
+                    requestAnimationFrame(frame);
+                });
+            }
+
+            // ---- Search · city filter · sort (client-side, on the rendered cards) ----
+            var grid = document.getElementById('bm-grid');
+            if (grid) {
+                var cards = Array.prototype.slice.call(grid.querySelectorAll('.bm-card'));
+                var search = document.getElementById('bm-search'), empty = document.getElementById('bm-empty');
+                var state = { city: '', sort: 'score', q: '' };
+                var collator = new Intl.Collator(document.documentElement.lang);
+                var sorters = {
+                    score: function (a, b) { return parseFloat(a.dataset.score) - parseFloat(b.dataset.score); },
+                    visit: function (a, b) { return parseFloat(b.dataset.days) - parseFloat(a.dataset.days); },
+                    name: function (a, b) { return collator.compare(a.dataset.name, b.dataset.name); }
+                };
+
+                function apply() {
+                    var shown = 0;
+                    cards.slice().sort(function (a, b) {
+                        return sorters[state.sort](a, b) || collator.compare(a.dataset.name, b.dataset.name);
+                    }).forEach(function (card) {
+                        var match = (!state.city || card.dataset.city === state.city)
+                            && (!state.q || card.dataset.search.indexOf(state.q) !== -1);
+                        card.hidden = !match;
+                        if (match) shown++;
+                        grid.appendChild(card);
+                    });
+                    empty.hidden = shown > 0;
                 }
-            </div>
-        </div>
-    }
-    @if (!Model.Branches.Any())
-    {
-        <div class="md:col-span-2 xl:col-span-3 bg-slate-900/70 border border-slate-800 rounded-2xl p-6 text-center text-slate-500 text-sm">
-            لا توجد فروع نشطة بعد.
-        </div>
-    }
-</div>
+
+                // 2026-10-02: the filters live in the URL (?q=&city=&sort=, replaceState) so the branch
+                // profile's back link (returnUrl) brings you back to the same view.
+                function syncUrl() {
+                    var params = new URLSearchParams();
+                    if (search.value.trim()) params.set('q', search.value.trim());
+                    if (state.city) params.set('city', state.city);
+                    if (state.sort !== 'score') params.set('sort', state.sort);
+                    var qs = params.toString();
+                    var current = location.pathname + (qs ? '?' + qs : '');
+                    history.replaceState(null, '', current);
+                    document.querySelectorAll('[data-bm-profile]').forEach(function (a) {
+                        var url = new URL(a.href);
+                        url.searchParams.set('returnUrl', current);
+                        a.href = url.pathname + url.search;
+                    });
+                }
+
+                function select(group, btn) {
+                    group.querySelectorAll('button').forEach(function (b) {
+                        b.classList.toggle('on', b === btn);
+                        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+                    });
+                    state[group.dataset.bmGroup] = btn.dataset.value;
+                }
+
+                document.querySelectorAll('[data-bm-group]').forEach(function (group) {
+                    group.addEventListener('click', function (e) {
+                        var btn = e.target.closest('button');
+                        if (!btn) return;
+                        select(group, btn);
+                        apply();
+                        syncUrl();
+                    });
+                });
+                search.addEventListener('input', function () { state.q = search.value.trim().toLowerCase(); apply(); syncUrl(); });
+
+                // restore filters from the URL (back from a branch profile, or a shared link)
+                var initial = new URLSearchParams(location.search);
+                ['city', 'sort'].forEach(function (key) {
+                    var value = initial.get(key);
+                    if (value === null) return;
+                    var group = document.querySelector('[data-bm-group="' + key + '"]');
+                    var btn = Array.prototype.find.call(group.querySelectorAll('button'), function (b) { return b.dataset.value === value; });
+                    if (btn) select(group, btn);
+                });
+                if (initial.get('q')) {
+                    search.value = initial.get('q');
+                    state.q = search.value.trim().toLowerCase();
+                }
+                apply();
+                syncUrl();
+            }
+        })();
+    </script>
+}

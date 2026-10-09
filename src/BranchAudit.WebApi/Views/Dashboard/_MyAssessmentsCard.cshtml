@@ -1,0 +1,83 @@
+@model BranchAssessmentsCard
+@using System.Globalization
+@*
+    2026-10-02: «تقييماتي» card on the Branch Manager home (docs/design/assessments/5-bm-home-card.png).
+    Built by AssessmentReadService.BuildHomeCardAsync: the current exam (running → open → waiting for
+    release) and the last 3 released results.
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var c = Model.Current;
+}
+<section class="bh-card bh-assess as-home" aria-labelledby="bh-assess-title">
+    <div class="bh-card-head">
+        <h2 id="bh-assess-title" class="bh-card-title"><i data-lucide="graduation-cap" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["تقييماتي"]</h2>
+        <a asp-controller="MyAssessments" asp-action="Index" class="bh-link">@L["السجل ←"]</a>
+    </div>
+
+    @if (c is null)
+    {
+        <div class="bh-empty !py-5">@L["مفيش امتحانات مطلوبة منك دلوقتي"]</div>
+    }
+    else
+    {
+        <div class="flex items-start gap-3">
+            <div class="min-w-0 flex-1">
+                <div class="text-base font-black text-[rgb(var(--rgb-text-heading))] break-words">@c.ExamName</div>
+                <div class="text-xs mt-1 @(c.IsLate ? "text-[rgb(var(--rgb-danger-text))] font-bold" : "text-[rgb(var(--rgb-text-muted))]")">
+                    @if (c.IsLate)
+                    {
+                        @L["من {0} · كان مطلوب قبل {1} — متأخر", c.AssignerName, AssessmentProgress.DayMonth(c.DueDate)]
+                    }
+                    else
+                    {
+                        @L["من {0} · مطلوب قبل {1}", c.AssignerName, AssessmentProgress.DayMonth(c.DueDate)]
+                    }
+                </div>
+            </div>
+            <span class="as-home-icon" aria-hidden="true"><i data-lucide="graduation-cap" class="w-5 h-5"></i></span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 mt-4">
+            <div class="as-mini"><b>@c.QuestionCount</b><span>@L["سؤال"]</span></div>
+            <div class="as-mini"><b>@(c.TimeLimitMinutes?.ToString(inv) ?? "∞")</b><span>@L["دقيقة"]</span></div>
+            <div class="as-mini"><b dir="ltr">@c.PassingPercent%</b><span>@L["للنجاح"]</span></div>
+            <div class="as-mini"><b>@c.MaxAttempts</b><span>@L["محاولة"]</span></div>
+        </div>
+
+        @switch (c.State)
+        {
+            case AssignmentState.InProgress:
+                <a asp-controller="MyAssessments" asp-action="Exam" asp-route-id="@c.AssignmentId" class="as-home-btn"><i data-lucide="play" class="w-4 h-4"></i> @L["كمّل الامتحان"]</a>
+                break;
+            case AssignmentState.PendingRelease:
+                <div class="as-home-btn waiting" role="status"><i data-lucide="hourglass" class="w-4 h-4"></i> @(c!.AwaitingGrading ? L["اتسلّم — بانتظار التصحيح"] : L["بانتظار الاعتماد"])</div>
+                break;
+            case AssignmentState.FailedCanRetry:
+                <a asp-controller="MyAssessments" asp-action="Exam" asp-route-id="@c.AssignmentId" class="as-home-btn"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة المحاولة"]</a>
+                break;
+            default:
+                <a asp-controller="MyAssessments" asp-action="Exam" asp-route-id="@c.AssignmentId" class="as-home-btn"><i data-lucide="graduation-cap" class="w-4 h-4"></i> @L["ابدأ الامتحان"]</a>
+                break;
+        }
+    }
+
+    @if (Model.Recent.Count > 0)
+    {
+        <div class="mt-5">
+            <div class="text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1">@L["آخر النتائج"]</div>
+            <ul class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var r in Model.Recent)
+                {
+                    <li>
+                        <a asp-controller="MyAssessments" asp-action="Result" asp-route-id="@r.AttemptId" class="flex items-center gap-3 py-3 no-underline group">
+                            <span class="flex-1 min-w-0 text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate group-hover:text-[rgb(var(--rgb-accent-text))]">@r.ExamName</span>
+                            <span class="as-badge as-pill" style="--tone: var(@(r.Passed ? "--rgb-success" : "--rgb-danger"))">@(r.Passed ? L["ناجح"] : L["راسب"])</span>
+                            <span class="text-xs font-black w-10 text-end @(r.Passed ? "text-[rgb(var(--rgb-success))]" : "text-[rgb(var(--rgb-danger-text))]")" dir="ltr">@r.ScorePercent.ToString("0", inv)%</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</section>

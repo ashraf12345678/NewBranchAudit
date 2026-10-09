@@ -1,0 +1,350 @@
+@model OperationsHomeViewModel
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@{
+    ViewData["Title"] = L["لوحة مدير التشغيل"].Value;
+    // 2026-10-07: the Operations Manager home (Dashboard/Index for that role) — design approved by the user:
+    // docs/design/operations-manager/home-mockup.html. Order of questions: what decisions wait for me (header +
+    // «صندوق القرارات»), how the money is going (spend, budget, «مستنية الدفع»), how the branches are doing (bottom).
+    // FIXED LAYOUT: every section always renders; empty → 0 / «—» / a short line, never an invented number.
+    // Header = the shared Views/Shared/_HomeHeader.cshtml (Variant = Row). Numbers: Services/OperationsHomeService.
+    var s = Model.Settings;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    const string muted = "text-[rgb(var(--rgb-text-faint))]";
+    var inbox = Model.Inbox;
+    var pct = Model.BudgetPercent;
+    string Hours(double h) => h >= 48 ? L["{0} يوم", Math.Floor(h / 24).ToString(inv)].Value : L["{0} س", Math.Round(h).ToString(inv)].Value;
+    string TabUrl(string tab) => inbox.ReturnUrl(tab);
+
+    // ---- action line: real non-zero counts only; 2 shown + «+n» (full list in the tooltip) ----
+    var actions = new List<(string Text, string Url, bool Danger)>();
+    var oldestHours = inbox.OldestApprovalSince is DateTime os ? (DateTime.UtcNow - os).TotalHours : 0;
+    if (Model.Awaiting > 0) actions.Add((L["{0} طلبات بانتظار اعتمادك", Model.Awaiting].Value, TabUrl(DecisionTabs.Quotations), oldestHours > DecisionInboxService.LateHours));
+    if (Model.UnpaidCount > 0) actions.Add((L["{0} فواتير معتمدة مستنية الدفع", Model.UnpaidCount].Value, TabUrl(DecisionTabs.Pay), false));
+    if (inbox.ClosingTotal > 0) actions.Add((L["{0} جاهزة للإغلاق", inbox.ClosingTotal].Value, TabUrl(DecisionTabs.Close), false));
+    if (Model.MyTasksOverdue > 0) actions.Add((L["{0} مهام متأخرة", Model.MyTasksOverdue].Value, Url.Action("Index", "Tasks")!, true));
+    const int Shown = 2;
+    Func<object?, IHtmlContent> lines = @<text>@if (actions.Any())
+        {
+            <p class="text-xs leading-relaxed bh-greet-muted line-clamp-2" title="@string.Join(" · ", actions.Select(a => a.Text))">
+                @for (var i = 0; i < Math.Min(Shown, actions.Count); i++)
+                {
+                    var a = actions[i];
+                    if (i > 0) { <span aria-hidden="true"> · </span> }
+                    <a href="@a.Url" class="no-underline font-bold hover:underline" style="color: @(a.Danger ? "rgb(252 165 165)" : "rgb(251 191 36)")">@a.Text</a>
+                }
+                @if (actions.Count > Shown)
+                {
+                    <span aria-hidden="true"> · </span><a href="#decisions" class="no-underline text-white hover:underline whitespace-nowrap">@L["+{0}", actions.Count - Shown]</a>
+                }
+            </p>
+        }
+        else
+        {
+            <p class="text-xs bh-greet-muted">@L["مفيش حاجة مستنياك دلوقتي"]</p>
+        }</text>;
+
+    var ring = Model.RingScore is decimal rs ? ScoreRating.Of(rs, 0) : (ScoreRating?)null;
+    var spendHintClass = pct is int p0 ? (p0 > 100 ? "text-[rgb(var(--rgb-danger-text))]" : p0 >= 80 ? "text-[rgb(var(--rgb-warning-text))]" : muted) : muted;
+    var hero = new HomeHeaderModel
+    {
+        Variant = HomeHeaderVariant.Row,
+        AriaLabel = L["ملخص اليوم"].Value,
+        Greeting = (Model.IsMorning ? L["صباح الخير يا {0}", Model.FirstName] : L["مساء الخير يا {0}", Model.FirstName]).Value,
+        Lines = lines(null),
+        RingPercent = Model.RingScore is decimal r ? (double)r : null,
+        RingToneVar = ring?.CssVar ?? "--rgb-text-faint",
+        RingValueText = Model.RingScore is decimal rv ? rv.ToString("0", inv) + "%" : null,
+        RingEmptyText = "—",
+        RingAriaLabel = Model.RingScore is decimal ra
+            ? L["متوسط تقييم الفروع هذا الشهر {0}% — {1} تدقيق في {2} فرع", ra.ToString("0", inv), Model.AuditsThisMonth, Model.BranchesAuditedThisMonth].Value
+            : L["لا توجد تدقيقات هذا الشهر"].Value,
+        Stats = new List<HomeHeaderStat>
+        {
+            new()
+            {
+                Label = L["بانتظار اعتمادك"].Value, Value = HomeHeaderStat.Text(Model.Awaiting.ToString(inv)),
+                Href = TabUrl(DecisionTabs.Quotations),
+                Hint = HomeHeaderStat.Text(Model.Awaiting > 0 && inbox.OldestApprovalSince is not null
+                    ? L["الأقدم من {0} · {1} عروض · {2} فواتير", Hours(oldestHours), Model.AwaitingQuotations, Model.AwaitingInvoices].Value
+                    : L["لا يوجد"].Value),
+                HintClass = oldestHours > DecisionInboxService.LateHours ? "text-[rgb(var(--rgb-warning-text))]" : muted
+            },
+            new()
+            {
+                Label = L["جاهزة للإغلاق"].Value, Value = HomeHeaderStat.Text(inbox.ClosingTotal.ToString(inv)),
+                Href = TabUrl(DecisionTabs.Close),
+                Hint = HomeHeaderStat.Text(inbox.ClosingTotal > 0
+                    ? L["{0} صيانة · {1} تذاكر عادية", inbox.ClosingMaintenanceTotal, inbox.ClosingTotal - inbox.ClosingMaintenanceTotal].Value
+                    : L["لا يوجد"].Value),
+                HintClass = "text-[rgb(var(--rgb-info-text))]"
+            },
+            new()
+            {
+                Label = L["مصروف الشهر"].Value, Value = HomeHeaderStat.Text(MaintenanceText.Money(Model.MonthSpend, s)),
+                Href = Url.Action("Index", "MaintenanceInvoices"),
+                Hint = HomeHeaderStat.Text(pct is int bp ? L["{0}% من الميزانية", bp].Value : L["لم تُحدد الميزانية"].Value),
+                HintClass = spendHintClass
+            },
+            new()
+            {
+                Label = L["متوسط وقت اعتمادك"].Value,
+                Value = HomeHeaderStat.Text(Model.AverageDecisionHours is double h ? Hours(h) : "—"), ValueEmpty = Model.AverageDecisionHours is null,
+                Hint = HomeHeaderStat.Text(Model.DecisionsThisMonth > 0 ? L["من {0} قرار هذا الشهر", Model.DecisionsThisMonth].Value : L["مفيش قرارات هذا الشهر"].Value),
+                HintClass = muted
+            }
+        }
+    };
+
+    // budget bar
+    var spend = Model.SpendPaid + Model.SpendApprovedUnpaid;
+    var remaining = Model.MonthBudget is decimal bgt ? Math.Max(bgt - spend, 0) : (decimal?)null;
+    var scale = Math.Max(Model.MonthBudget ?? 0, spend);
+    string W(decimal x) => (scale > 0 ? (double)(x / scale * 100) : 0).ToString("0.#", inv);
+    var projection = Model.MonthEndProjection;
+    var projectionOver = projection is decimal pj && Model.MonthBudget is decimal b2 && pj > b2;
+}
+
+@* ================= Title + top line: date · maintenance spend vs budget ================= *@
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+        <h1 class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@L["لوحة مدير التشغيل"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">
+            @Model.Today.ToString("dddd d MMMM yyyy", culture) ·
+            @if (pct is int tp)
+            {
+                @L["مصروف الصيانة"] <span class="font-bold text-[rgb(var(--rgb-text-heading))]"><span dir="ltr" class="inline-block">@tp%</span></span> @L["من ميزانية الشهر"]
+            }
+            else
+            {
+                @L["مصروف الصيانة:"] <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@L["لم تُحدد الميزانية"]</span>
+            }
+        </p>
+    </div>
+</div>
+
+@* ================= Header (shared) ================= *@
+<partial name="_HomeHeader" model="hero" />
+
+@* ================= Decisions (start/right) · side column (end/left) ================= *@
+<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-5 items-start">
+    <partial name="_DecisionInbox" model="inbox" />
+
+    <div class="flex flex-col gap-5 min-w-0">
+        @* ---- «مهامي»: mine + the overdue ones I sent ---- *@
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="square-check-big" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مهامي"]</h2>
+                <span class="bh-count @(Model.MyTasksOpen == 0 ? "!bg-[rgb(var(--rgb-surface-2))] !text-[rgb(var(--rgb-text-muted))]" : null)">@Model.MyTasksOpen</span>
+            </div>
+            <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var task in Model.MyTasks)
+                {
+                    var dueTone = task.IsOverdue ? "text-[rgb(var(--rgb-danger-text))]" : task.IsDueToday ? "text-[rgb(var(--rgb-warning-text))]" : muted;
+                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@task.Id" class="no-underline flex items-center gap-3 py-3 text-xs group">
+                        <span class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center @(task.IsOverdue ? "bg-[rgb(var(--rgb-danger)/15%)] text-[rgb(var(--rgb-danger-text))]" : "bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]")"><i data-lucide="@(task.IsOverdue ? "alarm-clock" : "list-todo")" class="w-4 h-4"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-bold text-[rgb(var(--rgb-text-heading))] truncate group-hover:text-[rgb(var(--rgb-accent-text))]">@task.Title</div>
+                            <div class="text-[10px] @muted truncate">@L["من {0}", task.AssignedByName ?? L["غير معروف"].Value]</div>
+                        </div>
+                        <div class="text-end shrink-0">
+                            <div class="text-[11px] font-semibold @dueTone">
+                                @if (task.DueDate is DateOnly due) { <span dir="ltr" class="inline-block font-mono">@due.ToString("yyyy-MM-dd")</span> } else { <span>@L["بدون موعد"]</span> }
+                            </div>
+                            <div class="text-[10px] font-semibold mt-0.5">
+                                @if (task.IsOverdue) { <span class="text-[rgb(var(--rgb-danger-text))]">@L["متأخرة"]</span> }
+                                else if (task.IsDueToday) { <span class="text-[rgb(var(--rgb-warning-text))]">@L["مستحقة اليوم"]</span> }
+                                else if (task.IsNew) { <span class="text-[rgb(var(--rgb-info-text))]">@L["جديدة"]</span> }
+                                else { <span class="@muted">@L["قيد التنفيذ"]</span> }
+                            </div>
+                        </div>
+                    </a>
+                }
+                @if (!Model.MyTasks.Any())
+                {
+                    <p class="bh-empty">@L["مفيش مهام مطلوبة منك"]</p>
+                }
+            </div>
+            <div class="mt-2 pt-3 border-t border-[rgb(var(--rgb-border))]">
+                <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-muted))] mb-1 flex items-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> @L["كلّفت بيها غيرك — متأخرة"] <span class="dbx-n">@Model.AssignedOverdueTotal</span>
+                </div>
+                @foreach (var t in Model.AssignedOverdue)
+                {
+                    var lateDays = t.DueDate is DateOnly d ? Model.Today.DayNumber - d.DayNumber : 0;
+                    <a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.FirstTaskId" class="no-underline flex items-center gap-2 py-2 text-xs group">
+                        <i data-lucide="user-round" class="w-3.5 h-3.5 shrink-0 @muted"></i>
+                        <span class="min-w-0 flex-1 truncate"><span class="font-semibold text-[rgb(var(--rgb-text-heading))] group-hover:text-[rgb(var(--rgb-accent-text))]">@t.Title</span> <span class="@muted">← @t.RecipientSummary</span></span>
+                        <span class="shrink-0 text-[10px] font-bold text-[rgb(var(--rgb-danger-text))]">@L["متأخرة {0} يوم", lateDays]</span>
+                    </a>
+                }
+                @if (!Model.AssignedOverdue.Any())
+                {
+                    <p class="text-[11px] @muted py-2">@L["مفيش مهام متأخرة عند حد ✓"]</p>
+                }
+                else if (Model.AssignedOverdueTotal > Model.AssignedOverdue.Count)
+                {
+                    <a asp-controller="Tasks" asp-action="Sent" class="bh-link text-[11px]">@L["+{0} تانية ←", Model.AssignedOverdueTotal - Model.AssignedOverdue.Count]</a>
+                }
+            </div>
+            <div class="pt-3 border-t border-[rgb(var(--rgb-border))] mt-1">
+                <a asp-controller="Tasks" asp-action="Index" class="bh-link">@L["كل المهام ←"]</a>
+            </div>
+        </section>
+
+        @* ---- «الميزانية»: paid / approved-unpaid / remaining + linear month-end estimate ---- *@
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="wallet" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["الميزانية — {0}", Model.Today.ToString("MMMM", culture)]</h2>
+                @if (Model.MonthBudget is null)
+                {
+                    <a asp-controller="MaintenanceSettings" asp-action="Index" class="bh-link">@L["تحديد الميزانية ←"]</a>
+                }
+                else
+                {
+                    <a asp-controller="MaintenanceReports" asp-action="Index" asp-route-period="month" class="bh-link">@L["التقرير ←"]</a>
+                }
+            </div>
+            <div class="flex items-baseline justify-between gap-2 mb-2">
+                <span class="text-2xl font-black">@MaintenanceText.Money(spend, s)</span>
+                <span class="text-xs @muted">@(Model.MonthBudget is decimal mb ? L["من {0}", MaintenanceText.Money(mb, s)].Value : L["لم تُحدد الميزانية"].Value)</span>
+            </div>
+            <div class="h-2.5 rounded-full bg-[rgb(var(--rgb-surface-2))] overflow-hidden flex" role="img"
+                 aria-label="@L["مدفوع {0} · معتمد غير مدفوع {1}", MaintenanceText.Money(Model.SpendPaid, s), MaintenanceText.Money(Model.SpendApprovedUnpaid, s)]">
+                <span class="h-full bg-[rgb(var(--rgb-accent))]" style="width: @W(Model.SpendPaid)%"></span>
+                <span class="h-full bg-[rgb(var(--rgb-warning))]" style="width: @W(Model.SpendApprovedUnpaid)%"></span>
+                <span class="h-full bg-[rgb(var(--rgb-surface-3))]" style="width: @W(remaining ?? 0)%"></span>
+            </div>
+            <div class="flex flex-wrap justify-between gap-x-4 gap-y-1 mt-2 text-[11px] text-[rgb(var(--rgb-text-muted))]">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-accent))]"></span>@L["مدفوع {0}", MaintenanceText.Money(Model.SpendPaid, s)]</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-warning))]"></span>@L["معتمد غير مدفوع {0}", MaintenanceText.Money(Model.SpendApprovedUnpaid, s)]</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-surface-3))]"></span>@(remaining is decimal rem ? L["المتبقي {0}", MaintenanceText.Money(rem, s)].Value : L["المتبقي —"].Value)</span>
+            </div>
+            <div class="mt-4 rounded-xl border border-dashed border-[rgb(var(--rgb-border-strong))] p-3 flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-xs font-bold text-[rgb(var(--rgb-text-secondary))] flex items-center gap-1">
+                        <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> @L["تقدير آخر الشهر"]
+                        <span class="dbx-chip" style="--tone: var(--rgb-text-muted)">@L["تقدير"]</span>
+                    </div>
+                    <div class="text-[10px] @muted mt-0.5">
+                        @(projection is null ? L["بيظهر بعد أول {0} أيام في الشهر", MaintenanceMetricsService.ProjectionMinDays].Value
+                            : L["لو استمر الصرف بنفس معدل أول {0} أيام", Model.Today.Day].Value)
+                    </div>
+                </div>
+                <div class="text-end">
+                    <div class="font-black @(projectionOver ? "text-[rgb(var(--rgb-danger-text))]" : null)">@(projection is decimal pv ? "≈ " + MaintenanceText.Money(pv, s) : "—")</div>
+                    @if (projection is decimal pv2 && Model.MonthBudget is decimal mb2 && mb2 > 0)
+                    {
+                        <div class="text-[10px] font-bold @(projectionOver ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-accent-text))]")">@L["{0}% من الميزانية", Math.Round(pv2 / mb2 * 100).ToString("0", inv)]</div>
+                    }
+                </div>
+            </div>
+        </section>
+
+        @* ---- «مستنية الدفع» ---- *@
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="hand-coins" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مستنية الدفع"]</h2>
+                <span class="bh-count @(Model.UnpaidCount == 0 ? "!bg-[rgb(var(--rgb-surface-2))] !text-[rgb(var(--rgb-text-muted))]" : "!bg-[rgb(var(--rgb-warning-600))]")">@Model.UnpaidCount</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+                <span class="text-2xl font-black @(Model.UnpaidCount == 0 ? "text-[rgb(var(--rgb-text-subtle))]" : null)">@MaintenanceText.Money(Model.UnpaidTotal, s)</span>
+                <span class="text-xs @muted">@(Model.UnpaidCount > 0 ? L["{0} فواتير معتمدة لسه ما اتدفعتش", Model.UnpaidCount].Value : L["مفيش فواتير مستنية الدفع"].Value)</span>
+            </div>
+            @if (Model.UnpaidCount > 0 && inbox.CanMarkPaid)
+            {
+                <div class="mt-3"><a href="@TabUrl(DecisionTabs.Pay)" class="bh-link">@L["فتح تبويب «دفع» ←"]</a></div>
+            }
+        </section>
+
+        @* ---- «تنبيهات النظام» ---- *@
+        <section class="bh-card">
+            <div class="bh-card-head">
+                <h2 class="bh-card-title"><i data-lucide="triangle-alert" class="w-4 h-4 text-[rgb(var(--rgb-warning-text))]"></i> @L["تنبيهات النظام"]</h2>
+                <span class="bh-count @(Model.Alerts.Count == 0 ? "!bg-[rgb(var(--rgb-surface-2))] !text-[rgb(var(--rgb-text-muted))]" : "!bg-[rgb(var(--rgb-warning-600))]")">@Model.Alerts.Count</span>
+            </div>
+            <div class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var a in Model.Alerts)
+                {
+                    <div class="flex items-start gap-3 py-3 text-xs">
+                        <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center" style="background: rgb(var(@a.Tone) / 14%); color: rgb(var(@a.Tone))"><i data-lucide="@a.Icon" class="w-4 h-4"></i></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[rgb(var(--rgb-text-secondary))] leading-relaxed">@a.Text</div>
+                            @if (a.LinkText is not null && a.LinkController is not null)
+                            {
+                                <a href="@Url.Action(a.LinkAction, a.LinkController)" class="bh-link text-[11px]">@a.LinkText</a>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (!Model.Alerts.Any())
+                {
+                    <p class="bh-empty flex items-center justify-center gap-1.5"><i data-lucide="circle-check" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مفيش تنبيهات — الإعدادات سليمة"]</p>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@* ================= «الفروع تحت المتابعة» — every active branch, by risk ================= *@
+<section class="bh-card !p-0 overflow-hidden">
+    <div class="bh-card-head px-5 pt-5 !mb-2">
+        <h2 class="bh-card-title"><i data-lucide="building-2" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["الفروع تحت المتابعة"]</h2>
+        <a asp-controller="Dashboard" asp-action="BranchesOverview" class="bh-link">@L["مراقبة الفروع ←"]</a>
+    </div>
+    <p class="px-5 text-[11px] @muted">@L["الترتيب حسب الخطورة: التذاكر المتأخرة (الأكتر أولًا) ← آخر تقييم تدقيق (الأقل أولًا، والفرع اللي مالوش تدقيق في الآخر) ← التذاكر المفتوحة ← الاسم."]</p>
+    <div class="overflow-x-auto mt-2">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-3 text-start">#</th>
+                    <th class="p-3 text-start">@L["الفرع"]</th>
+                    <th class="p-3 text-start">@L["المدير"]</th>
+                    <th class="p-3 text-start">@L["آخر تقييم"]</th>
+                    <th class="p-3 text-start">@L["تذاكر مفتوحة"]</th>
+                    <th class="p-3 text-start">@L["متأخرة"]</th>
+                    <th class="p-3 text-start">@L["مصروف الصيانة (الشهر)"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @for (var i = 0; i < Model.Branches.Count; i++)
+                {
+                    var b = Model.Branches[i];
+                    var rating = b.LastScore is decimal sc ? ScoreRating.Of(sc, 0) : (ScoreRating?)null;
+                    (string Tone, string Text)? why = b.OverdueTickets > 0 ? ("--rgb-danger", L["{0} متأخرة", b.OverdueTickets].Value)
+                        : b.LastScore is null ? ("--rgb-text-muted", L["بدون تدقيق"].Value)
+                        : rating?.Tier == ScoreTier.HighRisk ? ("--rgb-warning", L["تقييم منخفض"].Value)
+                        : null;
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                        <td class="p-3 font-mono @muted">@(i + 1)</td>
+                        <td class="p-3">
+                            <a asp-controller="Dashboard" asp-action="Branch" asp-route-id="@b.BranchId" class="font-bold text-[rgb(var(--rgb-text-heading))] no-underline hover:text-[rgb(var(--rgb-accent-text))]">@b.BranchName</a>
+                            @if (why is { } w) { <span class="dbx-chip ms-1" style="--tone: var(@w.Tone)">@w.Text</span> }
+                        </td>
+                        <td class="p-3">@(b.ManagerName ?? L["بدون مدير"].Value)</td>
+                        <td class="p-3 whitespace-nowrap">
+                            @if (b.LastScore is decimal score && ScoredResultLinks.For(Url, b.LastAuditId, b.LastVisitGroupId) is string lastReportUrl)
+                            {
+                                <a href="@lastReportUrl" class="no-underline"><span class="score-badge @rating!.Value.CssClass !px-2.5 !py-0.5 !text-[11px]"><span dir="ltr" class="inline-block">@score.ToString("0", inv)%</span></span></a>
+                                @if (b.LastVisitDate is DateTime lv) { <span class="text-[10px] @muted font-mono" dir="ltr">@lv.ToString("yyyy-MM-dd")</span> }
+                            }
+                            else
+                            {
+                                <span class="@muted">—</span>
+                            }
+                        </td>
+                        <td class="p-3 font-bold"><a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@b.BranchId" class="no-underline hover:underline">@b.OpenTickets</a></td>
+                        <td class="p-3 font-bold @(b.OverdueTickets > 0 ? "text-[rgb(var(--rgb-danger-text))]" : muted)"><a asp-controller="Tickets" asp-action="Branch" asp-route-branchId="@b.BranchId" class="no-underline hover:underline">@b.OverdueTickets</a></td>
+                        <td class="p-3 font-semibold whitespace-nowrap"><a asp-controller="MaintenanceInvoices" asp-action="Index" asp-route-branchId="@b.BranchId" class="no-underline hover:underline">@MaintenanceText.Money(b.MonthSpend, s)</a></td>
+                    </tr>
+                }
+                @if (!Model.Branches.Any())
+                {
+                    <tr><td colspan="7" class="bh-empty">@L["لا توجد فروع نشطة."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+

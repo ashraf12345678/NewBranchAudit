@@ -1,0 +1,659 @@
+@model WorkOrderDetailsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["أمر عمل #{0}", Model.TicketId].Value;
+    // 2026-10-06: maintenance phase 1 — design 4 (docs/design/maintenance/4-work-order-details.png).
+    // Header (priority, stage, SLA), info card, before photos, quotations, 8-stage timeline + the
+    // Maintenance Manager's next-step card. The invoice card and «بعد» photos are phase 2 → hidden.
+    // Buttons follow policies (CanManage = ManageWorkOrders, CanApprove = ApproveMaintenanceSpend = Ops OR QM,
+    // CanMarkPaid = ManageMaintenanceFinance = Ops only — 2026-10-07);
+    // the server re-checks every one.
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5";
+    const string primaryBtn = "bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
+    const string ghostBtn = "border border-[rgb(var(--rgb-border-strong))] hover:border-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-text-secondary))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
+    var sla = MaintenanceText.Sla(Model.SlaDueAt, Model.Stage);
+    var priorityTone = MaintenanceText.PriorityTone(Model.Priority);
+    var stageTone = MaintenanceText.StageTone(Model.Stage);
+    var currency = MaintenanceText.Currency(Model.Settings);
+    var returnUrl = Url.Action("Details", new { id = Model.Id });
+}
+
+@* ---- Breadcrumb + header ---- *@
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5 flip-ltr"></i> @L["أوامر العمل"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">#@Model.TicketId</span>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] flex items-center gap-1.5">
+            <i data-lucide="ticket" class="w-3.5 h-3.5"></i>
+            @* 2026-10-07: a link only for roles with ticket pages (ViewTickets); the MaintenanceManager gets text. *@
+            @if (Model.CanViewTicket)
+            {
+                <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@Model.TicketId" class="no-underline text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))]">@L["من التذكرة #{0}", Model.TicketId]</a>
+            }
+            else
+            {
+                <span>@L["من التذكرة #{0}", Model.TicketId]</span>
+            }
+            <span>· @Model.BranchName</span>
+        </div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@L["أمر عمل: {0}", Model.Title]</h1>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold" style="color: rgb(var(@priorityTone))">
+            <span class="w-2 h-2 rounded-full" style="background: rgb(var(@priorityTone))"></span>@MaintenanceText.PriorityLabel(Model.Priority)
+        </span>
+        <span class="rounded-full px-3 py-1 text-xs font-semibold" style="background: rgb(var(@stageTone) / 15%); color: rgb(var(@stageTone))">@MaintenanceText.StageChip(Model.Stage)</span>
+        @if (Model.IsWaitingForParts)
+        {
+            <span class="rounded-full px-3 py-1 text-xs font-semibold bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]">@L["بانتظار قطع غيار"]</span>
+        }
+        @if (Model.IsBackfilled)
+        {
+            <span class="rounded-full px-3 py-1 text-xs font-semibold bg-[rgb(var(--rgb-info)/15%)] text-[rgb(var(--rgb-info-text))]" title="@L["اتعمل لتذكرة موجودة بـ«إنشاء أوامر العمل الناقصة» — الـSLA محسوب من وقت الإنشاء."]">@L["منشأ لاحقًا"]</span>
+        }
+        @if (sla is { } s)
+        {
+            <span class="rounded-full px-3 py-1 text-xs font-semibold border inline-flex items-center gap-1.5 @(s.Overdue ? "border-[rgb(var(--rgb-danger-border))] text-[rgb(var(--rgb-danger-text))]" : "border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-muted))]")"
+                  title="@L["SLA {0} ساعة — الاستحقاق {1}", Model.SlaHours, MaintenanceText.When(Model.SlaDueAt)]">
+                <i data-lucide="clock" class="w-3.5 h-3.5"></i>@s.Text
+            </span>
+        }
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+    @* ===== Main column (start side) ===== *@
+    <div class="lg:col-span-2 space-y-4 min-w-0">
+        @* ---- Info card ---- *@
+        <div class="@card space-y-4">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["الأصل"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">
+                        @if (Model.AssetLabel is not null) { <span dir="ltr" class="inline-block">@Model.AssetLabel</span> } else { <span class="text-[rgb(var(--rgb-text-faint))]">—</span> }
+                    </div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التصنيف"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">@(Model.CategoryName ?? "—")</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["المنفّذ"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">@(Model.ExecutorName ?? "—")@if (Model.NoCost) { <span class="text-[11px] font-semibold text-[rgb(var(--rgb-accent-text))]"> · @L["بدون تكلفة"]</span> }</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["البلاغ"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">@Model.ReporterName@if (Model.ReporterRole is not null) { <span class="font-normal text-[rgb(var(--rgb-text-muted))]"> · @Model.ReporterRole</span> }</div>
+                </div>
+                @* 2026-10-07: the ticket's own data (the MaintenanceManager has no ticket pages). *@
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["تاريخ التذكرة"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1 font-mono"><span dir="ltr" class="inline-block">@MaintenanceText.When(Model.TicketCreatedAt)</span></div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["حالة التذكرة"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">@MaintenanceText.TicketStatusLabel(Model.TicketStatus)</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["الخطورة"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1">@MaintenanceText.SeverityLabel(Model.TicketSeverity)</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["تاريخ الاستحقاق"]</div>
+                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] mt-1 font-mono">@if (Model.TicketDueDate is DateTime due) { <span dir="ltr" class="inline-block">@due.ToString("yyyy-MM-dd")</span> } else { <span class="text-[rgb(var(--rgb-text-faint))]">—</span> }</div>
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.TicketDescription))
+            {
+                <p class="text-sm text-[rgb(var(--rgb-text-secondary))] whitespace-pre-line">@Model.TicketDescription</p>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.AssessmentNotes))
+            {
+                <div class="rounded-xl bg-[rgb(var(--rgb-page)/60%)] border border-[rgb(var(--rgb-border))] p-3">
+                    <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))] mb-1">@L["نتيجة التقييم"]</div>
+                    <p class="text-sm text-[rgb(var(--rgb-text-secondary))] whitespace-pre-line">@Model.AssessmentNotes</p>
+                </div>
+            }
+            @if (Model.NoCost && !string.IsNullOrWhiteSpace(Model.NoCostReason))
+            {
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["سبب «بدون تكلفة»:"] @Model.NoCostReason</p>
+            }
+            @* 2026-10-07: the ticket's status log (TicketStatusLogs), collapsed by default. *@
+            @if (Model.TicketLog.Any())
+            {
+                <details class="rounded-xl bg-[rgb(var(--rgb-page)/60%)] border border-[rgb(var(--rgb-border))] p-3">
+                    <summary class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))] cursor-pointer">@L["سجل حالة التذكرة ({0})", Model.TicketLog.Count]</summary>
+                    <ul class="mt-2 space-y-2 text-xs text-[rgb(var(--rgb-text-secondary))]">
+                        @foreach (var log in Model.TicketLog)
+                        {
+                            <li>
+                                <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.TicketStatusLabel(log.Status)</span>
+                                <span class="text-[rgb(var(--rgb-text-faint))]"> · @log.ChangedByName · <span dir="ltr" class="inline-block font-mono">@MaintenanceText.When(log.ChangedAt)</span></span>
+                                @if (!string.IsNullOrWhiteSpace(log.Notes))
+                                {
+                                    <div class="text-[rgb(var(--rgb-text-muted))] whitespace-pre-line mt-0.5">@log.Notes</div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        </div>
+
+        @* ---- Before (the ticket's creation photos) / after (the ticket's Resolution photos, phase 2) ---- *@
+        <div class="@card space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="camera" class="w-4 h-4"></i> @L["صور قبل / بعد"]</h2>
+                <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["صور «بعد» إجبارية قبل الإرسال للفرع"]</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))] mb-2">@L["قبل"]</div>
+                    @if (Model.BeforePhotos.Any())
+                    {
+                        <div class="flex flex-wrap gap-2">
+                            @foreach (var url in Model.BeforePhotos)
+                            {
+                                <a href="@url" target="_blank" rel="noopener" class="block w-24 h-24 rounded-xl overflow-hidden border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/50%)] transition shrink-0"
+                                   data-lightbox data-lightbox-group="wo-before" data-lightbox-caption="@L["قبل"]">
+                                    <img src="@url" alt="@L["صورة «قبل»"]" class="w-full h-full object-cover" />
+                                </a>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["لم تُرفق صور مع التذكرة."]</p>
+                    }
+                </div>
+                <div>
+                    <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))] mb-2">@L["بعد"]</div>
+                    @if (Model.AfterPhotos.Any())
+                    {
+                        <div class="flex flex-wrap gap-2">
+                            @foreach (var p in Model.AfterPhotos)
+                            {
+                                <div class="relative w-24 h-24 shrink-0">
+                                    <a href="@p.Url" target="_blank" rel="noopener" class="block w-full h-full rounded-xl overflow-hidden border border-[rgb(var(--rgb-border))] hover:border-[rgb(var(--rgb-accent)/50%)] transition"
+                                       data-lightbox data-lightbox-group="wo-after" data-lightbox-caption="@L["بعد"]">
+                                        <img src="@p.Url" alt="@L["صورة «بعد»"]" class="w-full h-full object-cover" />
+                                    </a>
+                                    @if (Model.CanEditAfterPhotos)
+                                    {
+                                        <form asp-action="RemoveAfterPhoto" asp-route-id="@Model.Id" method="post" class="absolute top-1 end-1"
+                                              onsubmit="return confirm(@Json.Serialize(L["حذف الصورة دي؟"].Value));">
+                                            <input type="hidden" name="attachmentId" value="@p.Id" />
+                                            <button type="submit" class="w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center" title="@L["حذف"]"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                                        </form>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else if (!Model.CanEditAfterPhotos)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["لا توجد صور «بعد» بعد."]</p>
+                    }
+                    @if (Model.CanEditAfterPhotos)
+                    {
+                        <form asp-action="UploadAfterPhotos" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data"
+                              class="mt-2 rounded-xl border border-dashed border-[rgb(var(--rgb-border-strong))] p-3 space-y-2">
+                            <div class="text-xs font-bold text-[rgb(var(--rgb-text-secondary))] flex items-center gap-1.5"><i data-lucide="upload" class="w-3.5 h-3.5"></i> @L["ارفع صور «بعد» الإصلاح"]</div>
+                            <input type="file" name="photos" accept="image/*" multiple required class="text-xs text-[rgb(var(--rgb-text-muted))]" />
+                            <button type="submit" class="@ghostBtn">@L["رفع الصور"]</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @* ---- Quotations ---- *@
+        <div class="@card space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="file-text" class="w-4 h-4"></i> @L["عروض الأسعار"]</h2>
+                @if (Model.CanManage && Model.Stage == WorkOrderStage.Quotation)
+                {
+                    <button type="button" class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] hover:underline" onclick="document.getElementById('add-quote').classList.toggle('hidden')">+ @L["عرض سعر"]</button>
+                }
+            </div>
+
+            @if (Model.CanManage && Model.Stage == WorkOrderStage.Quotation)
+            {
+                <form id="add-quote" asp-action="AddQuotation" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data"
+                      class="@(Model.Quotations.Any() ? "hidden" : null) grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl border border-dashed border-[rgb(var(--rgb-border-strong))] p-4">
+                    <div>
+                        <label class="@label">@L["المورد / الفني"]</label>
+                        <select name="supplierId" required class="@field">
+                            <option value="">@L["-- اختر --"]</option>
+                            @foreach (var s in Model.Suppliers)
+                            {
+                                <option value="@s.Id">@s.Name</option>
+                            }
+                        </select>
+                        <a asp-controller="Suppliers" asp-action="Create" class="text-[11px] text-[rgb(var(--rgb-accent-text))] no-underline">@L["+ مورد جديد"]</a>
+                    </div>
+                    <div>
+                        <label class="@label">@L["المبلغ قبل الضريبة ({0})", currency]</label>
+                        <input type="number" name="amount" min="0.01" step="0.01" required dir="ltr" class="@field" />
+                        <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["الضريبة {0} بتتحسب تلقائي للمورد المسجل في الضريبة.", MaintenanceText.Percent(Model.Settings.VatRatePercent)]</p>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="@label">@L["الوصف"]</label>
+                        <input type="text" name="description" required maxlength="1000" class="@field" placeholder="@L["مثال: تغيير كمبروسر + شحن فريون"]" />
+                    </div>
+                    <div>
+                        <label class="@label">@L["الضمان (اختياري)"]</label>
+                        <input type="text" name="warrantyText" maxlength="200" class="@field" placeholder="@L["مثال: ضمان 6 شهور"]" />
+                    </div>
+                    <div>
+                        <label class="@label">@L["مرفق (صورة أو PDF، اختياري)"]</label>
+                        <input type="file" name="file" accept="image/*,application/pdf" class="text-xs text-[rgb(var(--rgb-text-muted))]" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <button type="submit" class="@primaryBtn"><i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة عرض السعر"]</button>
+                    </div>
+                </form>
+            }
+
+            @foreach (var q in Model.Quotations)
+            {
+                var greyed = q.Status is QuotationStatus.Rejected or QuotationStatus.NotSelected;
+                var boxClass = q.Status switch
+                {
+                    QuotationStatus.Approved => "border-[rgb(var(--rgb-accent)/60%)] bg-[rgb(var(--rgb-accent)/8%)]",
+                    QuotationStatus.Nominated => "border-[rgb(var(--rgb-warning)/60%)] bg-[rgb(var(--rgb-warning)/8%)]",
+                    _ => "border-[rgb(var(--rgb-border))]"
+                };
+                var chipClass = q.Status switch
+                {
+                    QuotationStatus.Approved => "bg-[rgb(var(--rgb-accent)/15%)] text-[rgb(var(--rgb-accent-text))]",
+                    QuotationStatus.Nominated => "bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]",
+                    QuotationStatus.Rejected => "bg-[rgb(var(--rgb-danger)/15%)] text-[rgb(var(--rgb-danger-text))]",
+                    _ => "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-muted))]"
+                };
+                <div class="rounded-xl border @boxClass p-4 @(greyed ? "opacity-60" : null)">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                                @if (q.Status == QuotationStatus.Approved) { <i data-lucide="check" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> }
+                                @q.SupplierName
+                                <span class="text-[11px] font-normal text-[rgb(var(--rgb-text-faint))]">@MaintenanceText.SupplierKindLabel(q.SupplierKind)</span>
+                            </div>
+                            <div class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@q.Description@if (q.WarrantyText is not null) { <span> · @q.WarrantyText</span> }</div>
+                            @if (q.FileUrl is not null)
+                            {
+                                <a href="@q.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-group="wo-quotes" data-lightbox-caption="@L["عرض سعر"] · @q.SupplierName · @MaintenanceText.Money(q.Total, Model.Settings)" class="text-[11px] text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1 mt-1"><i data-lucide="paperclip" class="w-3 h-3"></i> @L["المرفق"]</a>
+                            }
+                            @if (q.Status == QuotationStatus.Rejected && q.DecisionReason is not null)
+                            {
+                                <div class="text-xs text-[rgb(var(--rgb-danger-text))] mt-1">@L["سبب الرفض:"] @q.DecisionReason</div>
+                            }
+                            @* 2026-10-07: who decided (Ops or QM) and in which role — from MaintenanceApprovalLog. *@
+                            @if (q.Decision is { } qd && ((q.Status == QuotationStatus.Approved && qd.Action == MaintenanceApprovalAction.Approved)
+                                || (q.Status == QuotationStatus.Rejected && qd.Action == MaintenanceApprovalAction.Rejected)))
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1">@(qd.Action == MaintenanceApprovalAction.Approved ? L["اعتمده: {0} · {1}", qd.ActorName, qd.RoleLabel] : L["رفضه: {0} · {1}", qd.ActorName, qd.RoleLabel]) <span class="text-[rgb(var(--rgb-text-faint))]">· <span dir="ltr" class="inline-block">@MaintenanceText.When(qd.At)</span></span></div>
+                            }
+                        </div>
+                        <div class="text-end shrink-0">
+                            <div class="font-black text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(q.Total, Model.Settings)</div>
+                            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["قبل الضريبة {0} + ضريبة {1}", MaintenanceText.Money(q.PreTaxAmount, Model.Settings), MaintenanceText.Money(q.VatAmount, Model.Settings)]</div>
+                            <span class="inline-block mt-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold @chipClass">@MaintenanceText.QuotationStatusLabel(q.Status)</span>
+                        </div>
+                    </div>
+
+                    @if (Model.CanManage && Model.Stage == WorkOrderStage.Quotation && q.Status == QuotationStatus.Collected)
+                    {
+                        <form asp-action="Nominate" asp-route-id="@Model.Id" method="post" class="mt-3"
+                              onsubmit="return confirm(@Json.Serialize(L["ترشيح العرض ده وإرساله للاعتماد؟"].Value));">
+                            <input type="hidden" name="quotationId" value="@q.Id" />
+                            <button type="submit" class="@ghostBtn"><i data-lucide="send" class="w-4 h-4"></i> @L["ترشيح للاعتماد"]</button>
+                        </form>
+                    }
+
+                    @if (Model.CanApprove && Model.Stage == WorkOrderStage.QuoteApproval && q.Status == QuotationStatus.Nominated)
+                    {
+                        <div class="mt-3 flex flex-wrap items-start gap-2">
+                            <form asp-controller="MaintenanceApprovals" asp-action="Approve" method="post"
+                                  onsubmit="return confirm(@Json.Serialize(L["اعتماد عرض السعر ده؟"].Value));">
+                                <input type="hidden" name="quotationId" value="@q.Id" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="@primaryBtn"><i data-lucide="check" class="w-4 h-4"></i> @L["اعتماد"]</button>
+                            </form>
+                            <form asp-controller="MaintenanceApprovals" asp-action="Reject" method="post" class="flex flex-wrap items-center gap-2 flex-1 min-w-[16rem]">
+                                <input type="hidden" name="quotationId" value="@q.Id" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <input type="text" name="reason" required maxlength="1000" placeholder="@L["سبب الرفض (إلزامي)"]" class="@field flex-1" />
+                                <button type="submit" class="@ghostBtn"><i data-lucide="x" class="w-4 h-4"></i> @L["رفض"]</button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+            @if (!Model.Quotations.Any() && !(Model.CanManage && Model.Stage == WorkOrderStage.Quotation))
+            {
+                <p class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["لا توجد عروض أسعار بعد."]</p>
+            }
+        </div>
+    </div>
+
+    @* ===== Side column (end side): next step + timeline ===== *@
+    <div class="space-y-4 min-w-0">
+        @if (Model.CanManage && Model.Stage <= WorkOrderStage.Completion)
+        {
+            <div class="@card space-y-3 border-[rgb(var(--rgb-accent)/40%)]">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="arrow-left-circle" class="w-4 h-4 flip-ltr"></i> @L["الخطوة التالية"]</h2>
+
+                @switch (Model.Stage)
+                {
+                    case WorkOrderStage.TicketReceived:
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["ابدأ تقييم المشكلة (زيارة + تشخيص). التذكرة هتبقى «قيد التنفيذ»."]</p>
+                        <form asp-action="StartAssessment" asp-route-id="@Model.Id" method="post">
+                            <button type="submit" class="@primaryBtn"><i data-lucide="search" class="w-4 h-4"></i> @L["بدء التقييم"]</button>
+                        </form>
+                        break;
+
+                    case WorkOrderStage.Assessment:
+                        <form asp-action="CompleteAssessment" asp-route-id="@Model.Id" method="post" class="space-y-3">
+                            <div>
+                                <label class="@label">@L["عنوان أمر العمل"]</label>
+                                <input type="text" name="title" required maxlength="200" value="@Model.Title" class="@field" />
+                            </div>
+                            <div>
+                                <label class="@label">@L["التصنيف"]</label>
+                                <select name="categoryId" required class="@field">
+                                    <option value="">@L["-- اختر --"]</option>
+                                    @foreach (var c in Model.Categories)
+                                    {
+                                        <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="@label">@L["الأصل"]</label>
+                                @* 2026-10-06 (phase 3): an explicit choice is required (asset, or «غير مرتبط بأصل»). *@
+                                <select name="assetId" required class="@field">
+                                    <option value="">@L["-- اختر --"]</option>
+                                    <option value="@BranchAudit.WebApi.Controllers.WorkOrdersController.NoAssetChoice">@L["غير مرتبط بأصل"]</option>
+                                    @foreach (var a in Model.BranchAssets)
+                                    {
+                                        <option value="@a.Id" selected="@(Model.AssetId == a.Id)">@a.Name</option>
+                                    }
+                                </select>
+                                <a asp-controller="Assets" asp-action="Create" asp-route-branchId="@Model.BranchId" class="text-[11px] text-[rgb(var(--rgb-accent-text))] no-underline">@L["+ أصل جديد لهذا الفرع"]</a>
+                            </div>
+                            <div>
+                                <label class="@label">@L["الأولوية"]</label>
+                                <select name="priority" class="@field">
+                                    @foreach (var p in MaintenanceText.PrioritiesBySeverity)
+                                    {
+                                        <option value="@p" selected="@(Model.Priority == p)">@MaintenanceText.PriorityLabel(p) — @L["{0} ساعة", Model.Settings.SlaHoursFor(p)]</option>
+                                    }
+                                </select>
+                                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["تغيير الأولوية بيعيد حساب الـSLA من وقت إنشاء أمر العمل."]</p>
+                            </div>
+                            <div>
+                                <label class="@label">@L["نتيجة التقييم"]</label>
+                                <textarea name="assessmentNotes" required maxlength="2000" rows="3" class="@field"></textarea>
+                            </div>
+                            <button type="submit" class="@primaryBtn"><i data-lucide="check" class="w-4 h-4"></i> @L["حفظ التقييم والانتقال لعروض الأسعار"]</button>
+                        </form>
+                        break;
+
+                    case WorkOrderStage.Quotation:
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["أضف عروض الأسعار ورشّح عرضًا واحدًا للاعتماد — أو سجّل أمر العمل «بدون تكلفة» مع فني داخلي."]</p>
+                        <details class="rounded-xl border border-[rgb(var(--rgb-border))] p-3">
+                            <summary class="cursor-pointer text-sm font-bold text-[rgb(var(--rgb-text-secondary))]">@L["بدون تكلفة (فني داخلي)"]</summary>
+                            <form asp-action="MarkNoCost" asp-route-id="@Model.Id" method="post" class="space-y-3 mt-3"
+                                  onsubmit="return confirm(@Json.Serialize(L["تسجيل أمر العمل بدون تكلفة؟ مش هيبقى ليه عرض سعر ولا فاتورة."].Value));">
+                                <div>
+                                    <label class="@label">@L["الفني الداخلي"]</label>
+                                    <select name="executorSupplierId" required class="@field">
+                                        @foreach (var s in Model.InternalSuppliers)
+                                        {
+                                            <option value="@s.Id">@s.Name</option>
+                                        }
+                                    </select>
+                                    @if (!Model.InternalSuppliers.Any())
+                                    {
+                                        <p class="text-[11px] text-[rgb(var(--rgb-danger-text))] mt-1">@L["لا يوجد فني داخلي نشط — أضفه من «الموردون والفنيون»."]</p>
+                                    }
+                                </div>
+                                <div>
+                                    <label class="@label">@L["ملاحظة (اختياري)"]</label>
+                                    <input type="text" name="reason" maxlength="1000" class="@field" placeholder="@L["مثال: قطع الغيار متوفرة في المخزن"]" />
+                                </div>
+                                <button type="submit" class="@ghostBtn"><i data-lucide="hand-coins" class="w-4 h-4"></i> @L["تسجيل بدون تكلفة"]</button>
+                            </form>
+                        </details>
+                        break;
+
+                    case WorkOrderStage.QuoteApproval:
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["العرض المرشح بانتظار الاعتماد."]</p>
+                        break;
+
+                    case WorkOrderStage.Execution:
+                        if (Model.ExecutionStartedAt is null)
+                        {
+                            <form asp-action="StartExecution" asp-route-id="@Model.Id" method="post">
+                                <button type="submit" class="@primaryBtn"><i data-lucide="hammer" class="w-4 h-4"></i> @L["بدء التنفيذ"]</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["بدأ التنفيذ {0}.", MaintenanceText.When(Model.ExecutionStartedAt.Value)]</p>
+                            <form asp-action="SetWaitingForParts" asp-route-id="@Model.Id" method="post">
+                                <input type="hidden" name="waiting" value="@(Model.IsWaitingForParts ? "false" : "true")" />
+                                <button type="submit" class="@ghostBtn">
+                                    <i data-lucide="@(Model.IsWaitingForParts ? "play" : "package-search")" class="w-4 h-4"></i>
+                                    @(Model.IsWaitingForParts ? L["وصلت القطع — استكمال التنفيذ"] : L["بانتظار قطع غيار"])
+                                </button>
+                            </form>
+                            <form asp-action="CompleteExecution" asp-route-id="@Model.Id" method="post"
+                                  onsubmit="return confirm(@Json.Serialize(L["تأكيد إنهاء التنفيذ؟ بعدها ترفع صور «بعد» والفاتورة وترسل للفرع."].Value));">
+                                <button type="submit" class="@primaryBtn"><i data-lucide="check-circle" class="w-4 h-4"></i> @L["إنهاء التنفيذ"]</button>
+                            </form>
+                        }
+                        break;
+
+                    case WorkOrderStage.Completion:
+                        var hasAfter = Model.AfterPhotos.Any();
+                        var hasInvoice = Model.NoCost || Model.Invoices.Any(i => i.Status != InvoiceStatus.Rejected);
+                        <ul class="space-y-1.5 text-xs">
+                            <li class="flex items-center gap-2 @(hasAfter ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-text-muted))]")">
+                                <i data-lucide="@(hasAfter ? "check-circle-2" : "circle")" class="w-4 h-4"></i> @L["صور «بعد» ({0})", Model.AfterPhotos.Count]
+                            </li>
+                            <li class="flex items-center gap-2 @(hasInvoice ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-text-muted))]")">
+                                <i data-lucide="@(hasInvoice ? "check-circle-2" : "circle")" class="w-4 h-4"></i> @(Model.NoCost ? L["بدون تكلفة — مفيش فاتورة"] : L["فاتورة الإصلاح"])
+                            </li>
+                        </ul>
+                        if (Model.BranchHasNoManager)
+                        {
+                            <p class="text-xs text-[rgb(var(--rgb-danger-text))]">@L["الفرع مالوش مدير فرع نشط — الإرسال للفرع موقوف لحد ما يتعين مدير."]</p>
+                        }
+                        <form asp-action="SubmitToBranch" asp-route-id="@Model.Id" method="post"
+                              onsubmit="return confirm(@Json.Serialize(L["إرسال أمر العمل لمدير الفرع لتأكيد الاستلام؟ التذكرة هتبقى «تم الحل»."].Value));">
+                            <button type="submit" class="@primaryBtn" disabled="@(!hasAfter || !hasInvoice)"><i data-lucide="send" class="w-4 h-4"></i> @L["إرسال للفرع"]</button>
+                        </form>
+                        break;
+                }
+            </div>
+        }
+
+        @* ---- Phase 2: stage 7 / 8 / closed — status for everyone, close/reopen for ValidateTickets ---- *@
+        @if (Model.Stage >= WorkOrderStage.BranchConfirmation || Model.BranchRejectionReason is not null)
+        {
+            <div class="@card space-y-3">
+                @if (Model.Stage == WorkOrderStage.BranchConfirmation)
+                {
+                    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="hourglass" class="w-4 h-4"></i> @L["بانتظار تأكيد مدير الفرع"]</h2>
+                    @if (Model.SubmittedToBranchAt is DateTime sent)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["اتبعت للفرع {0}.", MaintenanceText.When(sent)]</p>
+                    }
+                    @if (Model.BranchHasNoManager)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-danger-text))]">@L["الفرع مالوش مدير فرع نشط — محدش يقدر يأكد الاستلام لحد ما يتعين مدير."]</p>
+                    }
+                }
+                else if (Model.Stage == WorkOrderStage.Closure)
+                {
+                    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4"></i> @L["بانتظار الإغلاق"]</h2>
+                    @if (Model.BranchConfirmedAt is DateTime confirmedAt)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["أكد الاستلام: {0} · {1}", Model.BranchConfirmedByName ?? "—", MaintenanceText.When(confirmedAt)]</p>
+                    }
+                    @if (!Model.InvoicesAllowClosing)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-warning-text))]">@L["الإغلاق موقوف لحد اعتماد كل فواتير أمر العمل."]</p>
+                    }
+                    @if (Model.CanValidate)
+                    {
+                        <div class="flex flex-wrap items-start gap-2">
+                            <form asp-controller="Tickets" asp-action="Approve" method="post"
+                                  onsubmit="return confirm(@Json.Serialize(L["إغلاق أمر العمل والتذكرة نهائيًا؟"].Value));">
+                                <input type="hidden" name="ticketId" value="@Model.TicketId" />
+                                <button type="submit" class="@primaryBtn" disabled="@(!Model.InvoicesAllowClosing)"><i data-lucide="lock" class="w-4 h-4"></i> @L["إغلاق"]</button>
+                            </form>
+                            <form asp-controller="Tickets" asp-action="Reopen" method="post" class="flex flex-wrap items-center gap-2 flex-1 min-w-[14rem]">
+                                <input type="hidden" name="ticketId" value="@Model.TicketId" />
+                                <input type="text" name="rejectionReason" required maxlength="2000" placeholder="@L["سبب إعادة الفتح (إلزامي)"]" class="@field flex-1" />
+                                <button type="submit" class="@ghostBtn"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة فتح"]</button>
+                            </form>
+                        </div>
+                    }
+                }
+                else if (Model.Stage == WorkOrderStage.Closed)
+                {
+                    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="lock" class="w-4 h-4"></i> @L["مغلق"]</h2>
+                    @if (Model.ClosedAt is DateTime closedAt)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["أغلقه: {0} ({1}) · {2}", Model.ClosedByName ?? "—", Model.ClosedByRole ?? "—", MaintenanceText.When(closedAt)]</p>
+                    }
+                }
+                @if (Model.BranchRejectionReason is not null && Model.BranchRejectedAt is DateTime rejectedAt)
+                {
+                    <p class="text-xs text-[rgb(var(--rgb-danger-text))]">@L["آخر رفض من الفرع ({0}): {1}", MaintenanceText.When(rejectedAt), Model.BranchRejectionReason]</p>
+                }
+            </div>
+        }
+
+        @* ---- Phase 2: invoice card (design 4). Hidden until there is something real to show. ---- *@
+        @if (Model.NoCost && Model.Stage >= WorkOrderStage.Execution)
+        {
+            <div class="@card">
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4"></i> @L["الفاتورة"]</h2>
+                <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-2">@L["أمر العمل «بدون تكلفة» — مالوش فاتورة."]</p>
+            </div>
+        }
+        else if (Model.ApprovedQuotationTotal is decimal approvedTotal)
+        {
+            <div class="@card space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4"></i> @L["الفاتورة"]</h2>
+                    @if (!Model.Invoices.Any())
+                    {
+                        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border border-[rgb(var(--rgb-warning-border))] text-[rgb(var(--rgb-warning-text))]">@L["لم تُرفع بعد"]</span>
+                    }
+                </div>
+                <dl class="text-sm divide-y divide-[rgb(var(--rgb-border))]">
+                    <div class="flex justify-between py-2"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["المعتمد (عرض السعر)"]</dt><dd class="font-bold text-[rgb(var(--rgb-text-heading))]">@MaintenanceText.Money(approvedTotal, Model.Settings)</dd></div>
+                    <div class="flex justify-between py-2"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الفاتورة الفعلية"]</dt><dd class="font-bold text-[rgb(var(--rgb-text-heading))]">@(Model.Invoices.Any(i => i.Status != InvoiceStatus.Rejected) ? MaintenanceText.Money(Model.InvoicesTotal, Model.Settings) : "—")</dd></div>
+                    @if (Model.VariancePercent is decimal variance)
+                    {
+                        <div class="flex justify-between py-2"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الفرق"]</dt>
+                            <dd class="font-bold @(variance > WorkOrderService.VarianceReasonThreshold ? "text-[rgb(var(--rgb-warning-text))]" : "text-[rgb(var(--rgb-text-heading))]")">@MaintenanceText.VarianceText(variance)</dd></div>
+                    }
+                </dl>
+                @foreach (var inv in Model.Invoices)
+                {
+                    var tone = MaintenanceText.InvoiceStatusTone(inv.Status);
+                    <div class="rounded-xl border border-[rgb(var(--rgb-border))] p-3 text-xs space-y-1 @(inv.Status == InvoiceStatus.Rejected ? "opacity-70" : null)">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-[rgb(var(--rgb-text-heading))]"><span dir="ltr" class="inline-block">@inv.InvoiceNumber</span> · @inv.SupplierName</span>
+                            <span class="rounded-full px-2 py-0.5 font-semibold" style="background: rgb(var(@tone) / 15%); color: rgb(var(@tone))">@MaintenanceText.InvoiceStatusLabel(inv.Status)</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-[rgb(var(--rgb-text-muted))]">
+                            <span>@MaintenanceText.Money(inv.Total, Model.Settings)</span>
+                            <a href="@inv.FileUrl" target="_blank" rel="noopener" data-lightbox data-lightbox-group="wo-invoices" data-lightbox-caption="@L["فاتورة"] @inv.InvoiceNumber · @inv.SupplierName · @MaintenanceText.Money(inv.Total, Model.Settings)" class="text-[rgb(var(--rgb-accent-text))] no-underline">@L["الملف"]</a>
+                        </div>
+                        @if (inv.VarianceReason is not null) { <div class="text-[rgb(var(--rgb-text-muted))]">@L["سبب الفرق:"] @inv.VarianceReason</div> }
+                        @if (inv.Status == InvoiceStatus.Rejected && inv.RejectionReason is not null) { <div class="text-[rgb(var(--rgb-danger-text))]">@L["سبب الرفض:"] @inv.RejectionReason</div> }
+                        @* 2026-10-07: who decided (Ops or QM) — only when the log matches the current status (a resubmitted invoice is pending again). *@
+                        @if (inv.Decision is { } idc && ((inv.Status is InvoiceStatus.Approved or InvoiceStatus.Paid && idc.Action == MaintenanceApprovalAction.Approved)
+                            || (inv.Status == InvoiceStatus.Rejected && idc.Action == MaintenanceApprovalAction.Rejected)))
+                        {
+                            <div class="text-[rgb(var(--rgb-text-muted))]">@(idc.Action == MaintenanceApprovalAction.Approved ? L["اعتمده: {0} · {1}", idc.ActorName, idc.RoleLabel] : L["رفضه: {0} · {1}", idc.ActorName, idc.RoleLabel])</div>
+                        }
+                        @if (Model.CanMarkPaid && inv.Status == InvoiceStatus.Approved)
+                        {
+                            <form asp-controller="MaintenanceApprovals" asp-action="MarkPaid" method="post" class="pt-1"
+                                  onsubmit="return confirm(@Json.Serialize(L["تسجيل الفاتورة دي مدفوعة؟"].Value));">
+                                <input type="hidden" name="invoiceId" value="@inv.Id" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <button type="submit" class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] hover:underline">@L["تسجيل كمدفوعة"]</button>
+                            </form>
+                        }
+                    </div>
+                }
+                @if (Model.Invoices.Any(i => i.Status == InvoiceStatus.PendingApproval) && Model.CanApprove)
+                {
+                    <a asp-controller="MaintenanceApprovals" asp-action="Index" class="text-xs font-bold text-[rgb(var(--rgb-warning-text))] no-underline">@L["مراجعة الفواتير المعلقة ←"]</a>
+                }
+                @if (Model.CanManage && Model.Invoices.Any(i => i.Status == InvoiceStatus.Rejected) && Model.Stage != WorkOrderStage.Closed)
+                {
+                    <a asp-controller="MaintenanceInvoices" asp-action="Index" asp-route-status="Rejected" class="text-xs font-bold text-[rgb(var(--rgb-danger-text))] no-underline">@L["تعديل الفاتورة المرفوضة وإعادة إرسالها ←"]</a>
+                }
+                @if (Model.CanUploadInvoice)
+                {
+                    <a asp-controller="MaintenanceInvoices" asp-action="Index" asp-route-newInvoiceFor="@Model.Id" class="@primaryBtn no-underline w-full justify-center"><i data-lucide="upload" class="w-4 h-4"></i> @L["رفع الفاتورة"]</a>
+                }
+            </div>
+        }
+
+        @* ---- Timeline: all 8 stages ---- *@
+        <div class="@card">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2 mb-4"><i data-lucide="list" class="w-4 h-4"></i> @L["مراحل أمر العمل"]</h2>
+            <ol class="space-y-0">
+                @for (var i = 0; i < Model.Timeline.Count; i++)
+                {
+                    var t = Model.Timeline[i];
+                    var last = i == Model.Timeline.Count - 1;
+                    var dotClass = t.State switch
+                    {
+                        TimelineState.Done => "bg-[rgb(var(--rgb-accent))] text-white",
+                        TimelineState.Current => "bg-[rgb(var(--rgb-warning))] text-black ring-4 ring-[rgb(var(--rgb-warning)/25%)]",
+                        TimelineState.Skipped => "bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))]",
+                        _ => "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-faint))]"
+                    };
+                    <li class="flex gap-3">
+                        <div class="flex flex-col items-center">
+                            <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 @dotClass">
+                                @if (t.State == TimelineState.Done) { <i data-lucide="check" class="w-3.5 h-3.5"></i> } else if (t.State == TimelineState.Skipped) { <i data-lucide="minus" class="w-3.5 h-3.5"></i> } else { @t.Number }
+                            </span>
+                            @if (!last)
+                            {
+                                <span class="w-0.5 flex-1 min-h-[1.5rem] @(t.State == TimelineState.Done || t.State == TimelineState.Skipped ? "bg-[rgb(var(--rgb-accent)/60%)]" : "bg-[rgb(var(--rgb-border-strong))]")"></span>
+                            }
+                        </div>
+                        <div class="pb-4 min-w-0">
+                            <div class="text-sm font-bold @(t.State == TimelineState.Pending ? "text-[rgb(var(--rgb-text-faint))]" : "text-[rgb(var(--rgb-text-heading))]")">@t.Label</div>
+                            @if (t.Meta is not null)
+                            {
+                                <div class="text-[11px] text-[rgb(var(--rgb-text-muted))] mt-0.5">@t.Meta</div>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,280 @@
+@model GradingViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-02 (v2): «تصحيح الإجابات المكتوبة» (docs/design/assessments/question-types/6-grading.png). One part at a
+    time: the taker's answer (blue, plain text — Razor-encoded, line breaks kept), the model answer (green), and
+    for every rubric item point buttons 0 … max in 0.5 steps (radios rubric[{itemId}]). «حفظ والتالي» /
+    «السؤال السابق» save the part (AssessmentResultsController.SaveGrade) — partial grading is never lost.
+    «اعتماد وإصدار النتيجة» once every part is graded. Read-only after release; reopen only before it.
+*@
+@{
+    ViewData["Title"] = L["تصحيح الإجابات المكتوبة"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var cur = Model.Current;
+    var editable = Model.Status == AssessmentAttemptStatus.AwaitingGrading;
+    string P(decimal v) => AssessmentLabels.Points(v);
+    IEnumerable<decimal> Steps(decimal max) { for (var v = 0m; v <= max; v += 0.5m) yield return v; }
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" asp-route-assessmentId="@Model.AssessmentId" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["النتائج"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <a asp-action="Grading" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["بانتظار التصحيح"]</a>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@L["تصحيح الإجابات المكتوبة"]</h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">
+            @Model.UserName@if (Model.BranchName is not null) { <text> · @Model.BranchName</text> } · @Model.ExamName —
+            @L["التصحيح التلقائي:"] <span dir="ltr" class="inline-block">@P(Model.AutoPoints)</span> @L["من {0}", P(Model.AutoMax)]
+        </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        @if (Model.GradingQueueCount > 0)
+        {
+            <a asp-action="Grading" class="as-queue-chip no-underline"><i data-lucide="pen-line" class="w-4 h-4"></i> @L["{0} اختبارات بانتظار التصحيح", Model.GradingQueueCount]</a>
+        }
+        <a asp-action="Attempt" asp-route-id="@Model.AttemptId" class="bh-btn bh-btn-ghost no-underline py-2"><i data-lucide="eye" class="w-4 h-4"></i> @L["كل الإجابات"]</a>
+    </div>
+</div>
+
+@if (Model.Status == AssessmentAttemptStatus.Released)
+{
+    <div class="alert-box alert-warning"><i data-lucide="lock" class="w-4 h-4 shrink-0"></i> @L["النتيجة اتعتمدت — التصحيح بقى للقراءة بس."]</div>
+}
+else if (Model.Status == AssessmentAttemptStatus.Graded)
+{
+    <div class="alert-box alert-warning flex flex-wrap items-center justify-between gap-3">
+        <span class="flex items-center gap-2"><i data-lucide="hourglass" class="w-4 h-4 shrink-0"></i> @L["التصحيح خلص والنتيجة مستنية «اعتماد النتائج». تقدر تفتح التصحيح تاني قبل الاعتماد."]</span>
+        <form asp-action="ReopenGrading" asp-route-id="@Model.AttemptId" method="post"><button type="submit" class="bh-btn bh-btn-ghost"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة فتح التصحيح"]</button></form>
+    </div>
+}
+
+@if (cur is null)
+{
+    <div class="bh-card bh-empty">@L["المحاولة دي مفيهاش أجزاء محتاجة تصحيح يدوي."]</div>
+}
+else
+{
+<div class="as-grade">
+    @* ---------------- parts list + running total ---------------- *@
+    <aside class="as-grade-side">
+        <section class="bh-card">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-muted))] mb-3">@L["أسئلة محتاجة تصحيح ({0})", Model.Parts.Count]</h2>
+            <ul class="space-y-2">
+                @foreach (var p in Model.Parts)
+                {
+                    var on = p.PartId == cur.PartId;
+                    <li>
+                        <a asp-action="Grade" asp-route-id="@Model.AttemptId" asp-route-part="@p.PartId" class="as-grade-item @(on ? "on" : null)" aria-current="@(on ? "true" : null)">
+                            <span class="as-grade-dot @(p.IsGraded ? "done" : on ? "current" : null)" aria-hidden="true" data-part-dot="@p.PartId"></span>
+                            <span class="flex-1 min-w-0 truncate font-bold">@L["س{0}", p.QuestionNumber]@(p.Label is null ? "" : $" ({p.Label})") · @p.ShortTitle</span>
+                            <span class="text-[11px] text-[rgb(var(--rgb-text-faint))] shrink-0">@AssessmentLabels.PointsText(p.Points)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+            <div class="as-grade-total mt-4">
+                <div>
+                    <div class="text-xs as-sum-muted">@L["الدرجة لحد دلوقتي"]</div>
+                    <div class="text-3xl font-black mt-1"><span dir="ltr" class="inline-block" data-running>@P(Model.RunningTotal)</span> <span class="text-sm as-sum-muted">@L["من {0}", P(Model.MaxPoints)]</span></div>
+                </div>
+                <div class="text-end">
+                    <div class="text-xs as-sum-muted">@L["متبقي"]</div>
+                    <div class="text-xl font-black mt-1" data-remaining>@L["{0} أسئلة", Model.Remaining]</div>
+                </div>
+            </div>
+            @if (editable)
+            {
+                @* rendered whenever editable so the score-button AJAX save can reveal it; CompleteAsync re-checks that every part is graded *@
+                <form asp-action="CompleteGrading" asp-route-id="@Model.AttemptId" method="post" class="mt-4 @(Model.AllGraded ? null : "hidden")" data-complete-form
+                      data-confirm="@(Model.ShowResultImmediately ? L["اعتماد النتيجة؟ مدير الفرع هيشوفها على طول ويوصله إشعار."] : L["اعتماد التصحيح؟ النتيجة هتستنى «اعتماد النتائج» قبل ما المدير يشوفها."])">
+                    <button type="submit" class="as-home-btn !mt-0"><i data-lucide="badge-check" class="w-4 h-4"></i> @(Model.ShowResultImmediately ? L["اعتماد وإصدار النتيجة"] : L["اعتماد التصحيح"])</button>
+                </form>
+            }
+        </section>
+    </aside>
+
+    @* ---------------- current part ---------------- *@
+    <form asp-action="SaveGrade" asp-route-id="@Model.AttemptId" method="post" class="bh-card as-grade-main" data-grade-form
+          data-item-url="@(editable ? Url.Action("SaveGradeItem", new { id = Model.AttemptId }) : null)">
+        <input type="hidden" name="partId" value="@cur.PartId" />
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <h2 class="text-base sm:text-lg font-black text-[rgb(var(--rgb-text-heading))] flex items-start gap-2">
+                <i data-lucide="pen-line" class="w-4 h-4 mt-1 shrink-0"></i>
+                <span>@L["س{0}", cur.QuestionNumber]@(cur.Label is null ? "" : $" ({cur.Label})") · @cur.ShortTitle <span class="text-xs text-[rgb(var(--rgb-text-faint))] font-semibold" dir="ltr">@cur.Reference</span></span>
+            </h2>
+            <span class="as-ex-points" dir="ltr"><span data-part-total>@P(cur.AwardedPoints ?? (cur.ChoiceAwardedPoints ?? 0))</span> / @P(cur.Points)</span>
+        </div>
+        <p class="text-xs text-[rgb(var(--rgb-text-faint))] mt-1">@cur.SectionName · @L["اختار درجة كل عنصر — الإجمالي بيتحسب تلقائي"]</p>
+
+        <div class="as-grade-stem mt-4">
+            <p class="whitespace-pre-line text-sm leading-relaxed text-[rgb(var(--rgb-text-secondary))]">@cur.Stem</p>
+            @if (cur.ImageUrl is not null) { <img src="@cur.ImageUrl" alt="@L["س{0}", cur.QuestionNumber] · @cur.ShortTitle" data-lightbox tabindex="0" role="button" class="mt-3 max-h-48 rounded-lg border border-[rgb(var(--rgb-border))]" /> }
+            @if (!string.IsNullOrWhiteSpace(cur.Prompt))
+            {
+                <p class="whitespace-pre-line text-sm font-bold mt-3 text-[rgb(var(--rgb-text-heading))]">@cur.Prompt</p>
+            }
+        </div>
+
+        @if (cur.Type == AssessmentPartType.ChoiceWithJustification)
+        {
+            var ok = (cur.ChoiceAwardedPoints ?? 0) >= (cur.ChoicePoints ?? 0);
+            <div class="as-rev-line @(ok ? "ok" : "bad")" data-choice-points="@((cur.ChoiceAwardedPoints ?? 0).ToString(inv))">
+                <i data-lucide="@(ok ? "check" : "x")" class="w-4 h-4 shrink-0"></i>
+                <span>@L["الاختيار (تصحيح تلقائي):"] «@(cur.ChosenOption ?? L["ما اختارش"].Value)» — @P(cur.ChoiceAwardedPoints ?? 0) @L["من {0}", P(cur.ChoicePoints ?? 0)]@if (!ok && cur.CorrectOption is not null) { <text> · @L["الصح:"] «@cur.CorrectOption»</text> }</span>
+            </div>
+        }
+
+        <div class="as-grade-answer mt-4">
+            <div class="as-grade-tag info">@L["إجابة المدير"]</div>
+            <p class="whitespace-pre-line">@(string.IsNullOrWhiteSpace(cur.WrittenText) ? L["(لم يجب)"].Value : cur.WrittenText)</p>
+        </div>
+        @if (cur.ModelAnswer is not null)
+        {
+            <div class="as-grade-model mt-2">
+                <div class="as-grade-tag ok">@L["نموذج الإجابة"]</div>
+                <p class="whitespace-pre-line">@cur.ModelAnswer</p>
+            </div>
+        }
+
+        <fieldset class="space-y-3 mt-4" disabled="@(!editable)">
+            <legend class="sr-only">@L["عناصر الدرجة"]</legend>
+            @if (cur.Rubric.Count == 0)
+            {
+                var max = cur.Points - (cur.ChoicePoints ?? 0);
+                <label class="as-grade-item-card block">
+                    <span class="font-bold">@L["الدرجة (من {0})", P(max)]</span>
+                    <input type="number" name="single" min="0" max="@max.ToString(inv)" step="0.5" dir="ltr" class="as-input mt-2 w-32"
+                           value="@(cur.AwardedPoints is decimal a ? (a - (cur.ChoiceAwardedPoints ?? 0)).ToString("0.#", inv) : "")" data-single />
+                </label>
+            }
+            @foreach (var item in cur.Rubric)
+            {
+                <div class="as-grade-item-card" data-rubric-item="@item.Id" id="item-@item.Id">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="as-grade-initial" aria-hidden="true">@(item.Text.Length > 0 ? item.Text[..1] : "•")</span>
+                            <div class="min-w-0">
+                                <div class="font-black text-[rgb(var(--rgb-text-heading))]">@item.Text <span class="text-xs text-[rgb(var(--rgb-text-faint))] font-semibold">@L["من {0}", P(item.Points)]</span></div>
+                            </div>
+                        </div>
+                        <div class="as-grade-steps" role="radiogroup" aria-label="@item.Text">
+                            @foreach (var v in Steps(item.Points))
+                            {
+                                var on = item.AwardedPoints == v;
+                                <label class="as-grade-step @(on ? "on" : null)">
+                                    <input type="radio" name="rubric[@item.Id]" value="@v.ToString("0.#", inv)" checked="@on" class="sr-only" />
+                                    <span dir="ltr">@P(v)</span>
+                                </label>
+                            }
+                            @if (item.AwardedPoints is null) { <input type="hidden" name="rubric[@item.Id]" value="" data-empty /> }
+                        </div>
+                    </div>
+                    @if (item.ModelAnswer is not null)
+                    {
+                        <div class="as-grade-model mt-3">
+                            <div class="as-grade-tag ok">@L["نموذج الإجابة"]</div>
+                            <p class="whitespace-pre-line">@item.ModelAnswer</p>
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (cur.IsRedLine)
+            {
+                <label class="as-redline-card on flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" name="redLineFailed" value="true" class="as-switch danger" checked="@cur.RedLineFailed" />
+                    <span>
+                        <span class="block font-black text-[rgb(var(--rgb-danger-text))]">@L["إخفاق خط أحمر"]</span>
+                        <span class="block text-xs text-[rgb(var(--rgb-text-muted))]">@L["لو الإجابة فيها خطر على سلامة الغذاء أو العميل — بيعتبر عدم اجتياز للقسم + مهمة تدريب تلقائية."]</span>
+                    </span>
+                </label>
+            }
+
+            <div>
+                <label for="as-gr-comment" class="as-label">@L["تعليق للمدير (يظهر في النتيجة)"]</label>
+                <textarea id="as-gr-comment" name="comment" rows="2" maxlength="2000" class="as-input">@Model.GraderComment</textarea>
+            </div>
+        </fieldset>
+
+        @if (editable)
+        {
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-5">
+                <button type="submit" name="go" value="prev" class="bh-btn bh-btn-ghost py-2.5" disabled="@(Model.CurrentIndex == 0)"><i data-lucide="chevron-right" class="w-4 h-4 flip-ltr"></i> @L["السؤال السابق"]</button>
+                <button type="submit" name="go" value="next" class="bh-btn bh-btn-primary py-2.5 px-5">@L["حفظ والتالي"] <i data-lucide="chevron-left" class="w-4 h-4 flip-ltr"></i></button>
+            </div>
+        }
+    </form>
+</div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+                f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+            });
+            var form = document.querySelector('[data-grade-form]');
+            if (!form) return;
+            var choice = form.querySelector('[data-choice-points]');
+            var base = choice ? parseFloat(choice.dataset.choicePoints) || 0 : 0;
+            function total() {
+                var sum = base;
+                form.querySelectorAll('[data-rubric-item]').forEach(function (it) {
+                    var c = it.querySelector('input[type=radio]:checked');
+                    if (c) { sum += parseFloat(c.value); var h = it.querySelector('[data-empty]'); if (h) h.remove(); }
+                    it.querySelectorAll('.as-grade-step').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
+                });
+                var s = form.querySelector('[data-single]'); if (s && s.value !== '') sum += parseFloat(s.value) || 0;
+                form.querySelector('[data-part-total]').textContent = Math.round(sum * 10) / 10;
+            }
+            form.addEventListener('change', total);
+            form.addEventListener('input', total);
+
+            // 2026-10-03: a score click saves that rubric item at once (AssessmentResultsController.SaveGradeItem) —
+            // no page reload, the badges / parts list / summary update from the server's numbers. On failure the
+            // previous choice comes back. «حفظ والتالي» still posts the whole part (red-line toggle + comment).
+            var url = form.dataset.itemUrl;
+            if (!url) return;
+            var partId = form.querySelector('input[name=partId]').value;
+            var token = form.querySelector('input[name=__RequestVerificationToken]').value;
+            var failMsg = @Json.Serialize(L["مقدرناش نحفظ الدرجة — حاول تاني."].Value);
+            form.querySelectorAll('[data-rubric-item]').forEach(function (it) {
+                var radios = it.querySelectorAll('input[type=radio]');
+                var saved = it.querySelector('input[type=radio]:checked');
+                function setBusy(b) { radios.forEach(function (r) { r.disabled = b; }); it.classList.toggle('opacity-60', b); it.setAttribute('aria-busy', b ? 'true' : 'false'); }
+                function revert() {
+                    radios.forEach(function (r) { r.checked = r === saved; });
+                    total();
+                }
+                radios.forEach(function (r) {
+                    r.addEventListener('change', function () {
+                        if (!r.checked) return;
+                        var body = new FormData();
+                        body.append('partId', partId);
+                        body.append('itemId', it.dataset.rubricItem);
+                        body.append('points', r.value);
+                        setBusy(true);
+                        fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'fetch' } })
+                            .then(function (res) { return res.json().catch(function () { return { ok: false }; }); })
+                            .then(function (d) {
+                                if (!d || !d.ok) { revert(); showToast((d && d.error) || failMsg, 'error'); return; }
+                                saved = r;
+                                form.querySelector('[data-part-total]').textContent = d.partTotal;
+                                var run = document.querySelector('[data-running]'); if (run) run.textContent = d.runningTotal;
+                                var rem = document.querySelector('[data-remaining]'); if (rem) rem.textContent = d.remainingText;
+                                var dot = document.querySelector('[data-part-dot="' + partId + '"]');
+                                if (dot) { dot.classList.toggle('done', d.partGraded); dot.classList.toggle('current', !d.partGraded); }
+                                var done = document.querySelector('[data-complete-form]'); if (done) done.classList.toggle('hidden', !d.allGraded);
+                            })
+                            .catch(function () { revert(); showToast(failMsg, 'error'); })
+                            .finally(function () { setBusy(false); });
+                    });
+                });
+            });
+        })();
+    </script>
+}

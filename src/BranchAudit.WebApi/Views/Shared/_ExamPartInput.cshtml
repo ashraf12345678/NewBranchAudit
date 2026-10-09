@@ -1,0 +1,88 @@
+@model ExamPartView
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-02 (v2): the answer input of one part on the exam page (docs/design/assessments/question-types/1–5).
+    Every input carries data-* hooks for wwwroot/js/assessment-exam.js (which saves per part). No answer key
+    here — see Exam.cshtml. Written text is rendered back as an encoded textarea value (plain text).
+*@
+@{
+    var multi = Model.Type == AssessmentPartType.MultipleChoice;
+}
+@switch (Model.Type)
+{
+    case AssessmentPartType.TrueFalse:
+        <div class="as-ex-tfbig"><partial name="_ExamTrueFalse" model="Model" /></div>
+        break;
+
+    case AssessmentPartType.Numeric:
+        <div class="as-ex-numeric">
+            <input type="text" inputmode="decimal" autocomplete="off" dir="ltr" class="as-ex-num" value="@Model.NumericText"
+                   placeholder="@L["مثال: 120"]" aria-label="@(Model.Prompt ?? L["الإجابة"].Value)" data-numeric />
+            @if (!string.IsNullOrWhiteSpace(Model.Unit))
+            {
+                <span class="as-ex-unit">@Model.Unit</span>
+            }
+            <span class="as-ex-num-hint" data-num-hint><i data-lucide="hash" class="w-3.5 h-3.5"></i> @L["اكتب رقم بس"]</span>
+        </div>
+        break;
+
+    case AssessmentPartType.Written:
+        @if (!string.IsNullOrWhiteSpace(Model.Prompt))
+        {
+            <div class="as-ex-reqs">
+                @foreach (var line in Model.Prompt.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    var bullet = line.StartsWith('-') || line.StartsWith('•') || line.StartsWith('*');
+                    if (bullet)
+                    {
+                        <div class="as-ex-req-item">@line.TrimStart('-', '•', '*', ' ')</div>
+                    }
+                    else
+                    {
+                        <div class="font-black text-[rgb(var(--rgb-text-heading))] mb-1">@line</div>
+                    }
+                }
+            </div>
+        }
+        <div class="as-ex-written">
+            <div class="as-ex-written-bar">
+                <span dir="ltr" data-word-count></span>
+                <span dir="ltr" class="text-[rgb(var(--rgb-text-faint))]" data-char-count></span>
+            </div>
+            <textarea rows="7" maxlength="@Model.MaxChars" class="as-ex-text" data-written aria-label="@L["إجابتك"]" placeholder="@L["اكتب إجابتك..."]">@Model.WrittenText</textarea>
+        </div>
+        <p class="as-ex-manual"><i data-lucide="pen-line" class="w-4 h-4 shrink-0"></i> @L["السؤال ده بيصححه مدير الجودة يدويًا — النتيجة النهائية هتظهر بعد التصحيح"]</p>
+        break;
+
+    case AssessmentPartType.ChoiceWithJustification:
+        <div class="as-ex-choicerow" role="radiogroup">
+            @foreach (var o in Model.Options)
+            {
+                <label class="as-ex-chip @(o.IsSelected ? "on" : null)">
+                    <input type="radio" name="p-@Model.Id" value="@o.Id" checked="@o.IsSelected" class="sr-only" data-opt />
+                    <span>@o.Text</span>
+                </label>
+            }
+        </div>
+        <textarea rows="2" maxlength="@Model.MaxChars" class="as-ex-text as-ex-just mt-3" data-written aria-label="@L["التبرير"]" placeholder="@L["اكتب التبرير..."]">@Model.WrittenText</textarea>
+        break;
+
+    default:
+        @if (multi)
+        {
+            <p class="text-xs font-bold text-[rgb(var(--rgb-info-text))] -mt-2 mb-3">@L["اختار كل الإجابات الصحيحة"]</p>
+        }
+        <div class="space-y-3" role="@(multi ? "group" : "radiogroup")">
+            @for (var j = 0; j < Model.Options.Count; j++)
+            {
+                var o = Model.Options[j];
+                <label class="as-ex-opt @(o.IsSelected ? "on" : null)">
+                    <input type="@(multi ? "checkbox" : "radio")" name="p-@Model.Id" value="@o.Id" checked="@o.IsSelected" class="sr-only" data-opt />
+                    <span class="as-ex-letter">@AssessmentLabels.Letter(j)</span>
+                    <span class="flex-1">@o.Text</span>
+                    <span class="as-ex-mark @(multi ? "square" : null)" aria-hidden="true"></span>
+                </label>
+            }
+        </div>
+        break;
+}

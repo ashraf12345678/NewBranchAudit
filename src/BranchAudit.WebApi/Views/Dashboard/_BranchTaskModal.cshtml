@@ -1,0 +1,84 @@
+@model string
+@*
+    2026-10-02: «مهمة جديدة» modal → TasksController.Create (target=Branch), back to Model (the
+    returnUrl) afterwards. Shared by «مراقبة الفروع» and the branch profile page. Any button with
+    data-bm-task="{branchId}" data-branch="{name}" data-manager="{manager}" opens it. Render only for
+    department managers (TasksController.Create enforces that anyway).
+*@
+@{
+    var inputClass = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+}
+<div id="bm-task-overlay" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="bm-task-title"
+         class="bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h3 id="bm-task-title" class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                    <i data-lucide="clipboard-plus" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مهمة جديدة"] — <span id="bm-task-branch"></span>
+                </h3>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["هتوصل لمدير الفرع:"] <span id="bm-task-manager" class="font-semibold"></span></p>
+            </div>
+            <button type="button" data-bm-close class="text-[rgb(var(--rgb-text-faint))] hover:text-[rgb(var(--rgb-text-heading))] transition" aria-label="@L["إغلاق"]">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <form asp-controller="Tasks" asp-action="Create" method="post" class="space-y-4">
+            <input type="hidden" name="target" value="Branch" />
+            <input type="hidden" name="branchId" id="bm-task-branch-id" value="" />
+            <input type="hidden" name="returnUrl" value="@Model" />
+
+            <div>
+                <label for="bm-task-title-input" class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["العنوان"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                <input type="text" id="bm-task-title-input" name="title" required maxlength="200" class="@inputClass" />
+            </div>
+            <div>
+                <label for="bm-task-desc" class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الوصف"]</label>
+                <textarea id="bm-task-desc" name="description" rows="4" maxlength="2000" placeholder="@L["تفاصيل المطلوب..."]" class="@inputClass"></textarea>
+            </div>
+            <div>
+                <label for="bm-task-due" class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الموعد النهائي (اختياري)"]</label>
+                <input type="date" id="bm-task-due" name="dueDate" class="@inputClass" />
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" data-bm-close
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
+                <button type="submit"
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition flex items-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> @L["إرسال المهمة"]
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    (function () {
+        var overlay = document.getElementById('bm-task-overlay');
+        var lastTrigger = null;
+        function open(btn) {
+            lastTrigger = btn;
+            document.getElementById('bm-task-branch-id').value = btn.dataset.bmTask;
+            document.getElementById('bm-task-branch').textContent = btn.dataset.branch;
+            document.getElementById('bm-task-manager').textContent = btn.dataset.manager;
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            document.getElementById('bm-task-title-input').focus();
+        }
+        function close() {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+            if (lastTrigger) lastTrigger.focus();
+        }
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-bm-task]');
+            if (btn) open(btn);
+        });
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay || e.target.closest('[data-bm-close]')) close();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !overlay.classList.contains('hidden')) close();
+        });
+    })();
+</script>

@@ -1,4 +1,10 @@
 @using BranchAudit.WebApi
 @using BranchAudit.WebApi.Models
+@using BranchAudit.Domain.Common
 @using Microsoft.AspNetCore.Identity
+@using Microsoft.Extensions.Localization
+@using BranchAudit.WebApi.Localization
+@using BranchAudit.WebApi.Services
+@* 2026-09-27: UI strings — @L["النص العربي"] (Arabic is the key; English in Resources/SharedResource.en.resx). *@
+@inject IStringLocalizer<SharedResource> L
 @addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers

@@ -1,0 +1,26 @@
+@model RaqibLogoModel
+@{
+    // 2026-09-30: the Raqib lockup (symbol + RAQIB + رقيب + tagline) — one fixed unit, laid out
+    // left-to-right in both UI languages (dir="ltr" here); the block itself sits at the start edge of
+    // its container. "RAQIB" / "رقيب" are part of the logo image → hard-coded, never localized; only
+    // the tagline is UI text. Colours: .raqib-logo in site.css. Sizes follow docs/design/brand.
+    var isLogin = Model.Size == "login";
+    var symbolWidth = !Model.ShowText ? 44 : isLogin ? 110 : 63; // sidebar 63 (was 74, −15% on 2026-09-30)
+}
+@if (!Model.ShowText)
+{
+    <span class="raqib-logo raqib-logo--@Model.Size @Model.Class" dir="ltr" title="رقيب RAQIB" role="img" aria-label="رقيب RAQIB">
+        <partial name="_RaqibSymbol" model="new RaqibSymbolModel(symbolWidth)" />
+    </span>
+}
+else
+{
+    <span class="raqib-logo raqib-logo--@Model.Size @Model.Class" dir="ltr" role="img" aria-label="رقيب RAQIB">
+        <partial name="_RaqibSymbol" model="new RaqibSymbolModel(symbolWidth)" />
+        <span class="raqib-words" aria-hidden="true">
+            <span class="raqib-latin">RAQIB</span>
+            <span class="raqib-ar" dir="rtl" lang="ar">رقيب</span>
+            <span class="raqib-tag" dir="@UiLanguage.Dir">@L["منصة جودة الفروع"]</span>
+        </span>
+    </span>
+}

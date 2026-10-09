@@ -1,0 +1,71 @@
+@model QualityManagerDashboardViewModel
+@using System.Globalization
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@using System.Text.Json
+@* 2026-09-30: compliance card = average of each active branch's latest audit (one vote per branch, so
+   repeated visits to one branch can't inflate it). ?range drives the delta baseline + the chart;
+   refreshed without a page reload. *@
+@{
+    var target = Model.ComplianceTarget;
+    var periodText = PeriodText(Model.RangeDays);
+    var culture = DisplayCulture;
+    var hasTrend = Model.ComplianceTrend.Count(p => p.Score.HasValue) >= 2;
+    var trendLabelsJson = JsonSerializer.Serialize(Model.ComplianceTrend.Select(p => p.Date.ToString("d MMM", culture)));
+    var trendDataJson = JsonSerializer.Serialize(Model.ComplianceTrend.Select(p => p.Score));
+    var trendCaption = Model.TrendBucketDays == 7
+        ? L["حالة الشبكة في آخر كل أسبوع — آخر {0} أسبوع", Model.ComplianceTrend.Count].Value
+        : L["حالة الشبكة في آخر كل يوم — آخر {0} يوم", Model.ComplianceTrend.Count].Value;
+}
+        <div data-qm-part="compliance" class="lg:col-span-5 rounded-2xl p-5 text-white relative overflow-hidden"
+             style="background: linear-gradient(160deg, rgb(var(--rgb-hero-from)) 0%, rgb(var(--rgb-hero-to)) 75%);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <div class="text-xs" style="color: rgb(var(--rgb-hero-muted))">@L["مؤشر الامتثال العام للشبكة"]</div>
+                    @if (Model.ComplianceScore.HasValue)
+                    {
+                        <div class="flex items-baseline gap-3 mt-1">
+                            <span dir="ltr" class="inline-block text-5xl font-black">@Model.ComplianceScore.Value.ToString("0.0", CultureInfo.InvariantCulture)<span class="text-2xl">%</span></span>
+                            @if (Model.ComplianceDelta.HasValue)
+                            {
+                                var up = Model.ComplianceDelta >= 0;
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md" style="background: rgb(var(@(up ? "--rgb-success" : "--rgb-danger")) / 22%); color: rgb(var(@(up ? "--rgb-success" : "--rgb-sev-high")))"
+                                      title="@L["الفرق عن بداية المدة ({0})", periodText]">
+                                    <span dir="ltr" class="inline-block">@(up ? "▲" : "▼") @Math.Abs(Model.ComplianceDelta.Value).ToString("0.#", CultureInfo.InvariantCulture)</span>
+                                </span>
+                            }
+                        </div>
+                        <div class="text-xs mt-1" style="color: rgb(var(--rgb-hero-muted))">
+                            @(Model.ComplianceScore >= target ? L["أعلى من المستهدف ({0}%)", target.ToString("0.#", CultureInfo.InvariantCulture)] : L["أقل من المستهدف ({0}%)", target.ToString("0.#", CultureInfo.InvariantCulture)])
+                            · @L["حسب آخر زيارة لـ {0} فرع", Model.BranchesInIndex]
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-4xl font-black mt-1">—</div>
+                        <div class="text-xs mt-1" style="color: rgb(var(--rgb-hero-muted))">@L["مفيش فروع اتعمل لها تدقيق لسه"]</div>
+                    }
+                </div>
+                @if (Model.ComplianceScore.HasValue)
+                {
+                    <div class="text-end shrink-0">
+                        <div class="text-xs" style="color: rgb(var(--rgb-hero-muted))">@L["ترتيب الشبكة"]</div>
+                        <div class="text-xl font-black mt-1">@ScoreRating.Of(Model.ComplianceScore.Value, 1).Label</div>
+                    </div>
+                }
+            </div>
+            @if (hasTrend)
+            {
+                @* The dashboard script draws this canvas from its data-* attributes (qmDrawComplianceChart),
+                   on first load and again every time this card is swapped in by the period filter. *@
+                <div class="mt-4 h-[150px]" dir="ltr">
+                    <canvas id="qmHeroChart" role="img" aria-label="@trendCaption"
+                            data-labels="@trendLabelsJson" data-values="@trendDataJson"
+                            data-target="@target.ToString(CultureInfo.InvariantCulture)" data-target-label="@L["المستهدف"]"></canvas>
+                </div>
+                <div class="text-[10px] mt-1" style="color: rgb(var(--rgb-hero-muted))">@trendCaption</div>
+            }
+            else
+            {
+                <div class="mt-6 text-xs text-center py-10 rounded-xl border border-white/10" style="color: rgb(var(--rgb-hero-muted))">@L["مفيش تدقيقات كفاية لرسم المنحنى في المدة دي"]</div>
+            }
+        </div>

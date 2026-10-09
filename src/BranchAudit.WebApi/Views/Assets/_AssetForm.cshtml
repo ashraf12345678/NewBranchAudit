@@ -1,0 +1,104 @@
+@model AssetFormViewModel
+@using BranchAudit.Domain.Enums
+@{
+    // 2026-10-06: shared by Assets/Create and Assets/Edit (posts to Create or Update).
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    var isEdit = Model.Id.HasValue;
+}
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5">
+    <form asp-action="@(isEdit ? "Update" : "Create")" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        @if (isEdit)
+        {
+            <input type="hidden" name="Id" value="@Model.Id" />
+        }
+        <div>
+            <label class="@label">@L["الفرع"]</label>
+            <select name="BranchId" required class="@field">
+                <option value="">@L["-- اختر --"]</option>
+                @foreach (var b in Model.Branches)
+                {
+                    <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="@label">@L["الكود (اختياري)"]</label>
+            <input type="text" name="Code" value="@Model.Code" maxlength="40" dir="ltr" class="@field" placeholder="AS-..." />
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["لو سبته فاضي هيتولد تلقائي: AS-كود الفرع-رقم (أو AS-B رقم الفرع لو الفرع ملوش كود)."]</p>
+        </div>
+        <div>
+            <label class="@label">@L["اسم الأصل"]</label>
+            <input type="text" name="Name" value="@Model.Name" required maxlength="200" class="@field" placeholder="@L["مثال: ثلاجة العرض الرئيسية"]" />
+        </div>
+        <div>
+            <label class="@label">@L["التصنيف"]</label>
+            <select name="CategoryId" required class="@field">
+                <option value="">@L["-- اختر --"]</option>
+                @foreach (var c in Model.Categories)
+                {
+                    <option value="@c.Id" selected="@(Model.CategoryId == c.Id)">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="@label">@L["سنة الشراء (اختياري)"]</label>
+            <input type="number" name="PurchaseYear" value="@Model.PurchaseYear" min="1950" max="@(AppClock.Today.Year + 1)" dir="ltr" class="@field" />
+        </div>
+        <div>
+            <label class="@label">@L["الحالة"]</label>
+            <select name="Status" class="@field">
+                @foreach (var s in Enum.GetValues<AssetStatus>())
+                {
+                    <option value="@s" selected="@(Model.Status == s)">@MaintenanceText.AssetStatusLabel(s)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="@label">@L["الضمان حتى (اختياري)"]</label>
+            <input type="date" name="WarrantyUntil" value="@(Model.WarrantyUntil?.ToString("yyyy-MM-dd"))" class="@field" />
+        </div>
+        <div>
+            <label class="@label">@L["تكلفة الاستبدال ({0}، اختياري)", MaintenanceText.Currency(Model.Settings)]</label>
+            <input type="number" name="ReplacementCost" value="@Model.ReplacementCost" min="0" step="0.01" dir="ltr" class="@field" />
+        </div>
+        <div class="md:col-span-2">
+            <label class="@label">@L["ملاحظات (اختياري)"]</label>
+            <textarea name="Notes" maxlength="1000" rows="2" class="@field">@Model.Notes</textarea>
+        </div>
+        @if (isEdit)
+        {
+            <div>
+                <label class="@label">@L["نشط"]</label>
+                <select name="IsActive" class="@field">
+                    <option value="true" selected="@Model.IsActive">@L["نشط"]</option>
+                    <option value="false" selected="@(!Model.IsActive)">@L["غير نشط"]</option>
+                </select>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["الأصل غير النشط ما يظهرش عند اختيار أصل لأمر عمل جديد، وأوامر العمل القديمة بتفضل مربوطة بيه."]</p>
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="IsActive" value="true" />
+        }
+        <div class="md:col-span-2 flex items-center gap-3">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i> @(isEdit ? L["حفظ التعديلات"] : L["إضافة الأصل"])
+            </button>
+            <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-primary))] no-underline text-sm">@L["إلغاء"]</a>
+        </div>
+    </form>
+</div>

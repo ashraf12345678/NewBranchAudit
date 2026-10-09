@@ -1,0 +1,263 @@
+/* Audit report — "Design B, emerald" (2026-09-22)
+   ------------------------------------------------------------------------
+   Scoped entirely under .report-b so it never leaks into the rest of the app's own
+   dark/light theme (Views/Audits/Report.cshtml and Details.cshtml are the only two pages
+   that load this file, via @section Styles). This is the same client template
+   ("تقرير_الزيارة_B_أخضر_زمردي.html") the PDF export (AuditPdfService) already draws —
+   adapted here for a responsive browser tab instead of a fixed A4 page: mm sizing → rem/px,
+   `.page`/`.strip`/`@page` print-only positioning removed, media queries added to stack the
+   two-column panels on narrow screens. Colors/tokens are IDENTICAL to AuditPdfService's
+   constants and AuditPdfData.cs's ReportData (same design, same numbers) — don't let the two
+   drift; if a color changes here, change it there too (and vice versa).
+   Always renders in its own fixed light/emerald palette, independent of the app's
+   data-theme dark/light toggle — this page does not follow that toggle. */
+
+@font-face { font-family: 'CairoAr'; font-weight: 400; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-arabic-400.ttf') format('truetype');
+  unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC; }
+@font-face { font-family: 'CairoAr'; font-weight: 400; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-latin-400.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'CairoAr'; font-weight: 500; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-arabic-500.ttf') format('truetype');
+  unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC; }
+@font-face { font-family: 'CairoAr'; font-weight: 500; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-latin-500.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'CairoAr'; font-weight: 600; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-arabic-600.ttf') format('truetype');
+  unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC; }
+@font-face { font-family: 'CairoAr'; font-weight: 600; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-latin-600.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'CairoAr'; font-weight: 700; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-arabic-700.ttf') format('truetype');
+  unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC; }
+@font-face { font-family: 'CairoAr'; font-weight: 700; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-latin-700.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'CairoAr'; font-weight: 800; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-arabic-800.ttf') format('truetype');
+  unicode-range: U+0600-06FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE80-FEFC; }
+@font-face { font-family: 'CairoAr'; font-weight: 800; font-style: normal; font-display: swap;
+  src: url('/fonts/audit-report/cairo-latin-800.ttf') format('truetype');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+.report-b {
+  --rb-primary: #064E3B;
+  --rb-accent: #10B981;
+  --rb-bg: #F3F8F5;
+  --rb-card: #FFFFFF;
+  --rb-ink: #14261F;
+  --rb-muted: #4F665D;
+  --rb-line: #CFE1D8;
+  --rb-soft: #E4F0EA;
+  --rb-cat-bar: #059669;
+
+  --rb-ok: #16A34A;      --rb-ok-bg: #E3F5E9;
+  --rb-warn: #D97706;    --rb-warn-bg: #FEF3C7;
+  --rb-bad: #DC2626;     --rb-bad-bg: #FDECEC;
+  --rb-low: #475569;     --rb-low-bg: #EEF1F5;
+  --rb-info: #1D4ED8;    --rb-info-bg: #E6EEFB;
+
+  font-family: 'CairoAr', 'Segoe UI', sans-serif;
+  color: var(--rb-ink);
+  background: var(--rb-bg);
+  border-radius: 1.25rem;
+  border: 1px solid var(--rb-line);
+  padding: 1.5rem;
+  direction: rtl;
+}
+/* 2026-09-27: English UI (<html dir="ltr">) — the report follows the page direction. */
+[dir="ltr"] .report-b { direction: ltr; }
+
+.report-b .num { font-variant-numeric: tabular-nums; }
+.report-b .en { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.report-b .rb-muted { color: var(--rb-muted); }
+
+/* ── cards / sections ─────────────────────────────────────────────────────── */
+.report-b .rb-card { background: var(--rb-card); border: 1px solid var(--rb-line); border-radius: 1rem; padding: 1.1rem 1.25rem; }
+.report-b .rb-panel h3, .report-b .rb-sec-title { font-size: 1rem; font-weight: 800; color: var(--rb-primary); }
+.report-b .rb-sec-title { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.report-b .rb-sec-title::before { content: ""; width: 4px; height: 1.15rem; border-radius: 2px; background: var(--rb-accent); display: inline-block; }
+
+/* ── header ────────────────────────────────────────────────────────────────── */
+.report-b .rb-hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.report-b .rb-hdr h1 { font-size: 1.5rem; font-weight: 800; color: var(--rb-primary); line-height: 1.25; }
+.report-b .rb-hdr .rb-sub { color: var(--rb-muted); font-size: 0.85rem; font-weight: 500; }
+.report-b .rb-tag { display: inline-block; margin-top: 0.4rem; background: var(--rb-soft); color: var(--rb-primary); border-radius: 999px; padding: 0.15rem 0.75rem; font-weight: 700; font-size: 0.8rem; }
+.report-b .rb-logo { width: 3.2rem; height: 3.2rem; border-radius: 0.9rem; background: var(--rb-primary); color: #A7E3CB; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 700; text-align: center; line-height: 1.25; flex: none; }
+/* uploaded company logo (2026-09-26, enlarged + round per user feedback): a 5.5rem circle the
+   logo fills completely (object-fit: cover — the stored file is square, so nothing is distorted;
+   only the square's corners fall outside the circle). White shows through transparent parts. */
+.report-b .rb-logo.rb-logo-img { width: 5.5rem; height: 5.5rem; border-radius: 50%; padding: 0; overflow: hidden; background: #fff; border: 2px solid var(--rb-line); box-shadow: 0 2px 8px rgba(6, 78, 59, 0.12); }
+.report-b .rb-logo.rb-logo-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ── hero: gauge + meta ───────────────────────────────────────────────────── */
+.report-b .rb-hero { display: flex; gap: 1rem; align-items: stretch; flex-wrap: wrap; margin-top: 1rem; }
+/* headline score ring (2026-09-26): 12.5rem ring (was 8.5rem), % text and pill scaled with it.
+   Ring geometry: Services/ScoreRing.cs; tier colors: ReportData.Rating*Color (= site.css). */
+.report-b .rb-gauge { flex: 0 0 17rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding-top: 1.25rem; padding-bottom: 1.25rem; }
+.report-b .rb-gauge-title { font-size: 0.9rem; font-weight: 700; color: var(--rb-muted); }
+.report-b .rb-ring { position: relative; width: 12.5rem; height: 12.5rem; margin-top: 0.75rem; }
+.report-b .rb-ring svg { display: block; width: 100%; height: 100%; }
+.report-b .rb-ring-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.report-b .rb-ring-pct { font-size: 2.35rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.report-b .rb-ring-pct small { font-size: 0.55em; font-weight: 700; margin-inline-start: 0.08em; }
+.report-b .rb-rate-row { margin-top: 0.9rem; }
+.report-b .rb-gauge .rate { display: inline-block; padding: 0.3rem 1.25rem; border-radius: 999px; border: 1px solid transparent; font-weight: 800; font-size: 1rem; }
+.report-b .rb-meta { flex: 1 1 16rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1.25rem; align-content: center; }
+.report-b .rb-meta .k { font-size: 0.72rem; color: var(--rb-muted); }
+.report-b .rb-meta .v { font-weight: 700; font-size: 0.9rem; margin-top: 0.1rem; }
+
+/* ── KPI row ──────────────────────────────────────────────────────────────── */
+.report-b .rb-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 1rem; }
+.report-b .rb-kpi { position: relative; overflow: hidden; }
+.report-b .rb-kpi::before { content: ""; position: absolute; top: 0; right: 0; left: 0; height: 4px; background: var(--rb-accent); }
+.report-b .rb-kpi.rb-kpi-bad::before { background: var(--rb-bad); }
+.report-b .rb-kpi.rb-kpi-primary::before { background: var(--rb-primary); }
+.report-b .rb-kpi .lbl { font-size: 0.8rem; color: var(--rb-muted); }
+.report-b .rb-kpi .val { font-size: 1.75rem; font-weight: 700; line-height: 1.15; margin-top: 0.2rem; }
+.report-b .rb-kpi .val.red { color: var(--rb-bad); }
+
+/* ── two-panel row: severity donut + category deductions ────────────────────── */
+.report-b .rb-two { display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+.report-b .rb-two > * { flex: 1 1 16rem; }
+.report-b .rb-donutwrap { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.report-b .rb-donutwrap svg { width: 7rem; height: 7rem; flex: none; }
+.report-b .rb-legend { flex: 1 1 8rem; }
+.report-b .rb-legend div { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; font-size: 0.85rem; }
+.report-b .rb-legend i { width: 0.7rem; height: 0.7rem; border-radius: 2px; display: inline-block; }
+.report-b .rb-legend b { margin-inline-start: auto; }
+
+.report-b .rb-track { height: 0.55rem; background: var(--rb-soft); border-radius: 999px; overflow: hidden; display: flex; }
+.report-b .rb-track .fill { height: 100%; border-radius: 999px; background: var(--rb-cat-bar); }
+.report-b .rb-catrow + .rb-catrow { margin-top: 0.6rem; }
+.report-b .rb-catrow .hd { display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 0.25rem; }
+.report-b .rb-catrow .hd .name { font-weight: 600; }
+.report-b .rb-catrow .hd .ded { font-weight: 700; }
+.report-b .rb-foot-total { margin-top: 0.75rem; font-size: 0.78rem; color: var(--rb-muted); display: flex; justify-content: space-between; padding-top: 0.6rem; border-top: 1px dashed var(--rb-line); }
+.report-b .rb-foot-total b { color: var(--rb-bad); }
+
+/* ── badges ───────────────────────────────────────────────────────────────── */
+/* Base pill only — color/background come inline per-instance straight from ReportData's
+   SeverityColor/SeverityBg/StatusColor/StatusBg (same hex values the PDF's Badge() draws with),
+   so a badge here never needs its own class-per-variant mapping to stay in sync with the PDF. */
+.report-b .rb-badge { display: inline-block; padding: 0.1rem 0.65rem; border-radius: 999px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+
+/* ── tables ───────────────────────────────────────────────────────────────── */
+.report-b .rb-tbl { background: var(--rb-card); border: 1px solid var(--rb-line); border-radius: 0.85rem; overflow: hidden; }
+.report-b .rb-tbl table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.report-b .rb-tbl th { text-align: start; font-size: 0.75rem; font-weight: 700; color: var(--rb-primary); background: var(--rb-soft); border-bottom: 2px solid var(--rb-accent); padding: 0.55rem 0.65rem; white-space: nowrap; }
+.report-b .rb-tbl td { padding: 0.55rem 0.65rem; vertical-align: top; border-bottom: 1px solid var(--rb-line); }
+.report-b .rb-tbl tbody tr:last-child td { border-bottom: none; }
+.report-b .rb-tbl .q { font-weight: 600; }
+.report-b .rb-tbl .cat { font-size: 0.72rem; color: var(--rb-muted); margin-top: 0.15rem; }
+.report-b .rb-tbl .ded { font-weight: 700; color: var(--rb-bad); white-space: nowrap; }
+.report-b .rb-tbl-scroll { overflow-x: auto; }
+
+/* ── failed-items table (2026-10-01): # | معيار الجودة | الإجراء والمسؤول | التكرار ──────────
+   Same order/colors/wording as AuditPdfService.FailedTable. The question column takes the rest;
+   the action column shrinks to its chip line (nowrap) and its muted sub-line wraps under it. */
+.report-b .rb-pills { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+.report-b .rb-count { color: var(--rb-low); background: var(--rb-low-bg); }
+.report-b .rb-count b { color: var(--rb-bad); font-weight: 800; margin-inline-start: 0.2rem; }
+/* 2026-10-09: «الخصم: 3 × 10 = 30» next to the count pill — same colors as AuditPdfService.CountCalcPill. */
+.report-b .rb-count-calc { color: var(--rb-bad); background: var(--rb-low-bg); }
+.report-b .rb-chip { display: inline-flex; align-items: center; gap: 0.25rem; text-decoration: none; }
+.report-b .rb-ic { display: inline-flex; width: 0.8rem; height: 0.8rem; align-items: center; justify-content: center; font-weight: 800; flex: none; }
+.report-b .rb-ic svg { width: 100%; height: 100%; display: block; }
+.report-b .rb-failed td.rb-act { width: 1%; }
+.report-b .rb-act-top { display: flex; gap: 0.3rem; white-space: nowrap; }
+.report-b .rb-act-sub { font-size: 0.72rem; color: var(--rb-muted); margin-top: 0.25rem; min-width: 9rem; overflow-wrap: anywhere; }
+
+/* ── note ─────────────────────────────────────────────────────────────────── */
+.report-b .rb-note { display: flex; gap: 0.6rem; align-items: flex-start; background: #FFF6DA; border: 1px solid #E9C75F; color: #7A4A05; border-radius: 0.85rem; padding: 0.75rem 1rem; font-size: 0.85rem; font-weight: 500; }
+.report-b .rb-note .ic { flex: none; width: 1.15rem; height: 1.15rem; border-radius: 50%; border: 1.5px solid #B7791F; text-align: center; font-weight: 800; line-height: 1rem; font-size: 0.75rem; margin-top: 0.1rem; }
+
+/* ── signatures ───────────────────────────────────────────────────────────── */
+/* 2026-09-29: two boxes only (no stamp) — supervisor at the start edge, branch manager flush with
+   the end edge, empty space between. Same 40% / 20% / 40% split as AuditPdfService.Signatures. */
+.report-b .rb-sigs { display: flex; gap: 1rem; justify-content: space-between; }
+.report-b .rb-sig { flex: 0 1 40%; min-width: 0; border: 1px solid var(--rb-line); border-radius: 0.85rem; padding: 0.85rem 1rem; background: var(--rb-card); }
+.report-b .rb-sig .role { font-size: 0.75rem; color: var(--rb-muted); }
+.report-b .rb-sig .nm { font-weight: 700; font-size: 0.95rem; margin-top: 0.1rem; }
+.report-b .rb-sig .ln { margin-top: 2.25rem; border-top: 1px solid var(--rb-ink); padding-top: 0.25rem; font-size: 0.72rem; color: var(--rb-muted); display: flex; justify-content: space-between; gap: 0.5rem; }
+
+/* ── evidence photos ──────────────────────────────────────────────────────── */
+.report-b .rb-phgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+@media (min-width: 1280px) { .report-b .rb-phgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.report-b .rb-ph { background: var(--rb-card); border: 1px solid var(--rb-line); border-radius: 0.85rem; overflow: hidden; }
+.report-b .rb-ph .img { aspect-ratio: 4 / 3; background: var(--rb-soft); display: block; }
+.report-b .rb-ph .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.report-b .rb-ph .cap { padding: 0.6rem 0.75rem; border-top: 1px solid var(--rb-line); }
+.report-b .rb-ph .capt { display: flex; gap: 0.5rem; align-items: flex-start; }
+.report-b .rb-ph .pn { flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--rb-primary); color: #fff; font-size: 0.72rem; font-weight: 700; text-align: center; line-height: 1.35rem; }
+.report-b .rb-ph .q2 { font-weight: 600; font-size: 0.8rem; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; }
+/* caption = the supervisor's note only (2026-09-29, same as the PDF); no category/deduction line */
+.report-b .rb-ph .q2.rb-nonote { font-weight: 400; font-size: 0.75rem; }
+
+/* ── toolbar (PDF download) ───────────────────────────────────────────────── */
+.report-b .rb-toolbar { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.report-b .rb-btn { display: inline-flex; align-items: center; gap: 0.5rem; background: var(--rb-primary); color: #fff; font-size: 0.8rem; font-weight: 700; padding: 0.6rem 1.1rem; border-radius: 0.75rem; text-decoration: none; transition: background 0.15s; }
+.report-b .rb-btn:hover { background: #053b2c; color: #fff; }
+
+/* ── responsive: stack to one column on narrow screens ───────────────────── */
+@media (max-width: 767px) {
+  .report-b { padding: 1rem; border-radius: 0.85rem; }
+  .report-b .rb-hero { flex-direction: column; }
+  .report-b .rb-gauge { flex-basis: auto; }
+  .report-b .rb-ring { width: 11rem; height: 11rem; }
+  .report-b .rb-logo.rb-logo-img { width: 4.5rem; height: 4.5rem; }
+  .report-b .rb-ring-pct { font-size: 2.1rem; }
+  .report-b .rb-kpis { grid-template-columns: 1fr; }
+  .report-b .rb-two { flex-direction: column; }
+  /* 3-up compact gallery on phones: square thumbnails (more height than 4:3 at ~90px wide),
+     tighter caption (number + supervisor note only since 2026-09-29). */
+  .report-b .rb-phgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; padding: 0.7rem 0.6rem 0.8rem !important; }
+  .report-b .rb-ph { border-radius: 0.55rem; }
+  .report-b .rb-ph .img { aspect-ratio: 1 / 1; }
+  .report-b .rb-ph .cap { padding: 0.35rem 0.4rem; }
+  .report-b .rb-ph .capt { gap: 0.3rem; }
+  .report-b .rb-ph .pn { width: 1.05rem; height: 1.05rem; line-height: 1.05rem; font-size: 0.6rem; }
+  .report-b .rb-ph .q2 { font-size: 0.66rem; line-height: 1.35; }
+  .report-b .rb-ph .q2.rb-nonote { font-size: 0.62rem; }
+  .report-b .rb-sigs { flex-direction: column; }
+  .report-b .rb-sig { flex-basis: auto; }
+  .report-b .rb-hdr h1 { font-size: 1.25rem; }
+
+  /* ── 2026-09-26 mobile layout pass (desktop untouched: everything below is inside this
+     max-width: 767px block, plus the .rb-mobile-bar base rule outside it that only hides) ── */
+
+  /* 1. PDF download: action bar above and outside the report card; in-card toolbar hidden.
+        2026-09-26 (later, user request): no longer sticky — it scrolls away with the page like any
+        other element instead of staying pinned to the top. */
+  .rb-mobile-bar[hidden] { display: flex; }
+  .rb-mobile-bar { justify-content: flex-end; margin: 0.75rem 0 -0.5rem; }
+  .rb-mobile-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%;
+    background: #064E3B; color: #fff; font-family: 'CairoAr', 'Segoe UI', sans-serif; font-size: 0.9rem; font-weight: 700;
+    padding: 0.7rem 1rem; border-radius: 0.75rem; text-decoration: none; box-shadow: 0 4px 12px rgba(6, 78, 59, 0.25);
+  }
+  .rb-mobile-btn:hover { background: #053b2c; color: #fff; }
+  .report-b .rb-toolbar { display: none; }
+
+  /* 2. Header: title block and a small logo side by side (logo in the top-left corner under RTL). */
+  .report-b .rb-hdr { flex-wrap: nowrap; gap: 0.75rem; }
+  .report-b .rb-hdr > div:first-child { flex: 1 1 auto; min-width: 0; }
+  .report-b .rb-logo, .report-b .rb-logo.rb-logo-img { width: 3.25rem; height: 3.25rem; }
+  .report-b .rb-logo { font-size: 0.55rem; }
+
+  /* 3. Clear separation between the header block and the cards below. */
+  .report-b .rb-hdr { padding-bottom: 1rem; border-bottom: 1px solid var(--rb-line); }
+  .report-b .rb-hero { margin-top: 1.25rem; }
+
+  /* 4. Info card first, score gauge second. Also stop a long unbreakable value (the manager's
+        email) from forcing both hero cards wider than the report card. */
+  .report-b .rb-meta { order: -1; min-width: 0; flex-basis: auto; } /* desktop basis 16rem would become a 16rem min height when stacked */
+  .report-b .rb-meta .v { overflow-wrap: anywhere; }
+}
+
+/* Mobile-only bar: never shown at desktop/tablet widths (the `hidden` attribute already does
+   this; this rule is a second guard in case something overrides [hidden]). */
+@media (min-width: 768px) { .rb-mobile-bar { display: none !important; } }

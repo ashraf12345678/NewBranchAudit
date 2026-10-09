@@ -1,0 +1,81 @@
+@model HomeHeaderModel
+@using System.Globalization
+@*
+    2026-10-06: the shared role-home header — greeting card (.bh-greet + .bm-ring) + KPI cards (.bh-card .bh-kpi).
+    Extracted verbatim from Dashboard/BranchHome; used by BranchHome (Variant = BranchHome) and the Maintenance
+    home (Variant = Row: greeting 1.5fr + 4 cards). Future role homes: use this partial, don't rebuild the header.
+    DOM order is greeting first (= the right side in RTL); never give the cards an `order` that moves it.
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    const double R = 50, Stroke = 10;
+    var circumference = 2 * Math.PI * R;
+}
+<div class="bh-hero @(Model.Variant == HomeHeaderVariant.Row ? "bh-hero--row" : null)">
+    <section class="bh-greet" aria-label="@Model.AriaLabel">
+        <div class="bm-ring bh-ring shrink-0" style="--st: var(@Model.RingToneVar)" role="img"
+             aria-label="@Model.RingAriaLabel">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-track" stroke-width="@Stroke.ToString(inv)" />
+                @if (Model.RingPercent is { } score && score > 0)
+                {
+                    var p = Math.Clamp(score, 0, 100);
+                    if (p >= 100)
+                    {
+                        <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-arc" stroke-width="@Stroke.ToString(inv)"
+                                stroke-dasharray="@circumference.ToString("0.###", inv) @circumference.ToString("0.###", inv)" transform="rotate(-90 60 60)" />
+                    }
+                    else
+                    {
+                        var dash = Math.Max(circumference * p / 100 - Stroke, 0.01);
+                        <circle cx="60" cy="60" r="@R.ToString(inv)" class="bm-ring-arc" stroke-width="@Stroke.ToString(inv)" stroke-linecap="round"
+                                stroke-dasharray="@dash.ToString("0.###", inv) @circumference.ToString("0.###", inv)"
+                                stroke-dashoffset="@((-Stroke / 2).ToString(inv))" transform="rotate(-90 60 60)" />
+                    }
+                }
+            </svg>
+            @if (Model.RingValueText is { } ringText)
+            {
+                <span class="bm-ring-value" dir="ltr">@ringText</span>
+            }
+            else
+            {
+                <span class="bm-ring-empty">@Model.RingEmptyText</span>
+            }
+        </div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+            <h2 class="text-lg sm:text-xl font-black leading-snug">
+                @Model.Greeting <span aria-hidden="true">👋</span>
+            </h2>
+            @Model.Lines
+        </div>
+    </section>
+
+    <div class="bh-kpis">
+        @foreach (var stat in Model.Stats)
+        {
+            if (stat.Href is { } href)
+            {
+                <a href="@href" class="bh-card bh-kpi bh-kpi-link no-underline">
+                    <div class="bh-kpi-label">@stat.Label</div>
+                    <div class="bh-kpi-value @(stat.ValueEmpty ? "text-[rgb(var(--rgb-text-subtle))]" : null)">@stat.Value</div>
+                    @if (stat.Hint is { } hint)
+                    {
+                        <div class="bh-kpi-hint @stat.HintClass">@hint</div>
+                    }
+                </a>
+            }
+            else
+            {
+                <div class="bh-card bh-kpi">
+                    <div class="bh-kpi-label">@stat.Label</div>
+                    <div class="bh-kpi-value @(stat.ValueEmpty ? "text-[rgb(var(--rgb-text-subtle))]" : null)">@stat.Value</div>
+                    @if (stat.Hint is { } hint)
+                    {
+                        <div class="bh-kpi-hint @stat.HintClass">@hint</div>
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>

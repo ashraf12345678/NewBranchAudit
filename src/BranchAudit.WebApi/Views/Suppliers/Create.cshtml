@@ -1,0 +1,14 @@
+@model SupplierFormViewModel
+@{
+    ViewData["Title"] = L["إضافة مورد أو فني"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5 flip-ltr"></i> @L["الموردون والفنيون"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["إضافة مورد أو فني"]</span>
+</div>
+
+<partial name="_SupplierForm" model="Model" />

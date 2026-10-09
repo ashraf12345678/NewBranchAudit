@@ -1,0 +1,159 @@
+@model MyAssessmentsViewModel
+@using System.Globalization
+@*
+    2026-10-02: «تقييماتي» (docs/design/assessments/8-history.png) — one card per assignment: pending →
+    «ابدأ الامتحان», running → «كمّل», passed/failed → small ring + «عرض النتيجة», waiting for release,
+    upcoming recurring → «هيتفتح تلقائيًا {date}». Tabs are links (?tab=); side summary from released results.
+*@
+@{
+    ViewData["Title"] = L["تقييماتي"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var tabs = new[]
+    {
+        ("all", L["الكل"].Value, Model.AllCount),
+        ("required", L["مطلوبة"].Value, Model.RequiredCount),
+        ("passed", L["ناجح"].Value, Model.PassedCount),
+        ("failed", L["راسب"].Value, Model.FailedCount)
+    };
+    const double R = 26, Stroke = 6;
+    var circ = 2 * Math.PI * R;
+}
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-black text-[rgb(var(--rgb-text-heading))]">@L["تقييماتي"]</h1>
+        <p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1">@L["كل الامتحانات المطلوبة منك ونتايجها"]</p>
+    </div>
+    <nav class="as-tabs" aria-label="@L["تصفية"]">
+        @foreach (var (key, label, count) in tabs)
+        {
+            <a asp-action="Index" asp-route-tab="@(key == "all" ? null : key)" class="as-tab @(Model.Tab == key ? "on" : null)" aria-current="@(Model.Tab == key ? "page" : null)">
+                @(key == "all" ? label : $"{count} {label}")
+            </a>
+        }
+    </nav>
+</div>
+
+<div class="as-history">
+    <div class="space-y-3">
+        @if (Model.Cards.Count == 0)
+        {
+            <div class="bh-card bh-empty">
+                <i data-lucide="graduation-cap" class="w-8 h-8 mx-auto mb-2 text-[rgb(var(--rgb-text-subtle))]"></i>
+                @(Model.Tab == "all" ? L["لسه مفيش امتحانات اتسندتلك."] : L["مفيش امتحانات هنا."])
+            </div>
+        }
+        @for (var i = 0; i < Model.Cards.Count; i++)
+        {
+            var c = Model.Cards[i];
+            var tone = c.State switch
+            {
+                AssignmentState.Passed => "--rgb-success",
+                AssignmentState.Failed or AssignmentState.FailedCanRetry => "--rgb-danger",
+                AssignmentState.Upcoming => "--rgb-info",
+                AssignmentState.PendingRelease => "--rgb-warning",
+                _ => c.IsLate ? "--rgb-danger" : "--rgb-accent"
+            };
+            var open = c.State is AssignmentState.NotStarted or AssignmentState.InProgress;
+            <article class="as-hcard @(open ? "open" : null)" style="--tone: var(@tone); --i:@i">
+                @if (c.Score is decimal score)
+                {
+                    var dash = Math.Max(circ * (double)Math.Clamp(score, 0, 100) / 100, 0.01);
+                    <div class="as-mring" role="img" aria-label="@L["الدرجة {0}%", score.ToString("0", inv)]">
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            <circle cx="32" cy="32" r="@R.ToString(inv)" class="as-ring-track" stroke-width="@Stroke.ToString(inv)" />
+                            <circle cx="32" cy="32" r="@R.ToString(inv)" class="as-mring-arc" stroke-width="@Stroke.ToString(inv)" stroke-linecap="round"
+                                    stroke-dasharray="@dash.ToString("0.###", inv) @circ.ToString("0.###", inv)" transform="rotate(-90 32 32)" />
+                        </svg>
+                        <span dir="ltr">@score.ToString("0", inv)%</span>
+                    </div>
+                }
+                else
+                {
+                    <span class="as-hcard-icon" aria-hidden="true"><i data-lucide="@(c.State == AssignmentState.Upcoming ? "clock" : c.State == AssignmentState.PendingRelease ? "hourglass" : "graduation-cap")" class="w-6 h-6"></i></span>
+                }
+
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-base font-black text-[rgb(var(--rgb-text-heading))] break-words">@c.ExamName</h2>
+                    <p class="text-xs mt-1 @(c.IsLate ? "text-[rgb(var(--rgb-danger-text))] font-bold" : "text-[rgb(var(--rgb-text-muted))]")">
+                        @switch (c.State)
+                        {
+                            case AssignmentState.Upcoming:
+                                @L["هيتفتح تلقائيًا {0}", AssessmentProgress.DayMonth(c.AvailableFrom)]
+                                break;
+                            case AssignmentState.NotStarted:
+                            case AssignmentState.InProgress:
+                                @(c.IsLate ? L["كان مطلوب قبل {0} — متأخر", AssessmentProgress.DayMonth(c.DueDate)] : L["مطلوب قبل {0}", AssessmentProgress.DayMonth(c.DueDate)])
+                                <span> · @L["{0} سؤال", c.QuestionCount]</span>
+                                @if (c.TimeLimitMinutes is int tl) { <span> · @L["{0} دقيقة", tl]</span> }
+                                break;
+                            default:
+                                @if (c.SubmittedAt is DateTime at) { @L["اتسلّم {0}", AssessmentProgress.DayMonth(at)] }
+                                <span> · </span>
+                                @(c.AttemptsUsed >= c.MaxAttempts && c.MaxAttempts > 1 ? L["المحاولات خلصوا"] : L["المحاولة {0}", c.AttemptsUsed])
+                                break;
+                        }
+                    </p>
+                </div>
+
+                <div class="shrink-0 flex items-center gap-2 as-hcard-actions">
+                    @switch (c.State)
+                    {
+                        case AssignmentState.NotStarted:
+                            <a asp-action="Exam" asp-route-id="@c.AssignmentId" class="bh-btn bh-btn-primary no-underline py-2.5">@L["ابدأ الامتحان"]</a>
+                            break;
+                        case AssignmentState.InProgress:
+                            <a asp-action="Exam" asp-route-id="@c.AssignmentId" class="bh-btn bh-btn-primary no-underline py-2.5">@L["كمّل"]</a>
+                            break;
+                        case AssignmentState.Upcoming:
+                            <span class="as-badge as-pill" style="--tone: var(--rgb-info)">@L["قادم"]</span>
+                            break;
+                        case AssignmentState.PendingRelease:
+                            <span class="as-badge as-pill" style="--tone: var(@(c.AwaitingGrading ? "--rgb-violet" : "--rgb-warning"))">@(c.AwaitingGrading ? L["اتسلّم — بانتظار التصحيح"] : L["بانتظار الاعتماد"])</span>
+                            break;
+                        default:
+                            var passed = c.State == AssignmentState.Passed;
+                            <span class="as-badge as-pill" style="--tone: var(@(passed ? "--rgb-success" : "--rgb-danger"))">@(passed ? L["ناجح"] : L["راسب"])</span>
+                            @if (c.BandLabel is not null) { <span class="as-badge hidden sm:inline-flex" style="--tone: var(@AssessmentLabels.ToneVar(c.BandTone))">@c.BandLabel</span> }
+                            @if (c.ResultAttemptId is int rid)
+                            {
+                                <a asp-action="Result" asp-route-id="@rid" class="bh-btn bh-btn-ghost no-underline py-2.5">@L["عرض النتيجة"]</a>
+                            }
+                            @if (c.State == AssignmentState.FailedCanRetry)
+                            {
+                                <a asp-action="Exam" asp-route-id="@c.AssignmentId" class="bh-btn bh-btn-primary no-underline py-2.5">@L["إعادة المحاولة"]</a>
+                            }
+                            break;
+                    }
+                </div>
+            </article>
+        }
+    </div>
+
+    <aside class="bh-card h-fit" aria-labelledby="as-hsum-title">
+        <h2 id="as-hsum-title" class="bh-card-title mb-4"><i data-lucide="trophy" class="w-4 h-4 text-[rgb(var(--rgb-warning-text))]"></i> @L["ملخصك"]</h2>
+        <dl class="divide-y divide-[rgb(var(--rgb-border))]">
+            <div class="py-4">
+                <dt class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["متوسط درجاتك"]</dt>
+                <dd class="text-3xl font-black text-[rgb(var(--rgb-text-heading))] mt-1" dir="ltr">@(Model.AverageScore is decimal avg ? avg.ToString("0.#", inv) + "%" : "—")</dd>
+            </div>
+            <div class="py-4">
+                <dt class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["امتحانات ناجح فيها"]</dt>
+                <dd class="mt-1"><span class="text-3xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.PassedCount</span> <span class="text-sm text-[rgb(var(--rgb-text-muted))]">@L["من {0}", Model.CompletedCount]</span></dd>
+            </div>
+            <div class="py-4">
+                <dt class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["أقوى تصنيف"]</dt>
+                <dd class="text-lg font-black text-[rgb(var(--rgb-accent-text))] mt-1">
+                    @if (Model.StrongestCategory is { } strong) { @strong.Name <span dir="ltr">· @strong.Percent%</span> } else { <span class="text-[rgb(var(--rgb-text-faint))]">—</span> }
+                </dd>
+            </div>
+        </dl>
+        @if (Model.WeakestCategory is { } weak)
+        {
+            <div class="rounded-xl border border-[rgb(var(--rgb-warning)/40%)] bg-[rgb(var(--rgb-warning)/8%)] p-3 text-xs leading-relaxed text-[rgb(var(--rgb-text-secondary))] flex gap-2 mt-2">
+                <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 text-[rgb(var(--rgb-warning-text))]"></i>
+                <span>@L["«{0}» محتاج مراجعة — كلّم مدير الجودة لو محتاج تدريب.", weak.Name]</span>
+            </div>
+        }
+    </aside>
+</div>

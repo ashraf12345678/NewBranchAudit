@@ -1,0 +1,66 @@
+@model SuppliersIndexViewModel
+@{
+    ViewData["Title"] = L["الموردون والفنيون"].Value;
+    // 2026-10-06: maintenance phase 1 — simple list in the admin pages' style (no design exists).
+}
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الموردون والفنيون"]</h1>
+    </div>
+    <a asp-action="Create" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
+        <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة مورد أو فني"]
+    </a>
+</div>
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["القائمة"]</h2>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@Model.Suppliers.Count</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-3.5 text-start">@L["الاسم"]</th>
+                    <th class="p-3.5 text-start">@L["النوع"]</th>
+                    <th class="p-3.5 text-start">@L["الهاتف"]</th>
+                    <th class="p-3.5 text-start">@L["مسجل في الضريبة"]</th>
+                    <th class="p-3.5 text-start">@L["عروض الأسعار"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["الإجراءات"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var s in Model.Suppliers)
+                {
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition @(s.IsActive ? null : "opacity-60")">
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@s.Name</td>
+                        <td class="p-3.5">@MaintenanceText.SupplierKindLabel(s.Kind)</td>
+                        <td class="p-3.5">@if (s.Phone is not null) { <span dir="ltr" class="inline-block font-mono">@s.Phone</span> } else { <span>—</span> }</td>
+                        <td class="p-3.5">@(s.IsVatRegistered ? L["نعم"] : L["لا"])</td>
+                        <td class="p-3.5 font-mono">@s.QuotationCount</td>
+                        <td class="p-3.5">
+                            @if (s.IsActive)
+                            {
+                                <span class="badge-status status-open">@L["نشط"]</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status status-closed">@L["غير نشط"]</span>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            <a asp-action="Edit" asp-route-id="@s.Id" class="text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]</a>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Suppliers.Any())
+                {
+                    <tr><td colspan="7" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد موردون بعد."]</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

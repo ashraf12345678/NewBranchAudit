@@ -1,0 +1,60 @@
+@model NotificationBellViewModel
+@* 2026-09-26: header bell. The count and list come from the server on each page load (no
+   polling). Opening a notification is a POST (marks it read, then redirects to what it's
+   about); the panel is toggled by the [data-dropdown] helper in wwwroot/js/site.js. *@
+<div class="relative" data-dropdown>
+    <button type="button" data-dropdown-toggle aria-haspopup="true" aria-expanded="false"
+            aria-label="@(Model.UnreadCount > 0 ? L["الإشعارات — {0} غير مقروءة", Model.UnreadCount] : L["الإشعارات"])" title="@L["الإشعارات"]"
+            class="topbar-icon relative">
+        <i data-lucide="bell" class="w-[18px] h-[18px]"></i>
+        @if (Model.UnreadCount > 0)
+        {
+            @* 2026-09-30: badge ringed in the top bar's color so it reads as cut out of the icon. *@
+            <span class="absolute top-0.5 end-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-[1.1rem] text-center ring-2 ring-[rgb(var(--rgb-topbar))]">
+                @(Model.UnreadCount > 99 ? "99+" : Model.UnreadCount.ToString())
+            </span>
+        }
+    </button>
+
+    <div data-dropdown-panel hidden
+         class="absolute end-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] bg-[rgb(var(--rgb-surface))] border border-[rgb(var(--rgb-border))] rounded-2xl shadow-2xl z-50 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-[rgb(var(--rgb-border))]">
+            <span class="text-xs font-bold text-[rgb(var(--rgb-text-heading))]">@L["الإشعارات"]</span>
+            @if (Model.UnreadCount > 0)
+            {
+                <form asp-controller="Notifications" asp-action="MarkAllRead" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="text-[11px] font-bold text-[rgb(var(--rgb-accent-text))] hover:underline">@L["تحديد الكل كمقروء"]</button>
+                </form>
+            }
+        </div>
+
+        @if (Model.Items.Count == 0)
+        {
+            <div class="px-4 py-8 text-center text-xs text-[rgb(var(--rgb-text-muted))]">@L["مفيش إشعارات لحد دلوقتي."]</div>
+        }
+        else
+        {
+            <div class="max-h-96 overflow-y-auto divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var n in Model.Items)
+                {
+                    <form asp-controller="Notifications" asp-action="Open" asp-route-id="@n.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit"
+                                class="w-full flex items-start gap-3 px-4 py-3 text-start transition hover:bg-[rgb(var(--rgb-surface-2))] @(n.IsRead ? "" : "bg-[rgb(var(--rgb-accent-600)/10%)]")">
+                            <i data-lucide="@n.Icon" class="w-4 h-4 shrink-0 mt-0.5 @(n.IsRead ? "text-[rgb(var(--rgb-text-faint))]" : "text-[rgb(var(--rgb-accent-text))]")"></i>
+                            <span class="flex-1 min-w-0">
+                                <span class="block text-xs leading-relaxed @(n.IsRead ? "text-[rgb(var(--rgb-text-muted))]" : "font-bold text-[rgb(var(--rgb-text-heading))]")">@n.Message</span>
+                                <span class="block text-[10px] text-[rgb(var(--rgb-text-faint))] mt-1">@n.TimeAgo</span>
+                            </span>
+                            @if (!n.IsRead)
+                            {
+                                <span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-accent))] shrink-0 mt-1.5" aria-label="@L["غير مقروء"]"></span>
+                            }
+                        </button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+</div>

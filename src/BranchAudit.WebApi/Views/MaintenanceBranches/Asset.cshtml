@@ -1,0 +1,75 @@
+@model MaintenanceAssetDetailsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    var a = Model.Metrics;
+    var s = Model.Settings;
+    ViewData["Title"] = a.Name;
+    // 2026-10-06: maintenance phase 3 — one asset: computed status + metrics (IMaintenanceMetricsService), its
+    // work-order history and invoices. Editing stays on Assets/Edit (ManageWorkOrders).
+    var shown = (AssetStatus)(int)a.Status;
+    var tone = MaintenanceText.AssetStatusTone(shown);
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5";
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" asp-route-branchId="@a.BranchId" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5 flip-ltr"></i> @L["الفروع والأصول"] · @Model.BranchName
+    </a>
+</div>
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] font-mono"><span dir="ltr" class="inline-block">@a.Code</span></div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@a.Name</h1>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-full px-3 py-1 text-xs font-semibold" style="background: rgb(var(@tone) / 15%); color: rgb(var(@tone))">@MaintenanceText.AssetStatusLabel(shown)</span>
+        @if (a.IsRecurring)
+        {
+            <span class="rounded-full px-3 py-1 text-xs font-semibold bg-[rgb(var(--rgb-danger)/15%)] text-[rgb(var(--rgb-danger-text))]">@L["عطل متكرر — استبدال؟"]</span>
+        }
+        @if (Model.CanManage)
+        {
+            <a asp-controller="Assets" asp-action="Edit" asp-route-id="@a.AssetId" class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]</a>
+        }
+    </div>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="@card">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الأعطال (آخر 12 شهر)"]</div>
+        <div class="text-xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@a.WorkOrdersLast12Months</div>
+        <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">@L["{0} في آخر 90 يوم", a.WorkOrdersLast90Days]</div>
+    </div>
+    <div class="@card">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["تكلفة الإصلاح (آخر 12 شهر)"]</div>
+        <div class="text-xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@MaintenanceText.Money(a.RepairCostLast12Months, s)</div>
+    </div>
+    @if (a.ReplacementCost is decimal rc)
+    {
+        <div class="@card">
+            <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["تكلفة الاستبدال"]</div>
+            <div class="text-xl font-black text-[rgb(var(--rgb-text-heading))] mt-1">@MaintenanceText.Money(rc, s)</div>
+        </div>
+    }
+    <div class="@card text-xs text-[rgb(var(--rgb-text-muted))] space-y-1">
+        <div>@L["التصنيف"]: <span class="text-[rgb(var(--rgb-text-heading))]">@(string.IsNullOrEmpty(a.CategoryName) ? "—" : a.CategoryName)</span></div>
+        <div>@L["سنة الشراء"]: <span class="text-[rgb(var(--rgb-text-heading))]">@(a.PurchaseYear?.ToString() ?? "—")</span></div>
+        @await Html.PartialAsync("_AssetFacts", a)
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Notes))
+{
+    <div class="@card text-sm text-[rgb(var(--rgb-text-secondary))] whitespace-pre-line">@Model.Notes</div>
+}
+
+<div class="@card space-y-3">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["سجل الصيانة"]</h2>
+    <div class="overflow-x-auto">@await Html.PartialAsync("_WorkOrderTable", Model.WorkOrders)</div>
+</div>
+
+<div class="@card space-y-3">
+    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["الفواتير"]</h2>
+    <div class="overflow-x-auto">@await Html.PartialAsync("_InvoiceTable", Model.Invoices)</div>
+</div>

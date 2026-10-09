@@ -1,0 +1,234 @@
+@model EmployeesViewModel
+@{
+    // 2026-10-09: «إضافة موظف» as its own page (was an inline form on Employees/Index). Same POST
+    // (Employees/Create) and the same field names: fullName, email, phoneNumber, role, accessMode, password.
+    ViewData["Title"] = L["إضافة موظف"].Value;
+
+    var input = Model.CreateInput;
+    var isTempMode = input?.AccessMode == EmployeeAccessMode.TempPassword;
+    var selectedRole = string.IsNullOrEmpty(input?.Role) ? "Supervisor" : input!.Role; // the old dropdown defaulted to the first role
+
+    const string fieldClass = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl ps-10 pe-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] placeholder:text-[rgb(var(--rgb-text-faint))] focus:outline-none focus:border-[rgb(var(--rgb-accent))] focus:ring-2 focus:ring-[rgb(var(--rgb-accent)/20%)]";
+    const string labelClass = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    const string iconClass = "absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-[rgb(var(--rgb-text-faint))]";
+    const string sectionClass = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl";
+}
+
+@* 2026-10-09: Tailwind's `flex` class beats the [hidden] attribute, so the role cards of other departments
+   (and the branch note) stayed visible. Scoped to this form so nothing else changes. *@
+<style>
+    #employee-create-form [hidden] { display: none !important; }
+</style>
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <a asp-controller="Employees" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["الموظفون"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["إضافة موظف"]</span>
+</div>
+
+<div class="flex items-start gap-3">
+    <span class="shrink-0 w-11 h-11 rounded-xl bg-[rgb(var(--rgb-accent-600)/15%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center">
+        <i data-lucide="user-plus" class="w-5 h-5"></i>
+    </span>
+    <div class="min-w-0">
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["إضافة موظف جديد"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["البيانات الأساسية، والدور اللي بيحدد صلاحياته وقسمه، وطريقة دخوله أول مرة."]</p>
+    </div>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <div class="flex-1 space-y-1">
+            <div class="font-bold">@L["الموظف ما اتضافش. راجع الآتي:"]</div>
+            <ul class="list-disc ps-5 space-y-1 font-normal">
+                @foreach (var err in Model.ErrorMessages)
+                {
+                    <li>@err</li>
+                }
+            </ul>
+        </div>
+    </div>
+}
+
+<form asp-controller="Employees" asp-action="Create" method="post" id="employee-create-form"
+      class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-5 items-start">
+    <div class="space-y-5 min-w-0">
+
+        @* 1 — basic info *@
+        <section class="@sectionClass">
+            <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
+                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold flex items-center justify-center">1</span>
+                <div>
+                    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["البيانات الأساسية"]</h2>
+                    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["البريد الإلكتروني هو اسم الدخول، ومش بيتكرر بين موظفين."]</p>
+                </div>
+            </header>
+            <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label for="emp-fullname" class="@labelClass">@L["الاسم بالكامل"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                    <div class="relative">
+                        <span class="@iconClass"><i data-lucide="user" class="w-4 h-4"></i></span>
+                        <input id="emp-fullname" type="text" name="fullName" required maxlength="200" autocomplete="off"
+                               placeholder="@L["مثال: محمد علي"]" value="@input?.FullName" data-preview="name" class="@fieldClass" />
+                    </div>
+                </div>
+                <div>
+                    <label for="emp-email" class="@labelClass">@L["البريد الإلكتروني"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                    <div class="relative">
+                        <span class="@iconClass"><i data-lucide="mail" class="w-4 h-4"></i></span>
+                        <input id="emp-email" type="email" name="email" required autocomplete="off" dir="ltr"
+                               placeholder="employee@example.com" value="@input?.Email" data-preview="email" class="@fieldClass !px-10" />
+                    </div>
+                </div>
+                <div>
+                    <label for="emp-phone" class="@labelClass">@L["رقم الهاتف"] <span class="font-normal text-[rgb(var(--rgb-text-faint))]">(@L["اختياري"])</span></label>
+                    <div class="relative">
+                        <span class="@iconClass"><i data-lucide="phone" class="w-4 h-4"></i></span>
+                        <input id="emp-phone" type="tel" name="phoneNumber" autocomplete="off" dir="ltr" inputmode="tel"
+                               placeholder="01xxxxxxxxx" value="@input?.PhoneNumber" data-preview="phone" class="@fieldClass !px-10" />
+                    </div>
+                    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["علشان تقدر تبعتله بيانات الدخول على واتساب."]</p>
+                </div>
+            </div>
+        </section>
+
+        @* 2 + 3 — department, then only that department's roles (shared partial, 2026-10-09). *@
+        <partial name="_DepartmentRolePicker" model="new DepartmentRolePickerModel(Model.DepartmentGroups, selectedRole, 2)" />
+
+        @* 4 — first sign-in (2026-10-02 logic unchanged: invite link by default, or a temporary password) *@
+        <section class="@sectionClass">
+            <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
+                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold flex items-center justify-center">4</span>
+                <div>
+                    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["طريقة الدخول"]</h2>
+                    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["مفيش إيميل بيتبعت — بعد الحفظ هيظهرلك الرابط أو كلمة السر تنسخها أو تبعتها واتساب."]</p>
+                </div>
+            </header>
+            <fieldset class="p-5 space-y-4">
+                <legend class="sr-only">@L["طريقة الدخول"]</legend>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-[rgb(var(--rgb-border))] p-3.5 transition has-[:checked]:border-[rgb(var(--rgb-accent))] has-[:checked]:bg-[rgb(var(--rgb-accent-600)/10%)]">
+                        <input type="radio" name="accessMode" value="@EmployeeAccessMode.Invite" @(isTempMode ? null : "checked") class="mt-1 accent-[rgb(var(--rgb-accent-600))]" />
+                        <span class="min-w-0">
+                            <span class="flex items-center gap-1.5 text-xs font-bold text-[rgb(var(--rgb-text-heading))]">
+                                <i data-lucide="link" class="w-3.5 h-3.5"></i> @L["رابط دعوة"]
+                                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-accent-600)/15%)] text-[rgb(var(--rgb-accent-text))]">@L["موصى به"]</span>
+                            </span>
+                            <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1">@L["الموظف بيعمل كلمة السر بنفسه من رابط صالح 3 أيام ولمرة واحدة."]</span>
+                        </span>
+                    </label>
+                    <label class="flex items-start gap-3 cursor-pointer rounded-xl border border-[rgb(var(--rgb-border))] p-3.5 transition has-[:checked]:border-[rgb(var(--rgb-accent))] has-[:checked]:bg-[rgb(var(--rgb-accent-600)/10%)]">
+                        <input type="radio" name="accessMode" value="@EmployeeAccessMode.TempPassword" @(isTempMode ? "checked" : null) class="mt-1 accent-[rgb(var(--rgb-accent-600))]" />
+                        <span class="min-w-0">
+                            <span class="flex items-center gap-1.5 text-xs font-bold text-[rgb(var(--rgb-text-heading))]">
+                                <i data-lucide="key-round" class="w-3.5 h-3.5"></i> @L["كلمة سر مؤقتة"]
+                            </span>
+                            <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1">@L["إنت بتحدد كلمة سر، وهيُطلب منه يغيّرها أول ما يدخل."]</span>
+                        </span>
+                    </label>
+                </div>
+                <div id="create-temp-section" class="max-w-md" @(isTempMode ? null : "hidden")>
+                    <partial name="_PasswordFields" model='new PasswordFieldsModel("password", L["كلمة السر المؤقتة"].Value, Model.PasswordRules, Generate: true, Id: "create-temp-password")' />
+                </div>
+            </fieldset>
+        </section>
+    </div>
+
+    @* Live summary of what will be created + the actions. *@
+    <aside class="@sectionClass p-5 space-y-4 lg:sticky lg:top-4">
+        <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))]">@L["ملخص الحساب"]</div>
+        <div class="flex items-center gap-3">
+            <span id="pv-avatar" class="w-12 h-12 rounded-full bg-[rgb(var(--rgb-accent-600)/15%)] text-[rgb(var(--rgb-accent-text))] text-base font-black flex items-center justify-center shrink-0">
+                <i data-lucide="user" class="w-5 h-5"></i>
+            </span>
+            <div class="min-w-0">
+                <div id="pv-name" class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate" data-empty="@L["اسم الموظف"]">@L["اسم الموظف"]</div>
+                <div id="pv-email" class="text-[11px] text-[rgb(var(--rgb-text-muted))] truncate" dir="ltr" data-empty="—">—</div>
+            </div>
+        </div>
+        <dl class="text-xs divide-y divide-[rgb(var(--rgb-border))] border-y border-[rgb(var(--rgb-border))]">
+            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الدور"]</dt><dd id="pv-role" class="font-bold text-[rgb(var(--rgb-text-heading))] text-end">—</dd></div>
+            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))] shrink-0">@L["القسم"]</dt><dd id="pv-dept" class="text-[rgb(var(--rgb-text-secondary))] text-end">—</dd></div>
+            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الهاتف"]</dt><dd id="pv-phone" class="text-[rgb(var(--rgb-text-secondary))]" dir="ltr">—</dd></div>
+            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الدخول"]</dt><dd id="pv-access" class="text-[rgb(var(--rgb-text-secondary))] text-end">—</dd></div>
+        </dl>
+        <div class="space-y-1.5">
+            <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))]">@L["بعد الحفظ"]</div>
+            <ul class="text-[11px] text-[rgb(var(--rgb-text-muted))] space-y-1 list-disc ps-4">
+                <li>@L["الحساب بيتعمل نشط فورًا."]</li>
+                <li id="pv-next-invite">@L["هيظهرلك رابط الدعوة تنسخه أو تبعته واتساب."]</li>
+                <li id="pv-next-temp" hidden>@L["كلمة السر بتظهر مرة واحدة بس — انسخها قبل ما تقفل."]</li>
+            </ul>
+        </div>
+        <div class="flex flex-col gap-2 pt-1">
+            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                <i data-lucide="user-plus" class="w-4 h-4"></i> <span data-submit-label>@L["إضافة الموظف"]</span>
+            </button>
+            <a asp-controller="Employees" asp-action="Index" class="w-full text-center text-xs font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-primary))] hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">@L["إلغاء"]</a>
+        </div>
+    </aside>
+</form>
+
+<script>
+    (function () {
+        var form = document.getElementById('employee-create-form');
+        var tempValue = '@EmployeeAccessMode.TempPassword';
+        var text = {
+            invite: @Json.Serialize(L["رابط دعوة"].Value),
+            temp: @Json.Serialize(L["كلمة سر مؤقتة"].Value),
+            saving: @Json.Serialize(L["جاري الإضافة…"].Value)
+        };
+        var $ = function (id) { return document.getElementById(id); };
+
+        // «طريقة الدخول» (2026-10-02): the temporary-password field only exists (enabled + required) in temp mode.
+        function syncAccess() {
+            var temp = form.querySelector('input[name="accessMode"]:checked').value === tempValue;
+            $('create-temp-section').hidden = !temp;
+            $('create-temp-password').disabled = !temp;
+            $('pv-access').textContent = temp ? text.temp : text.invite;
+            $('pv-next-invite').hidden = temp;
+            $('pv-next-temp').hidden = !temp;
+        }
+
+        // Department → role picker (_DepartmentRolePicker) tells us what's selected.
+        form.addEventListener('rolepicker:change', function (e) {
+            $('pv-role').textContent = e.detail.roleLabel || '—';
+            $('pv-dept').textContent = e.detail.groupName || '—';
+        });
+
+        function initials(name) {
+            var parts = name.trim().split(/\s+/).filter(Boolean);
+            return parts.slice(0, 2).map(function (p) { return p.charAt(0); }).join('');
+        }
+
+        function syncText() {
+            var name = $('emp-fullname').value.trim();
+            var email = $('emp-email').value.trim();
+            var phone = $('emp-phone').value.trim();
+            $('pv-name').textContent = name || $('pv-name').dataset.empty;
+            $('pv-email').textContent = email || '—';
+            $('pv-phone').textContent = phone || '—';
+            var avatar = $('pv-avatar');
+            if (name) { avatar.textContent = initials(name); }
+            else if (!avatar.querySelector('svg, i')) { avatar.innerHTML = '<i data-lucide="user" class="w-5 h-5"></i>'; if (window.lucide) lucide.createIcons(); }
+        }
+
+        form.querySelectorAll('input[name="accessMode"]').forEach(function (el) { el.addEventListener('change', syncAccess); });
+        form.querySelectorAll('[data-preview]').forEach(function (el) { el.addEventListener('input', syncText); });
+
+        // One click = one account: disable the button while the POST is on its way.
+        form.addEventListener('submit', function () {
+            var btn = form.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.querySelector('[data-submit-label]').textContent = text.saving;
+        });
+
+        syncAccess(); syncText();
+    })();
+</script>

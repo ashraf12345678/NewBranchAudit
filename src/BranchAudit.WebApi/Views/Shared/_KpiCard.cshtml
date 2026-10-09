@@ -1,0 +1,43 @@
+@model KpiCardModel
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@*
+    2026-09-30: KPI card with a "slide" description (docs/design/qm-dashboard/kpi-slide-preview.png).
+    Front face = the card as before (in the flow, so it sets the card's size); back face = the
+    description on the hero gradient, absolutely over it. Hover / :focus-visible slides the front up
+    and the back in; the lines appear one after another. Pure CSS: .kpi-slide* in site.css.
+    The back face is aria-hidden (keeps the link's name short) — screen readers get the text through
+    aria-describedby instead.
+*@
+@{
+    var descId = "kpi-desc-" + Model.Id;
+    var lines = Model.Description.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    var classes = $"{Card} kpi-slide no-underline flex flex-col";
+
+    void Faces()
+    {
+        <div class="kpi-face kpi-front p-4 flex-1 flex flex-col">
+            <div class="flex items-start justify-between">
+                <div class="text-xs @Muted">@Model.Title</div>
+                <span class="w-8 h-8 rounded-lg flex items-center justify-center @Model.IconChipClass"><i data-lucide="@Model.Icon" class="w-4 h-4"></i></span>
+            </div>
+            @Model.Front
+        </div>
+        <div class="kpi-face kpi-back" aria-hidden="true">
+            <div class="kpi-back-title"><i data-lucide="@Model.Icon" class="w-4 h-4 shrink-0"></i><span>@Model.Title</span></div>
+            <p id="@descId" class="kpi-desc">
+                @for (var i = 0; i < lines.Length; i++)
+                {
+                    <span style="--i: @i">@lines[i]</span>
+                }
+            </p>
+        </div>
+    }
+}
+@if (Model.Href is not null)
+{
+    <a href="@Model.Href" class="@classes" aria-describedby="@descId">@{ Faces(); }</a>
+}
+else
+{
+    <div class="@classes" tabindex="0" aria-describedby="@descId">@{ Faces(); }</div>
+}

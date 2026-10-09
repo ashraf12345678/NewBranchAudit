@@ -1,19 +1,19 @@
 @model SupervisorsViewModel
 @{
-    ViewData["Title"] = "إدارة المشرفين";
+    ViewData["Title"] = L["إدارة المشرفين"].Value;
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="Admin" class="text-slate-400 hover:text-emerald-400 no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> لوحة الإدارة
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
     </a>
-    <span class="text-slate-600">/</span>
-    <span class="text-slate-300 font-semibold">المشرفون</span>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["المشرفون"]</span>
 </div>
 
 @if (Model.ErrorMessages.Any())
 {
-    <div class="bg-red-950/60 border border-red-800/60 text-red-300 text-xs rounded-xl px-4 py-3">
+    <div class="alert-box alert-danger">
         <ul class="list-disc ps-5 space-y-1">
             @foreach (var err in Model.ErrorMessages)
             {
@@ -23,78 +23,57 @@
     </div>
 }
 
-<div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between flex-wrap gap-2">
         <div>
-            <h2 class="text-sm font-bold text-white">قائمة المشرفين</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">
-                لإضافة مشرف جديد، استخدم
-                <a asp-controller="Employees" asp-action="Index" class="text-emerald-400 hover:text-emerald-300 no-underline font-bold">صفحة الموظفين</a>
-                واختر الدور "مشرف"، ثم ارجع هنا لربطه بالفروع.
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["قائمة المشرفين"]</h2>
+            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">
+                @L["لإضافة مشرف جديد، استخدم"]
+                <a asp-controller="Employees" asp-action="Create" class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline font-bold">@L["صفحة الموظفين"]</a>
+                @L["واختر الدور \"مشرف\". أي مشرف نشط يقدر يزور أي فرع نشط — لجدولة زيارة له، استخدم"]
+                <a asp-controller="Visits" asp-action="Index" class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline font-bold">@L["صفحة الزيارات"]</a>.
             </p>
         </div>
-        <span class="text-xs text-slate-400">@Model.Supervisors.Count مشرف</span>
+        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} مشرف", Model.Supervisors.Count]</span>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-xs text-slate-300">
-            <thead class="bg-slate-900/80 uppercase text-[10px] text-slate-400 font-semibold tracking-wider">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
                 <tr>
-                    <th class="p-3.5 text-start">الاسم</th>
-                    <th class="p-3.5 text-start">البريد الإلكتروني</th>
-                    <th class="p-3.5 text-start">الفروع</th>
-                    <th class="p-3.5 text-start">الحالة</th>
-                    <th class="p-3.5 text-start">إجراءات</th>
+                    <th class="p-3.5 text-start">@L["الاسم"]</th>
+                    <th class="p-3.5 text-start">@L["البريد الإلكتروني"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["إجراءات"]</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800">
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
                 @foreach (var s in Model.Supervisors)
                 {
-                    <tr class="hover:bg-slate-900/50 transition">
-                        <td class="p-3.5 font-bold text-white">@s.FullName</td>
-                        <td class="p-3.5 text-slate-400 font-mono">@s.Email</td>
-                        <td class="p-3.5">
-                            @if (s.BranchNames.Any())
-                            {
-                                <div class="flex flex-wrap gap-1">
-                                    @foreach (var name in s.BranchNames)
-                                    {
-                                        <span class="badge-status status-open">@name</span>
-                                    }
-                                </div>
-                            }
-                            else
-                            {
-                                <span class="text-slate-500">لا توجد فروع مرتبطة</span>
-                            }
-                        </td>
+                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@s.FullName</td>
+                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@s.Email</td>
                         <td class="p-3.5">
                             @if (s.IsActive)
                             {
-                                <span class="badge-status status-open">نشط</span>
+                                <span class="badge-status status-open">@L["نشط"]</span>
                             }
                             else
                             {
-                                <span class="badge-status status-closed">غير نشط</span>
+                                <span class="badge-status status-closed">@L["غير نشط"]</span>
                             }
                         </td>
                         <td class="p-3.5">
-                            <div class="flex items-center gap-3">
-                                <a asp-controller="Supervisors" asp-action="EditBranches" asp-route-supervisorId="@s.Id"
-                                   class="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 no-underline font-bold">
-                                    <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> إدارة الفروع
-                                </a>
-                                <form asp-controller="Supervisors" asp-action="ToggleActive" asp-route-supervisorId="@s.Id" method="post" class="inline">
-                                    <button type="submit" class="text-slate-400 hover:text-white font-bold">
-                                        @(s.IsActive ? "تعطيل" : "تفعيل")
-                                    </button>
-                                </form>
-                            </div>
+                            <form asp-controller="Supervisors" asp-action="ToggleActive" asp-route-supervisorId="@s.Id" method="post" class="inline">
+                                <button type="submit" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] font-bold">
+                                    @(s.IsActive ? L["تعطيل"] : L["تفعيل"])
+                                </button>
+                            </form>
                         </td>
                     </tr>
                 }
                 @if (!Model.Supervisors.Any())
                 {
-                    <tr><td colspan="5" class="p-6 text-center text-slate-500">لا يوجد مشرفون بعد.</td></tr>
+                    <tr><td colspan="4" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا يوجد مشرفون بعد."]</td></tr>
                 }
             </tbody>
         </table>

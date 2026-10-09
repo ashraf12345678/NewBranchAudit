@@ -1,0 +1,89 @@
+@model QualityManagerDashboardViewModel
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@using static BranchAudit.WebApi.Models.QmDashboardFormat
+@*
+    2026-09-30: the 4 KPIs — follow the period filter (?range) and are refreshed with the compliance
+    card and top violations, without a page reload (DashboardController.QualityPart, part=period).
+    Overdue is not period-based (it's "overdue now") but lives in the same grid.
+    2026-09-30: each card is Shared/_KpiCard (hover/focus slides in a description). The overdue card's
+    ⓘ tooltip is gone — its note is part of the description now.
+*@
+@{
+    var muted = Muted; var faint = Faint; var heading = Heading;
+    var openDelta = Model.OpenTickets - Model.OpenTicketsAtPeriodStart;
+    var openUp = openDelta > 0;
+    var openVar = openDelta == 0 ? "--rgb-sev-low" : openUp ? "--rgb-sev-high" : "--rgb-success";
+    var resolutionDelta = Model.AvgResolutionDays.HasValue && Model.AvgResolutionDaysPrevious.HasValue
+        ? Model.AvgResolutionDays - Model.AvgResolutionDaysPrevious : null;
+
+    Func<object?, IHtmlContent> visitsFront =
+        @<text>
+            <div class="mt-2 font-black @heading"><span dir="ltr" class="inline-block"><span class="text-3xl">@Model.VisitsCompleted</span><span class="text-base @faint font-bold"> / @Model.VisitsPlanned</span></span></div>
+            <div class="h-1.5 rounded-full bg-[rgb(var(--rgb-surface-3))] mt-3 overflow-hidden"><div class="h-full rounded-full bg-[rgb(var(--rgb-accent-600))]" style="width:@(Model.VisitsPercent)%"></div></div>
+            <div class="text-[11px] @faint mt-2">@(Model.VisitsPlanned == 0 ? L["مفيش زيارات مجدولة في المدة"] : L["{0}% من الخطة", Model.VisitsPercent])</div>
+        </text>;
+
+    Func<object?, IHtmlContent> openFront =
+        @<text>
+            <div class="mt-2 text-3xl font-black @heading">@Model.OpenTickets</div>
+            <div class="text-[11px] @faint mt-auto pt-2 flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold px-1.5 py-0.5 rounded-md" style="background: rgb(var(@openVar) / 14%); color: rgb(var(@openVar))"><span dir="ltr" class="inline-block">@(openDelta == 0 ? "=" : openUp ? "▲" : "▼") @Math.Abs(openDelta)</span></span>
+                @L["عن بداية الفترة"]
+            </div>
+        </text>;
+
+    Func<object?, IHtmlContent> overdueFront =
+        @<text>
+            <div class="mt-2 text-3xl font-black @(Model.OverdueTickets > 0 ? "text-[rgb(var(--rgb-danger-text))]" : heading)">@Model.OverdueTickets</div>
+            <div class="text-[11px] @faint mt-auto pt-2">@L["{0} منها عالية الخطورة", Model.OverdueHighSeverity]</div>
+        </text>;
+
+    Func<object?, IHtmlContent> resolutionFront =
+        @<text>
+            @if (Model.AvgResolutionDays.HasValue)
+            {
+                <div class="mt-2 font-black @heading"><span dir="ltr" class="inline-block text-3xl">@Model.AvgResolutionDays.Value.ToString("0.0", CultureInfo.InvariantCulture)</span> <span class="text-sm @muted font-bold">@L["يوم"]</span></div>
+            }
+            else
+            {
+                <div class="mt-2 text-3xl font-black @faint">—</div>
+            }
+            <div class="text-[11px] @faint mt-auto pt-2 flex items-center gap-1.5 flex-wrap">
+                @if (resolutionDelta.HasValue)
+                {
+                    var faster = resolutionDelta <= 0;
+                    var resVar = faster ? "--rgb-success" : "--rgb-sev-high";
+                    <span class="font-bold px-1.5 py-0.5 rounded-md" style="background: rgb(var(@resVar) / 14%); color: rgb(var(@resVar))"><span dir="ltr" class="inline-block">@(faster ? "▼" : "▲") @Math.Abs(resolutionDelta.Value).ToString("0.#", CultureInfo.InvariantCulture)</span></span>
+                    @(faster ? L["أسرع من المدة السابقة"] : L["أبطأ من المدة السابقة"])
+                }
+                else
+                {
+                    @L["للتذاكر اللي اتحلت في المدة"]
+                }
+            </div>
+        </text>;
+
+    var openTicketsUrl = Url.Action("Index", "Tickets", new { openOnly = true });
+}
+        <div data-qm-part="kpis" class="lg:col-span-4 grid grid-cols-2 gap-4">
+            <partial name="_KpiCard" model='new KpiCardModel("visits", L["الزيارات المنجزة"].Value, "calendar-check",
+                "bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]",
+                L["عدد الزيارات اللي اتنفذت من إجمالي | الزيارات المجدولة في المدة المختارة. | الشريط بيوضح نسبة الإنجاز من الخطة."].Value,
+                visitsFront(null), Url.Action("Index", "Visits"))' />
+
+            <partial name="_KpiCard" model='new KpiCardModel("open-tickets", L["التذاكر المفتوحة"].Value, "ticket",
+                "bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]",
+                L["كل التذاكر اللي لسه ما اتقفلتش: | مفتوحة، قيد التنفيذ، بانتظار اعتمادك، أو معاد فتحها. | السهم هو الفرق عن بداية الفترة."].Value,
+                openFront(null), openTicketsUrl)' />
+
+            <partial name="_KpiCard" model='new KpiCardModel("overdue", L["متجاوزة المهلة"].Value, "clock-alert",
+                "bg-[rgb(var(--rgb-danger)/12%)] text-[rgb(var(--rgb-danger-text))]",
+                L["تذاكر عدّى تاريخ استحقاقها | ولسه ما اتقفلتش. | تاريخ الاستحقاق بيتحدد في التذاكر اليدوية بس."].Value,
+                overdueFront(null), openTicketsUrl)' />
+
+            <partial name="_KpiCard" model='new KpiCardModel("resolution", L["متوسط زمن الحل"].Value, "check",
+                "bg-[rgb(var(--rgb-success)/14%)] text-[rgb(var(--rgb-success))]",
+                L["متوسط عدد الأيام من فتح التذكرة | لحد ما اتحلت، للتذاكر اللي | اتحلت في المدة المختارة."].Value,
+                resolutionFront(null))' />
+        </div>

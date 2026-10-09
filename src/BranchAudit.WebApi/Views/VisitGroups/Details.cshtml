@@ -1,0 +1,310 @@
+@model VisitGroupDetailsViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["زيارة مجمّعة"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var input = "bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-lg px-2.5 py-1.5 text-xs text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    var btn = "inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] transition no-underline";
+    var isOpen = !Model.IsCancelled && Model.Status == VisitGroupStatus.InProgress;
+    var (statusLabel, statusCss) = Model.IsCancelled ? (L["ملغاة"].Value, "visit-missed")
+        : Model.Status == VisitGroupStatus.Completed ? (L["مكتملة"].Value, "visit-completed")
+        : Model.Status == VisitGroupStatus.ClosedPartial ? (L["مقفلة بالأجزاء المكتملة"].Value, "visit-completed")
+        : Model.IsIncomplete ? (L["ناقصة"].Value, "visit-missed")
+        : (L["قيد التنفيذ"].Value, "visit-upcoming");
+    string Dt(DateTime utc) => AppClock.ToBusinessTime(utc).ToString("yyyy-MM-dd HH:mm", inv);
+    var currentUrl = Url.Action("Details", new { id = Model.Id });
+}
+@*
+    2026-10-09: «زيارة مجمّعة» page (VisitGroupsController.Details, ViewAnyVisit + branch scope). The parts are
+    normal visits/audits — their reports stay where they were (Audits/Details). The combined score is the stored
+    VisitGroup.CombinedScore (GroupVisitScoring); nothing is recalculated here.
+*@
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Visits" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="@(UiLanguage.IsEnglish ? "arrow-left" : "arrow-right")" class="w-3.5 h-3.5"></i> @L["الزيارات"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["زيارة مجمّعة"]</span>
+</div>
+
+@* قسم 1: بيانات الزيارة المجمّعة + النتيجة *@
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i>
+            @L["زيارة مجمّعة رقم"] <span dir="ltr" class="inline-block font-mono">#@Model.Id</span>
+        </h2>
+        <span class="badge-status @statusCss">@statusLabel</span>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["الفرع"]</div>
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))]">@Model.BranchName</div>
+        </div>
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التاريخ"]</div>
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))] font-mono"><span dir="ltr" class="inline-block">@Model.ScheduledDate.ToString("yyyy-MM-dd", inv)</span></div>
+        </div>
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["التكرار"]</div>
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))]">@VisitListQuery.RecurrenceLabel(Model.RecurrenceType)</div>
+        </div>
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["الأجزاء المكتملة"]</div>
+            <div class="font-bold text-[rgb(var(--rgb-text-heading))]"><span dir="ltr" class="inline-block font-mono">@Model.CompletedParts / @Model.Parts.Count</span></div>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 pt-1">
+        <div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["النتيجة المجمّعة"]</div>
+            @if (Model.CombinedScore.HasValue)
+            {
+                <span class="@ScoreRating.Of(Model.CombinedScore.Value, 2).CssClass font-mono font-black text-lg px-3 py-1 rounded-lg inline-block mt-1"><span dir="ltr" class="inline-block">@Model.CombinedScore.Value.ToString("0.##", inv)%</span></span>
+            }
+            else if (Model.Status != VisitGroupStatus.InProgress)
+            {
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["غير محتسبة — كل القوالب في الزيارة دي مش داخلة في الاحتساب."]</div>
+            }
+            else
+            {
+                <div class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["بتتحسب لما كل الأجزاء تخلص."]</div>
+            }
+        </div>
+        @if (Model.IsPartial)
+        {
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-[rgb(var(--rgb-warning)/15%)] text-[rgb(var(--rgb-warning-text))]">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> @L["نتيجة جزئية — من الأجزاء المكتملة بس"]
+            </span>
+        }
+    </div>
+    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["النتيجة المجمّعة = نفس معادلة التدقيق على كل إجابات الأجزاء المحتسبة مع بعض (أوزان الأسئلة مجمّعة) — مش متوسط نتائج القوالب. أسئلة العدّاد بيتطرح خصمها."]</p>
+
+    <ul class="text-[11px] text-[rgb(var(--rgb-text-muted))] space-y-0.5">
+        <li>@L["أنشأها: {0}", Model.CreatedByName]</li>
+        @if (Model.ClosedAt.HasValue)
+        {
+            <li>
+                @if (Model.ClosedByName is not null)
+                {
+                    @L["أقفلها: {0} — {1}", Model.ClosedByName, Dt(Model.ClosedAt.Value)]
+                }
+                else
+                {
+                    @L["اكتملت تلقائيًا بآخر جزء — {0}", Dt(Model.ClosedAt.Value)]
+                }
+            </li>
+        }
+        @if (Model.RescheduledAt.HasValue)
+        {
+            <li>@L["آخر تأجيل لجزء: {0} — {1}", Model.RescheduledByName ?? "—", Dt(Model.RescheduledAt.Value)]</li>
+        }
+    </ul>
+
+    <div class="flex flex-wrap items-center gap-3 pt-1">
+        @if (Model.Status != VisitGroupStatus.InProgress && !Model.IsCancelled)
+        {
+            <a asp-action="ExportPdf" asp-route-id="@Model.Id" class="@btn"><i data-lucide="file-down" class="w-4 h-4"></i> @L["تصدير PDF المجمّع"]</a>
+        }
+        @if (Model.CanCancel)
+        {
+            <button type="button" class="inline-flex items-center gap-2 text-sm font-bold px-5 py-2.5 rounded-xl text-[rgb(var(--rgb-danger-text))] border border-[rgb(var(--rgb-danger)/40%)] hover:bg-[rgb(var(--rgb-danger)/10%)] transition"
+                    data-visit-id="@Model.Id"
+                    data-cancel-action="@Url.Action("Cancel", "VisitGroups")"
+                    data-visit-summary="@($"{Model.BranchName} — ⁦{Model.ScheduledDate.ToString("yyyy-MM-dd", inv)}⁩ — {L["زيارة مجمّعة"].Value}")"
+                    data-visit-recurring="@(Model.RecurrenceType != "None" && Model.FollowingCount > 0 ? "1" : "0")"
+                    data-visit-following="@Model.FollowingCount"
+                    onclick="openCancelVisitModal(this)">
+                <i data-lucide="trash-2" class="w-4 h-4"></i> @L["حذف الزيارة المجمّعة"]
+            </button>
+        }
+    </div>
+</div>
+
+@* قسم 2: قرار مدير الجودة على الزيارة الناقصة *@
+@if (Model.IsIncomplete)
+{
+    <div class="alert-box alert-danger space-y-3">
+        <div class="flex items-start gap-2">
+            <i data-lucide="alert-octagon" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div>
+                <b>@L["زيارة ناقصة"]</b>
+                <div>@L["فات تاريخ جزء أو أكتر ولسه ما اتنفذش. مدير الجودة يقرر: يقفلها بالأجزاء المكتملة (نتيجة جزئية)، أو يأجل الجزء الناقص لتاريخ جديد من الجدول تحت."]</div>
+            </div>
+        </div>
+        @if (Model.CanDecide)
+        {
+            @if (Model.CompletedParts > 0)
+            {
+                <form asp-action="Close" asp-route-id="@Model.Id" method="post" onsubmit="return confirm(@Json.Serialize(L["تقفل الزيارة بالأجزاء المكتملة؟ الأجزاء الناقصة هتتلغي والنتيجة هتتسجل جزئية."].Value));">
+                    <button type="submit" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
+                        <i data-lucide="lock" class="w-4 h-4"></i> @L["إقفال بالأجزاء المكتملة"]
+                    </button>
+                </form>
+            }
+            else
+            {
+                <div class="text-xs">@L["مفيش ولا جزء مكتمل — الإقفال محتاج جزء واحد مكتمل على الأقل. أجّل الأجزاء أو احذف الزيارة."]</div>
+            }
+        }
+        else
+        {
+            <div class="text-xs">@L["القرار ده لمدير الجودة."]</div>
+        }
+    </div>
+}
+
+@* قسم 3: الأجزاء *@
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <h2 class="p-5 pb-3 text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="list-checks" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["أجزاء الزيارة"]
+    </h2>
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[760px] text-xs text-[rgb(var(--rgb-text-secondary))]">
+            <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                <tr>
+                    <th class="p-3.5 text-start">@L["القالب"]</th>
+                    <th class="p-3.5 text-start">@L["المفتش"]</th>
+                    <th class="p-3.5 text-start">@L["التاريخ"]</th>
+                    <th class="p-3.5 text-start">@L["الحالة"]</th>
+                    <th class="p-3.5 text-start">@L["نتيجة القالب"]</th>
+                    <th class="p-3.5 text-start">@L["التذاكر"]</th>
+                    <th class="p-3.5 text-end">@L["إجراءات"]</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                @foreach (var p in Model.Parts)
+                {
+                    var partStatus = p.IsCancelled ? VisitStatus.Missed : VisitQueries.StatusOf(p.IsCompleted, p.ScheduledDate, Model.Today);
+                    <tr class="align-top">
+                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">
+                            @p.TemplateName
+                            @if (!p.IncludeInScoring) { <span class="block text-[10px] font-normal text-[rgb(var(--rgb-text-faint))]">@L["غير محتسب في النتيجة المجمّعة"]</span> }
+                        </td>
+                        <td class="p-3.5">@p.SupervisorName</td>
+                        <td class="p-3.5 font-mono whitespace-nowrap"><span dir="ltr" class="inline-block">@p.ScheduledDate.ToString("yyyy-MM-dd", inv)</span></td>
+                        <td class="p-3.5">
+                            @if (p.IsCancelled)
+                            {
+                                <span class="badge-status visit-missed">@L["لم يُنفَّذ (أُقفلت الزيارة)"]</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status @VisitListQuery.StatusCss(partStatus)">@VisitListQuery.StatusLabel(partStatus)</span>
+                            }
+                        </td>
+                        <td class="p-3.5">
+                            @if (p.Score.HasValue)
+                            {
+                                <span class="@ScoreRating.Of(p.Score.Value, 2).CssClass font-mono font-bold px-2 py-0.5 rounded-md"><span dir="ltr" class="inline-block">@p.Score.Value.ToString("0.##", inv)%</span></span>
+                            }
+                            else
+                            {
+                                <span class="text-[rgb(var(--rgb-text-faint))]">—</span>
+                            }
+                        </td>
+                        <td class="p-3.5">@(p.IsCompleted ? p.TicketsCount.ToString(inv) : "—")</td>
+                        <td class="p-3.5 text-end">
+                            @if (p.AuditId.HasValue)
+                            {
+                                <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@p.AuditId"
+                                   class="text-xs bg-[rgb(var(--rgb-surface-2))] hover:bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-primary))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-border-strong))] transition no-underline">@L["عرض التقرير"]</a>
+                            }
+                            else if (isOpen && p.IsOpen && Model.CanDecide)
+                            {
+                                @* «تأجيل الجزء الناقص» — new date (today or later) and, optionally, another inspector *@
+                                <form asp-action="Reschedule" asp-route-id="@Model.Id" method="post" class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                    <input type="hidden" name="visitId" value="@p.VisitId" />
+                                    <input type="date" name="newDate" required min="@Model.Today.ToString("yyyy-MM-dd", inv)" aria-label="@L["التاريخ الجديد"]"
+                                           value="@(p.ScheduledDate >= Model.Today ? p.ScheduledDate.ToString("yyyy-MM-dd", inv) : Model.Today.ToString("yyyy-MM-dd", inv))" class="@input" />
+                                    <select name="newSupervisorId" class="@input" aria-label="@L["المفتش"]">
+                                        @foreach (var s in Model.SupervisorOptions)
+                                        {
+                                            <option value="@s.Id" selected="@(s.Id == p.SupervisorId)">@s.FullName</option>
+                                        }
+                                    </select>
+                                    <button type="submit" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition">@L["تأجيل الجزء"]</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@* قسم 4: التذاكر الناتجة عن كل الأجزاء *@
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+    <h2 class="p-5 pb-3 text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+        <i data-lucide="ticket" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["التذاكر الناتجة عن الزيارة"]
+        <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-secondary))]">@Model.Tickets.Count</span>
+    </h2>
+    @if (Model.Tickets.Count == 0)
+    {
+        <div class="px-5 pb-5 text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش تذاكر طلعت من الزيارة دي."]</div>
+    }
+    else
+    {
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[560px] text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="bg-[rgb(var(--rgb-surface)/80%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                    <tr>
+                        <th class="p-3.5 text-start">@L["رقم التذكرة"]</th>
+                        <th class="p-3.5 text-start">@L["النوع"]</th>
+                        <th class="p-3.5 text-start">@L["الحالة"]</th>
+                        <th class="p-3.5 text-start">@L["الخطورة"]</th>
+                        <th class="p-3.5 text-start">@L["أمر العمل"]</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var t in Model.Tickets)
+                    {
+                        <tr>
+                            <td class="p-3.5 font-mono"><a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id" class="no-underline text-[rgb(var(--rgb-accent-text))]"><span dir="ltr" class="inline-block">#@t.Id</span></a></td>
+                            <td class="p-3.5">@t.TypeName</td>
+                            <td class="p-3.5">@t.StatusLabel</td>
+                            <td class="p-3.5">@t.SeverityLabel</td>
+                            <td class="p-3.5">@(t.WorkOrderStageLabel ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (Model.CanCancel)
+{
+    <partial name="~/Views/Visits/_VisitCancelModal.cshtml" view-data='new ViewDataDictionary(ViewData) { ["ReturnUrl"] = Url.Action("Index", "Visits") }' />
+}
+
+@section Scripts {
+    <script>
+        function openVisitModal(id) {
+            var overlay = document.getElementById(id);
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+        function closeVisitModal(id) {
+            var overlay = document.getElementById(id);
+            if (!overlay) return;
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+        function openCancelVisitModal(btn) {
+            var form = document.getElementById('visit-cancel-form');
+            form.reset();
+            document.getElementById('visit-cancel-id').value = btn.dataset.visitId;
+            form.action = btn.dataset.cancelAction || form.dataset.defaultAction;
+            document.getElementById('visit-cancel-summary').textContent = btn.dataset.visitSummary;
+            document.getElementById('visit-cancel-scope').classList.toggle('hidden', btn.dataset.visitRecurring !== '1');
+            document.getElementById('visit-cancel-following').textContent = btn.dataset.visitFollowing;
+            openVisitModal('visit-cancel-overlay');
+        }
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeVisitModal('visit-cancel-overlay'); });
+    </script>
+}

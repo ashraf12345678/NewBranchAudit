@@ -23,10 +23,27 @@ public class BranchAccessService : IBranchAccessService
         _userManager = userManager;
     }
 
+    /// <summary>
+    /// 2026-09-16: full/unrestricted branch access is no longer QualityManager-only.
+    /// OperationsManager/MaintenanceManager get it because they have the same admin privileges as
+    /// QualityManager everywhere else (Policies.cs); CEO gets it because the whole point of the
+    /// role is read-only company-wide visibility (Policies.ViewExecutiveDashboard/ViewTickets) —
+    /// without this, CEO/OperationsManager/MaintenanceManager would see an EMPTY ticket/branch
+    /// list instead of "every branch", since the fallback further down only ever returns a
+    /// specific user's own branch (BranchManager) or supervised branches (Supervisor).
+    /// </summary>
+    // 2026-10-06 (security fix): MaintenanceManager no longer has full access — it falls through to
+    // an empty branch set, so it sees only tickets routed to the department it manages
+    // (TicketsController adds those by ManagedDepartmentId, independent of branch access).
+    private static bool IsFullAccessRole(System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole(nameof(UserRole.QualityManager))
+        || user.IsInRole(nameof(UserRole.OperationsManager))
+        || user.IsInRole(nameof(UserRole.CEO));
+
     public Task<bool> HasFullBranchAccessAsync()
     {
         var user = _httpContextAccessor.HttpContext?.User;
-        return Task.FromResult(user?.IsInRole(nameof(UserRole.QualityManager)) ?? false);
+        return Task.FromResult(user is not null && IsFullAccessRole(user));
     }
 
     public async Task<HashSet<int>?> GetAccessibleBranchIdsAsync()
@@ -35,8 +52,8 @@ public class BranchAccessService : IBranchAccessService
         if (user is null)
             return new HashSet<int>();
 
-        // QualityManager: no restriction — sees every branch.
-        if (user.IsInRole(nameof(UserRole.QualityManager)))
+        // QualityManager/OperationsManager/MaintenanceManager/CEO: no restriction — sees every branch.
+        if (IsFullAccessRole(user))
             return null;
 
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
