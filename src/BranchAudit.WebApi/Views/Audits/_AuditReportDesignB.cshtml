@@ -1,10 +1,13 @@
 @using System.Globalization
 @using BranchAudit.WebApi.Services
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
 @model ReportData
 @{
     // مشرف التدقيق مالوش صلاحية ViewTickets (Tickets/Details)، فمنعرضلوش لينك يودّيه لـ 403 — نفس
     // القاعدة اللي كانت في _AuditReport.cshtml القديمة.
-    var canOpenTickets = !User.IsInRole("Supervisor");
+    // 2026-10-09 (positions plan, phase 2): the policy of Tickets/Details itself (was "not a Supervisor").
+    var canOpenTickets = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ViewTickets)).Succeeded;
     var inv = CultureInfo.InvariantCulture;
 
     // ── inline SVG for the score gauge / severity donut ───────────────────────────────────────

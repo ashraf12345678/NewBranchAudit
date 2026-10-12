@@ -19,7 +19,7 @@
     </div>
     @if (Model.CanManage && Model.SelectedBranchId is int addFor)
     {
-        <a asp-controller="Assets" asp-action="Create" asp-route-branchId="@addFor" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
+        <a asp-controller="Assets" asp-action="Create" asp-route-branchId="@addFor" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
             <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة أصل"]
         </a>
     }

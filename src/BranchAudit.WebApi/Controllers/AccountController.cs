@@ -198,10 +198,12 @@ public class AccountController : Controller
 
     private async Task<IActionResult> RedirectToLandingAsync(ApplicationUser user)
     {
-        var roles = await _userManager.GetRolesAsync(user);
-
-        // 2026-10-01: the per-role landing screen lives in RoleLandingPage (shared with HomeController.Start).
-        var (action, controller) = RoleLandingPage.For(roles.Contains);
+        // 2026-10-09 (positions plan, phase 2): the landing screen comes from the user's permissions
+        // (Services/LandingPage, shared with HomeController.Start). The cookie isn't on this request yet,
+        // so the principal is built the same way sign-in builds it.
+        var principal = await _signInManager.CreateUserPrincipalAsync(user);
+        var authorization = HttpContext.RequestServices.GetRequiredService<Microsoft.AspNetCore.Authorization.IAuthorizationService>();
+        var (action, controller) = await LandingPage.ForAsync(principal, authorization);
         return RedirectToAction(action, controller);
     }
 

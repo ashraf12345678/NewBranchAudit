@@ -12,14 +12,14 @@ public class HomeController : Controller
     public IActionResult Index() => View();
 
     // 2026-10-01: "ابدأ الآن" / "دخول المنصة" on the landing page — anonymous → Login,
-    // signed in → the same per-role screen Login sends them to (RoleLandingPage).
+    // signed in → the same per-role screen Login sends them to (Services/LandingPage — by permission since 2026-10-09).
     [HttpGet]
-    public IActionResult Start()
+    public async Task<IActionResult> Start([FromServices] Microsoft.AspNetCore.Authorization.IAuthorizationService authorization)
     {
         if (User.Identity?.IsAuthenticated != true)
             return RedirectToAction("Login", "Account");
 
-        var (action, controller) = RoleLandingPage.For(User.IsInRole);
+        var (action, controller) = await LandingPage.ForAsync(User, authorization);
         return RedirectToAction(action, controller);
     }
 }

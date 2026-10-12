@@ -72,7 +72,7 @@
             <i data-lucide="download" class="w-3.5 h-3.5"></i> @L["تصدير"]
         </a>
         <button type="button" onclick="openVisitModal('visit-create-overlay')"
-                class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition inline-flex items-center gap-1.5">
+                class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition inline-flex items-center gap-1.5">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i> @L["زيارة جديدة"]
         </button>
     </div>
@@ -160,7 +160,7 @@
         </div>
     }
     <div class="flex gap-2 @(f.IsCalendar ? "" : "lg:col-span-6 lg:justify-end")">
-        <button type="submit" class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition inline-flex items-center justify-center gap-1.5">
+        <button type="submit" class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition inline-flex items-center justify-center gap-1.5">
             <i data-lucide="filter" class="w-3.5 h-3.5"></i> @L["تصفية"]
         </button>
         @if (f.HasFilters)

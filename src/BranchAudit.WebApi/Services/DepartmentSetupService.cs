@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
@@ -31,11 +32,13 @@ public class DepartmentSetupService : IDepartmentSetupService
 {
     private readonly IApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IPermissionService _permissions;
 
-    public DepartmentSetupService(IApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public DepartmentSetupService(IApplicationDbContext context, UserManager<ApplicationUser> userManager, IPermissionService permissions)
     {
         _context = context;
         _userManager = userManager;
+        _permissions = permissions;
     }
 
     public async Task<DepartmentSetupWarnings> GetWarningsAsync()
@@ -59,7 +62,8 @@ public class DepartmentSetupService : IDepartmentSetupService
         // The original bug: the MaintenanceManager handles a department that isn't flagged, so its
         // tickets reach them but never get a work order.
         var departmentById = departments.ToDictionary(d => d.Id);
-        foreach (var manager in await _userManager.GetUsersInRoleAsync(nameof(UserRole.MaintenanceManager)))
+        // 2026-10-09 (positions plan, phase 2): maintenance managers = holders of ManageWorkOrders (was the role).
+        foreach (var manager in await _permissions.UsersHoldingAsync(Policies.ManageWorkOrders))
         {
             if (!manager.IsActive || manager.ManagedDepartmentId is not int managedId
                 || !departmentById.TryGetValue(managedId, out var managed) || managed.IsMaintenance)
@@ -94,15 +98,15 @@ public class DepartmentSetupService : IDepartmentSetupService
                     unrouted, UiLanguage.Pick(maintenanceType.Name, maintenanceType.NameEn)));
         }
 
-        foreach (var role in new[] { DepartmentSystemRole.Operations, DepartmentSystemRole.Quality })
-        {
-            var flagged = role == DepartmentSystemRole.Operations
-                ? departments.Any(d => d.IsOperations && d.IsActive)
-                : departments.Any(d => d.IsQuality && d.IsActive);
-            if (!flagged)
-                result.Other.Add(UiText.T("لا يوجد قسم نشط محدد كـ«{0}» — الموظفون الجدد في أدوار القسم ده هيتحفظوا من غير قسم.",
-                    UiText.T(RoleDepartmentMapping.LabelAr(role))));
-        }
+        // 2026-10-09 (positions plan, phase 2): an employee's department is their position's now, so the old
+        // "no department flagged IsOperations / IsQuality" warnings are obsolete (decision 8). Instead: a seeded
+        // position that should live in a department but has none (its employees are saved without a department).
+        var homeless = await _context.Positions
+            .Where(p => p.IsActive && p.LegacyRole != null && p.DepartmentId == null)
+            .Select(p => new { p.Name, p.NameEn, p.LegacyRole })
+            .ToListAsync();
+        foreach (var p in homeless.Where(p => RoleDepartmentMapping.SystemRoleFor(p.LegacyRole!.Value) != DepartmentSystemRole.None))
+            result.Other.Add(UiText.T("المسمى «{0}» مش مربوط بقسم — الموظفين عليه هيتحفظوا من غير قسم.", UiLanguage.Pick(p.Name, p.NameEn)));
 
         return result;
     }

@@ -82,6 +82,9 @@ public class TicketRow
     /// </summary>
     public bool CanResolve { get; set; }
 
+    /// <summary>2026-10-10 (positions plan, phase 5): stage 7 and the branch is in the caller's ConfirmMaintenanceWork «فروعه».</summary>
+    public bool CanConfirmMaintenance { get; set; }
+
     /// <summary>2026-10-06 (maintenance): the ticket's work order + its stage. Stages 7 and 8 both keep the
     /// ticket Resolved; lists use the stage to show «بانتظار تأكيد الفرع» vs «بانتظار الإغلاق».</summary>
     public int? WorkOrderId { get; set; }

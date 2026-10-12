@@ -32,11 +32,11 @@
                 {
                     var a = actions[i];
                     if (i > 0) { <span aria-hidden="true"> · </span> }
-                    <a href="@a.Url" class="no-underline font-bold hover:underline" style="color: @(a.Danger ? "rgb(252 165 165)" : "rgb(251 191 36)")">@a.Text</a>
+                    <a href="@a.Url" class="no-underline font-bold hover:underline" style="color: rgb(var(@(a.Danger ? "--rgb-delta-down-text" : "--rgb-hero-accent")))">@a.Text</a>
                 }
                 @if (actions.Count > Shown)
                 {
-                    <span aria-hidden="true"> · </span><a href="#decisions" class="no-underline text-white hover:underline whitespace-nowrap">@L["+{0}", actions.Count - Shown]</a>
+                    <span aria-hidden="true"> · </span><a href="#decisions" class="no-underline text-[rgb(var(--rgb-hero-text))] hover:underline whitespace-nowrap">@L["+{0}", actions.Count - Shown]</a>
                 }
             </p>
         }

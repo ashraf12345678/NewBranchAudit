@@ -32,10 +32,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Visit> Visits => Set<Visit>();
     public DbSet<VisitGroup> VisitGroups => Set<VisitGroup>();
+    public DbSet<Position> Positions => Set<Position>();
+    public DbSet<PositionPermission> PositionPermissions => Set<PositionPermission>();
+    public DbSet<UserBranch> UserBranches => Set<UserBranch>();
+    public DbSet<Escalation> Escalations => Set<Escalation>();
     public DbSet<CompanySettings> CompanySettings => Set<CompanySettings>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<WorkTask> WorkTasks => Set<WorkTask>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
+    public DbSet<TaskLabel> TaskLabels => Set<TaskLabel>();
+    public DbSet<WorkTaskLabel> WorkTaskLabels => Set<WorkTaskLabel>();
+    public DbSet<TaskChecklistItem> TaskChecklistItems => Set<TaskChecklistItem>();
+    public DbSet<TaskAttachment> TaskAttachments => Set<TaskAttachment>();
 
     // 2026-10-02: Employee Assessments (التقييمات)
     public DbSet<AssessmentCategory> AssessmentCategories => Set<AssessmentCategory>();

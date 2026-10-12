@@ -402,7 +402,7 @@
             </select>
         </div>
         <div class="flex gap-2">
-            <button type="submit" class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition inline-flex items-center justify-center gap-1.5">
+            <button type="submit" class="text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition inline-flex items-center justify-center gap-1.5">
                 <i data-lucide="filter" class="w-3.5 h-3.5"></i> @L["تصفية"]
             </button>
             @if (hasFilters)
@@ -661,13 +661,16 @@
             (function () {
                 Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
                 // Colors come from the theme tokens (site.css --rgb-*: "r g b"), so light/dark both work.
-                var css = getComputedStyle(document.documentElement);
                 function token(name, alpha) {
-                    var rgb = css.getPropertyValue(name).trim().split(/\s+/).join(',');
+                    var rgb = getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(/\s+/).join(',');
                     return alpha === undefined ? 'rgb(' + rgb + ')' : 'rgba(' + rgb + ',' + alpha + ')';
                 }
                 var pointVars = @Html.Raw(trendVars);
-                var chart = new Chart(document.getElementById('bp-trend'), {
+                var chart;
+                // 2026-10-12: redrawn on the theme toggle so the colours follow the new tokens
+                function draw() {
+                if (chart) chart.destroy();
+                chart = new Chart(document.getElementById('bp-trend'), {
                     type: 'line',
                     data: {
                         labels: @Html.Raw(trendLabels),
@@ -699,6 +702,9 @@
                         }
                     }
                 });
+                }
+                draw();
+                document.addEventListener('raqib:themechange', draw);
                 document.fonts?.ready.then(function () { chart.update(); });
             })();
         </script>

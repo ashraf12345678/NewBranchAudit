@@ -1,0 +1,408 @@
+@model TaskDetailsViewModel
+@using BranchAudit.Domain.Enums
+@* 2026-10-12: the card details window (Trello "back of card", docs/design/tasks/06). Rendered inside the board's modal
+   (Tasks/Card) and full-page (Tasks/Details, so notification links keep working). wwwroot/js/task-card.js drives it by
+   event delegation on [data-task-card]; after every change it re-fetches Tasks/Card and swaps each [data-section]
+   (never #comments, whose live SignalR thread stays connected). What the viewer may do comes from the model
+   (CanEditBatch = creator, CanMove = the copy's assignee, IsParticipant) — the server enforces the same rules. *@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    string FileUrl(int id) => Url.Action("AttachmentDownload", "Tasks", new { id })!;
+    var userLabels = Model.Labels.Where(l => !l.IsSystem).ToList();
+    var doneCount = Model.Checklist.Count(i => i.IsDone);
+    var pct = Model.Checklist.Count == 0 ? 0 : (int)Math.Round(100.0 * doneCount / Model.Checklist.Count);
+    var group = $"task-{Model.BatchId:N}";
+}
+<div class="tc @(Model.IsFullPage ? "tc-page" : "")" data-task-card data-task-id="@Model.Id" data-status="@Model.Status"
+     data-can-edit="@(Model.CanEditBatch ? "1" : "0")" data-can-move="@(Model.CanMove ? "1" : "0")"
+     data-participant="@(Model.IsParticipant ? "1" : "0")" data-can-assign="@(Model.CanChangeAssignee ? "1" : "0")"
+     data-due="@(Model.DueDate?.ToString("yyyy-MM-dd", inv))" data-cover="@Model.CoverAttachmentId" data-priority="@Model.Priority"
+     data-label-ids="@string.Join(",", userLabels.Select(l => l.Id))" data-assignee-ids="@string.Join(",", Model.Assignees.Select(a => a.Id))">
+
+    <div data-section="cover">
+        @if (Model.CoverAttachmentId is int cover)
+        {
+            <div class="tc-cover">
+                <a href="@FileUrl(cover)" target="_blank" data-lightbox data-lightbox-type="image" data-lightbox-group="@group-cover" data-lightbox-caption="@Model.Title">
+                    <img src="@FileUrl(cover)" alt="@L["غلاف المهمة"]" />
+                </a>
+                @if (Model.CanEditBatch)
+                {
+                    <button type="button" class="tb-btn tc-cover-btn" data-action="cover"><i data-lucide="image" class="w-4 h-4"></i>@L["الغلاف"]</button>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="tc-grid @(Model.CoverAttachmentId is null && !Model.IsFullPage ? "!pt-14" : "")">
+        <div class="tc-main min-w-0">
+            <div data-section="header">
+                <div class="flex items-start gap-2">
+                    <i data-lucide="kanban" class="w-5 h-5 mt-2 shrink-0 text-[rgb(var(--rgb-text-muted))]"></i>
+                    <h2 class="tc-title font-display flex-1 @(Model.CanEditBatch ? "cursor-text" : "")" data-title
+                        @(Model.CanEditBatch ? "data-action=edit-title tabindex=0 role=button" : "")>@Model.Title</h2>
+                </div>
+                <div class="tc-sub">
+                    <span>@L["في عمود"]</span>
+                    @if (Model.CanMove)
+                    {
+                        <select data-action="status" aria-label="@L["العمود"]">
+                            @foreach (var s in ITaskBoardService.ColumnOrder)
+                            {
+                                <option value="@s" selected="@(s == Model.Status)">@ITaskBoardService.ColumnName(s)</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <b class="text-[rgb(var(--rgb-accent-text))]">@Model.StatusName</b>
+                    }
+                    <span>· @Model.BoardName</span>
+                    @if (Model.SourceAuditId is int auditId)
+                    {
+                        <span>·</span>
+                        <a asp-controller="Audits" asp-action="Details" asp-route-auditId="@auditId" class="text-[rgb(var(--rgb-accent-text))] font-bold">@Model.SourceAuditText</a>
+                    }
+                    <span>· @L["أرسلها {0}", Model.CreatedByName]</span>
+                </div>
+                @if (Model.IsArchived)
+                {
+                    <div class="tb-others !mt-3"><i data-lucide="archive" class="w-4 h-4"></i>@L["المهمة دي مؤرشفة — للعرض بس."]</div>
+                }
+            </div>
+
+            <div data-section="meta">
+                <div class="tc-meta">
+                    <div>
+                        <div class="tc-meta-label">@L["المسؤولين"]</div>
+                        <div class="tc-meta-row">
+                            <span class="tb-avatars">
+                                @foreach (var p in Model.Assignees.Take(6))
+                                {
+                                    <span class="tb-av !w-8 !h-8 !text-xs" title="@p.Name">@p.Initials</span>
+                                }
+                                @if (Model.Assignees.Count > 6)
+                                {
+                                    <span class="tb-av tb-av-more !w-8 !h-8">+@(Model.Assignees.Count - 6)</span>
+                                }
+                            </span>
+                            @if (Model.Assignees.Count == 1)
+                            {
+                                <span class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@Model.AssignedToName</span>
+                            }
+                            @if (Model.CanChangeAssignee)
+                            {
+                                <button type="button" class="tc-plus" data-action="assignee" aria-label="@L["تغيير المسؤول"]" title="@L["تغيير المسؤول"]"><i data-lucide="plus"></i></button>
+                            }
+                        </div>
+                    </div>
+                    <div>
+                        <div class="tc-meta-label">@L["الوسوم"]</div>
+                        <div class="tc-meta-row">
+                            @foreach (var l in Model.Labels)
+                            {
+                                <span class="tb-pill tl-@l.ColorKey">@l.Text</span>
+                            }
+                            @if (Model.Labels.Count == 0 && !Model.CanEditBatch)
+                            {
+                                <span class="text-sm text-[rgb(var(--rgb-text-faint))]">—</span>
+                            }
+                            @if (Model.CanEditBatch)
+                            {
+                                <button type="button" class="tc-plus" data-action="labels" aria-label="@L["تغيير الوسوم"]" title="@L["تغيير الوسوم"]"><i data-lucide="plus"></i></button>
+                            }
+                        </div>
+                    </div>
+                    <div>
+                        <div class="tc-meta-label">@L["الموعد"]</div>
+                        <div class="tc-meta-row">
+                            @if (Model.CanMove)
+                            {
+                                <input type="checkbox" class="w-5 h-5" data-action="toggle-done" checked="@Model.IsDone"
+                                       aria-label="@(Model.IsDone ? L["إعادة فتح"] : L["تم التنفيذ"])" title="@(Model.IsDone ? L["إعادة فتح"] : L["تم التنفيذ"])" />
+                            }
+                            <span class="tc-due" @(Model.CanEditBatch ? "data-action=due role=button tabindex=0" : "")>
+                                @(Model.DueText ?? L["بدون موعد"].Value)
+                                @if (Model.IsDone)
+                                {
+                                    <span class="tb-due is-done"><i data-lucide="check"></i>@L["تمت"]</span>
+                                }
+                                else if (Model.IsOverdue)
+                                {
+                                    <span class="tb-due is-overdue">@L["متأخرة"]</span>
+                                }
+                                @if (Model.CanEditBatch)
+                                {
+                                    <i data-lucide="chevron-down" class="w-4 h-4"></i>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                @* 2026-09-26: the creator of a team / branches task sees every copy and who has done it. *@
+                @if (Model.BatchRecipients.Count > 1)
+                {
+                    var batchPct = (int)Math.Round(100.0 * Model.BatchDoneCount / Model.BatchRecipients.Count);
+                    <details class="tc-section tc-recipients">
+                        <summary class="cursor-pointer font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                            <i data-lucide="users" class="w-4 h-4"></i>@L["متابعة التنفيذ"]
+                            <span class="text-[rgb(var(--rgb-accent-text))]">@L["{0} من {1} نفّذوا", Model.BatchDoneCount, Model.BatchRecipients.Count]</span>
+                        </summary>
+                        <div class="tb-progress"><span style="width:@(batchPct)%"></span></div>
+                        <table class="w-full text-xs mt-2">
+                            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                                @foreach (var r in Model.BatchRecipients)
+                                {
+                                    <tr>
+                                        <td class="py-2 font-semibold text-[rgb(var(--rgb-text-heading))]">@r.AssigneeName</td>
+                                        <td class="py-2 text-[rgb(var(--rgb-text-muted))]">@(r.BranchName is null ? "" : L["فرع {0}", r.BranchName].Value)</td>
+                                        <td class="py-2 text-end">
+                                            @if (r.IsDone)
+                                            {
+                                                <span class="badge-status status-resolved">@L["منفذة"]</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge-status status-open">@L["لسه"]</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </details>
+                }
+            </div>
+
+            <section class="tc-section" data-section="desc">
+                <div class="tc-section-head">
+                    <i data-lucide="align-right" class="w-5 h-5"></i>
+                    <h3 class="font-display">@L["الوصف"]</h3>
+                    @if (Model.CanEditBatch)
+                    {
+                        <div class="tc-actions"><button type="button" class="tb-btn !h-8" data-action="edit-desc">@L["تعديل"]</button></div>
+                    }
+                </div>
+                <div data-desc>
+                    @if (string.IsNullOrWhiteSpace(Model.Description))
+                    {
+                        <div class="tc-box is-empty" @(Model.CanEditBatch ? "data-action=edit-desc" : "")>@(Model.CanEditBatch ? L["أضف وصف تفصيلي…"] : L["مفيش وصف."])</div>
+                    }
+                    else
+                    {
+                        <div class="tc-box" data-desc-text>@Model.Description</div>
+                    }
+                </div>
+            </section>
+
+            <section class="tc-section" data-section="checklist">
+                <div class="tc-section-head">
+                    <i data-lucide="square-check" class="w-5 h-5"></i>
+                    <h3 class="font-display">@L["قائمة التنفيذ"]</h3>
+                    @if (Model.Checklist.Count > 0)
+                    {
+                        <div class="tc-actions">
+                            <button type="button" class="tb-btn !h-8" data-action="hide-done">@L["إخفاء المنجز"]</button>
+                            @if (Model.IsParticipant && !Model.IsArchived)
+                            {
+                                <button type="button" class="tb-btn !h-8" data-action="clear-checklist">@L["حذف"]</button>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (Model.Checklist.Count > 0)
+                {
+                    <div class="tc-pct"><span dir="ltr" class="inline-block w-9">@pct%</span><div class="tb-progress"><span style="width:@(pct)%"></span></div></div>
+                }
+                <div data-checklist-items>
+                    @foreach (var item in Model.Checklist)
+                    {
+                        <div class="tc-item @(item.IsDone ? "is-done" : "")" data-item-id="@item.Id">
+                            <input type="checkbox" checked="@item.IsDone" data-action="toggle-item" disabled="@(!Model.IsParticipant || Model.IsArchived)" aria-label="@item.Text" />
+                            <span class="tc-item-text" data-item-text>@item.Text</span>
+                            @if (item.Assignee is not null)
+                            {
+                                <span class="tb-av" title="@item.Assignee.Name">@item.Assignee.Initials</span>
+                            }
+                            @if (item.CanEdit)
+                            {
+                                <span class="tc-item-tools">
+                                    <button type="button" data-action="rename-item" aria-label="@L["تعديل"]" title="@L["تعديل"]"><i data-lucide="pencil"></i></button>
+                                    <button type="button" data-action="remove-item" aria-label="@L["حذف"]" title="@L["حذف"]"><i data-lucide="x"></i></button>
+                                </span>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (Model.IsParticipant && !Model.IsArchived)
+                {
+                    <button type="button" class="tc-add-item" data-action="add-item"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة بند"]</button>
+                }
+                else if (Model.Checklist.Count == 0)
+                {
+                    <p class="text-sm text-[rgb(var(--rgb-text-faint))]">—</p>
+                }
+            </section>
+
+            <section class="tc-section" data-section="files">
+                <div class="tc-section-head">
+                    <i data-lucide="paperclip" class="w-5 h-5"></i>
+                    <h3 class="font-display">@L["المرفقات"]</h3>
+                    @if (Model.IsParticipant && !Model.IsArchived)
+                    {
+                        <div class="tc-actions"><button type="button" class="tb-btn !h-8" data-action="upload">@L["إضافة"]</button></div>
+                    }
+                </div>
+                @if (Model.Attachments.Count > 0)
+                {
+                    <div class="tc-files">
+                        @foreach (var a in Model.Attachments)
+                        {
+                            <div class="tc-file" data-file-id="@a.Id">
+                                @if (a.IsImage)
+                                {
+                                    <a href="@FileUrl(a.Id)" target="_blank" class="tc-file-thumb" data-lightbox data-lightbox-type="image"
+                                       data-lightbox-group="@group" data-lightbox-caption="@a.FileName">
+                                        <img src="@FileUrl(a.Id)" alt="@a.FileName" loading="lazy" />
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a href="@FileUrl(a.Id)" class="tc-file-thumb tc-kind-@a.Kind no-underline" download="@a.FileName">@a.Kind</a>
+                                }
+                                <div class="tc-file-name" title="@a.FileName"><span dir="auto">@a.FileName</span></div>
+                                <div class="tc-file-size">@a.SizeText</div>
+                                @if (a.CanRemove || (Model.CanEditBatch && a.IsImage))
+                                {
+                                    <div class="tc-file-tools">
+                                        @if (Model.CanEditBatch && a.IsImage)
+                                        {
+                                            <button type="button" data-action="set-cover" aria-label="@L["اجعلها غلاف"]" title="@L["اجعلها غلاف"]"><i data-lucide="image"></i></button>
+                                        }
+                                        @if (a.CanRemove)
+                                        {
+                                            <button type="button" data-action="remove-file" aria-label="@L["شيل الملف"]" title="@L["شيل الملف"]"><i data-lucide="trash-2"></i></button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <p class="text-sm text-[rgb(var(--rgb-text-faint))]">@L["مفيش مرفقات لسه."]</p>
+                }
+                <p class="tc-files-hint">@L["الصور بتتفتح في العارض، والملفات بتتحمّل. مسموح: صور، PDF، Word، Excel — لحد 10 م.ب للملف."]</p>
+                <p class="tb-error" data-upload-error hidden></p>
+            </section>
+
+            @* The shared conversation (2026-09-26) — live (wwwroot/js/task-comments.js). Never swapped by the refresh. *@
+            <section id="comments" class="tc-section scroll-mt-4"
+                     data-task-id="@Model.Id" data-user-id="@currentUserId"
+                     data-hub-url="@Url.Content("~/hubs/task-comments")"
+                     data-thread-url="@Url.Action("CommentsThread", "Tasks", new { id = Model.Id })"
+                     data-download-url="@Url.Action("AttachmentDownload", "Tasks")" data-batch="@group">
+                <div class="tc-section-head">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                    <h3 class="font-display">@L["النشاط والتعليقات"]</h3>
+                </div>
+                @if (Model.IsParticipant)
+                {
+                    <form id="comment-form" asp-controller="Tasks" asp-action="Comment" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="mb-4">
+                        @Html.AntiForgeryToken()
+                        <div class="flex items-start gap-2">
+                            <span class="tb-av !w-8 !h-8 !text-xs mt-1">@Model.ViewerInitials</span>
+                            <div class="flex-1 tc-box !p-2 !whitespace-normal">
+                                <textarea name="body" maxlength="2000" rows="2" placeholder="@L["اكتب تعليق…"]"
+                                          class="w-full !border-0 !bg-transparent !shadow-none text-sm resize-none"></textarea>
+                                <div class="tc-comment-files" data-comment-previews></div>
+                                <div class="flex flex-wrap items-center gap-2 mt-2 border-t border-[rgb(var(--rgb-border))] pt-2">
+                                    <button type="button" class="tb-btn !h-8" data-comment-pick="image"><i data-lucide="image" class="w-4 h-4"></i>@L["صورة"]</button>
+                                    <button type="button" class="tb-btn !h-8" data-comment-pick="file"><i data-lucide="paperclip" class="w-4 h-4"></i>@L["ملف"]</button>
+                                    <span id="comments-live" class="text-[11px] text-[rgb(var(--rgb-text-faint))] inline-flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full bg-[rgb(var(--rgb-text-faint))]"></span><span>@L["جاري الاتصال…"]</span>
+                                    </span>
+                                    <button type="submit" class="tb-btn tb-btn-primary !h-8 ms-auto"><i data-lucide="send" class="w-4 h-4"></i>@L["إرسال"]</button>
+                                </div>
+                                <input type="file" name="files" multiple hidden data-comment-input />
+                            </div>
+                        </div>
+                        <p id="comment-error" class="tb-error" hidden></p>
+                    </form>
+                }
+                else
+                {
+                    <p class="tc-readonly">@L["إنت شايف المهمة دي للمتابعة بس — التعليقات للمشاركين فيها."]</p>
+                }
+                <div id="comments-thread" class="space-y-3">
+                    <partial name="_TaskComments" model="Model" />
+                </div>
+            </section>
+        </div>
+
+        <aside class="tc-side" data-section="side">
+            @if (!Model.IsArchived && (Model.CanEditBatch || Model.IsParticipant))
+            {
+                <h4>@L["إضافة للمهمة"]</h4>
+                @if (Model.CanChangeAssignee)
+                {
+                    <button type="button" class="tc-side-btn" data-action="assignee"><i data-lucide="user"></i>@L["المسؤولين"]</button>
+                }
+                @if (Model.CanEditBatch)
+                {
+                    <button type="button" class="tc-side-btn" data-action="labels"><i data-lucide="tag"></i>@L["الوسوم"]</button>
+                }
+                @if (Model.IsParticipant)
+                {
+                    <button type="button" class="tc-side-btn" data-action="add-item"><i data-lucide="square-check"></i>@L["قائمة تنفيذ"]</button>
+                }
+                @if (Model.CanEditBatch)
+                {
+                    <button type="button" class="tc-side-btn" data-action="due"><i data-lucide="calendar"></i>@L["الموعد"]</button>
+                    <button type="button" class="tc-side-btn" data-action="priority"><i data-lucide="flame"></i>@(Model.Priority == WorkTaskPriority.Urgent ? L["مش عاجلة"] : L["عاجلة"])</button>
+                }
+                @if (Model.IsParticipant)
+                {
+                    <button type="button" class="tc-side-btn" data-action="upload"><i data-lucide="paperclip"></i>@L["مرفق"]</button>
+                }
+                @if (Model.CanEditBatch)
+                {
+                    <button type="button" class="tc-side-btn" data-action="cover"><i data-lucide="image"></i>@L["غلاف"]</button>
+                }
+            }
+            <h4 class="mt-4">@L["إجراءات"]</h4>
+            @if (Model.CanMove)
+            {
+                <button type="button" class="tc-side-btn" data-action="move"><i data-lucide="arrow-left-right"></i>@L["نقل"]</button>
+            }
+            @if (Model.IsParticipant)
+            {
+                <button type="button" class="tc-side-btn" data-action="copy"><i data-lucide="copy"></i>@L["نسخ"]</button>
+            }
+            @if (Model.IsCreator && !Model.IsArchived)
+            {
+                <button type="button" class="tc-side-btn" data-action="archive"><i data-lucide="archive"></i>@L["أرشفة"]</button>
+            }
+            else if (Model.IsCreator && Model.IsArchived)
+            {
+                <button type="button" class="tc-side-btn" data-action="restore"><i data-lucide="archive-restore"></i>@L["استرجاع"]</button>
+            }
+            <div data-confirm-slot></div>
+            @if (Model.CanMove)
+            {
+                <button type="button" class="tc-side-btn is-primary" data-action="@(Model.IsDone ? "reopen" : "complete")">
+                    <i data-lucide="@(Model.IsDone ? "rotate-ccw" : "check")"></i>@(Model.IsDone ? L["إعادة فتح"] : L["تم التنفيذ"])
+                </button>
+            }
+            @if (!Model.IsParticipant)
+            {
+                <p class="tc-readonly">@L["للمتابعة بس."]</p>
+            }
+            <p class="tc-readonly">@L["مهمة #{0}", Model.Id] · <span dir="ltr" class="inline-block">@Model.CreatedAt.ToString("yyyy-MM-dd", inv)</span></p>
+        </aside>
+    </div>
+    <input type="file" multiple hidden data-upload-input accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,.docx,.xlsx" />
+</div>

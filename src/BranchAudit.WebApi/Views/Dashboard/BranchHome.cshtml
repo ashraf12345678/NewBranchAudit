@@ -31,7 +31,7 @@
     <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-10 text-center space-y-2">
         <i data-lucide="store" class="w-8 h-8 mx-auto text-[rgb(var(--rgb-text-subtle))]"></i>
         <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["لا يوجد فرع مرتبط بحسابك بعد"]</div>
-        <div class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["تواصل مع مدير الجودة لربط حسابك بفرع قبل ما تقدر تستخدم لوحة التحكم دي."]</div>
+        <div class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["تواصل مع مسؤول النظام لربط حسابك بفرع قبل ما تقدر تستخدم لوحة التحكم دي."]</div>
     </div>
 }
 else
@@ -46,7 +46,7 @@ else
         @if (Model.CanCreateTickets)
         {
             <a asp-controller="Tickets" asp-action="Create"
-               class="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition no-underline">
+               class="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition no-underline">
                 <i data-lucide="plus" class="w-4 h-4"></i> @L["تذكرة جديدة"]
             </a>
         }
@@ -69,7 +69,12 @@ else
                     </p>
                     <p class="text-xs font-bold bh-greet-accent">
                         @(Model.TodoTotal == 0 ? L["مفيش حاجة محتاجة تخلص النهارده"] : L["عندك {0} حاجات محتاجة تخلص النهارده", Model.TodoTotal])
-                    </p></text>;
+                    </p>
+                    @* 2026-10-12 (theme v2): jumps to «مطلوب منك النهارده» on the same page — only when there is something there. *@
+                    @if (Model.TodoTotal > 0)
+                    {
+                        <a href="#bh-todo" class="bh-greet-btn mt-1">@L["راجعها الآن"] <span aria-hidden="true">@(UiLanguage.IsEnglish ? "→" : "←")</span></a>
+                    }</text>;
 
             var stats = new List<HomeHeaderStat>();
 
@@ -163,7 +168,7 @@ else
 
         @* ---------------- main column ---------------- *@
         <div class="bh-main">
-            <section class="bh-card bh-todo" aria-labelledby="bh-todo-title">
+            <section class="bh-card bh-todo" id="bh-todo" aria-labelledby="bh-todo-title">
                 <div class="bh-card-head">
                     <h2 id="bh-todo-title" class="bh-card-title">
                         <i data-lucide="flame" class="w-4 h-4 text-[rgb(var(--rgb-danger-text))]"></i>

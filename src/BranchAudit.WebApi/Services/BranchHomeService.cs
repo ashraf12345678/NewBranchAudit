@@ -44,9 +44,12 @@ public class BranchHomeService : IBranchHomeService
     private readonly IBranchAccessService _branchAccess;
     private readonly IAuthorizationService _authorization;
     private readonly IAssessmentReadService _assessments;
+    private readonly IPermissionService _permissions;
+    private readonly IHierarchyResolver _hierarchy;
 
     public BranchHomeService(IApplicationDbContext context, UserManager<ApplicationUser> userManager, IMyWorkService myWork,
-        IBranchAccessService branchAccess, IAuthorizationService authorization, IAssessmentReadService assessments)
+        IBranchAccessService branchAccess, IAuthorizationService authorization, IAssessmentReadService assessments,
+        IPermissionService permissions, IHierarchyResolver hierarchy)
     {
         _assessments = assessments;
         _context = context;
@@ -54,6 +57,8 @@ public class BranchHomeService : IBranchHomeService
         _myWork = myWork;
         _branchAccess = branchAccess;
         _authorization = authorization;
+        _permissions = permissions;
+        _hierarchy = hierarchy;
     }
 
     public async Task<BranchHomeViewModel> BuildAsync(ApplicationUser user, ClaimsPrincipal principal, IUrlHelper url, CancellationToken ct = default)
@@ -88,9 +93,9 @@ public class BranchHomeService : IBranchHomeService
         vm.PendingTasksCount = tasks.Count;
         vm.TasksDueTodayCount = tasks.Count(t => t.IsToday);
 
-        var accessibleBranchIds = await _branchAccess.GetAccessibleBranchIdsAsync();
-        var isBranchManager = principal.IsInRole(nameof(UserRole.BranchManager));
-        var todo = BuildTodo(inbox, today, url, isBranchManager, accessibleBranchIds, user.ManagedDepartmentId);
+        // 2026-10-10 (positions plan, phase 5): the «فروعه» branches the user resolves tickets for.
+        var actorBranchIds = await _hierarchy.ActorBranchIdsAsync(user, Policies.ResolveTickets);
+        var todo = BuildTodo(inbox, today, url, actorBranchIds, user.ManagedDepartmentId);
         vm.TodoTotal = todo.Count;
         vm.Todo = todo.Take(MaxTodoItems).ToList();
 
@@ -178,7 +183,7 @@ public class BranchHomeService : IBranchHomeService
     /// Within a group: soonest due first, then oldest.
     /// </summary>
     private static List<BranchHomeTodoItem> BuildTodo(List<MyWorkItemViewModel> inbox, DateOnly today, IUrlHelper url,
-        bool isBranchManager, HashSet<int>? accessibleBranchIds, int? managedDepartmentId)
+        HashSet<int> actorBranchIds, int? managedDepartmentId)
     {
         int? Priority(MyWorkItemViewModel i)
         {
@@ -211,18 +216,18 @@ public class BranchHomeService : IBranchHomeService
             {
                 NotificationEntityType.Task => TaskRow(x.Item, today, url),
                 NotificationEntityType.AssessmentAssignment => AssessmentRow(x.Item, today, url),
-                _ => TicketRow(x.Item, today, url, isBranchManager, accessibleBranchIds, managedDepartmentId)
+                _ => TicketRow(x.Item, today, url, actorBranchIds, managedDepartmentId)
             })
             .ToList();
     }
 
     private static BranchHomeTodoItem TicketRow(MyWorkItemViewModel i, DateOnly today, IUrlHelper url,
-        bool isBranchManager, HashSet<int>? accessibleBranchIds, int? managedDepartmentId)
+        HashSet<int> actorBranchIds, int? managedDepartmentId)
     {
         var reopened = i.TicketStatus == TicketStatus.Reopened;
-        var hasBranchAccess = accessibleBranchIds is null || (i.BranchId is int b && accessibleBranchIds.Contains(b));
+        var isBranchActor = i.BranchId is int b && actorBranchIds.Contains(b);
         var canResolve = TicketsController.CanResolveTicket(i.AssignedToDepartmentId, i.TicketStatus?.ToString() ?? string.Empty,
-            isBranchManager, hasBranchAccess, managedDepartmentId);
+            isBranchActor, managedDepartmentId);
 
         var row = new BranchHomeTodoItem
         {
@@ -405,7 +410,8 @@ public class BranchHomeService : IBranchHomeService
     {
         var contacts = new List<BranchContactRow>();
 
-        var qualityManagers = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.QualityManager)))
+        // 2026-10-09 (positions plan, phase 2): the quality contacts = holders of ViewQualityDashboard (was the role).
+        var qualityManagers = (await _permissions.UsersHoldingAsync(Policies.ViewQualityDashboard, ct))
             .Where(u => u.IsActive && u.Id != selfId)
             .OrderBy(u => u.FullName);
         contacts.AddRange(qualityManagers.Select(u => new BranchContactRow

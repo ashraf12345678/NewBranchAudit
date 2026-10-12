@@ -26,6 +26,8 @@ public static class EntityLinks
             : url.Action("Index", "MaintenanceReports")!,
         // 2026-10-09: «زيارة مجمّعة» result (QualityManager).
         NotificationEntityType.VisitGroup => url.Action("Details", "VisitGroups", new { id })!,
+        // 2026-10-10 (positions plan, phase 4): an escalated missed visit, for a manager (the admin «تفاصيل الزيارة»).
+        NotificationEntityType.VisitInfo => url.Action("Info", "Visits", new { id })!,
         _ => url.Action("Details", "Visits", new { id })!
     };
 }

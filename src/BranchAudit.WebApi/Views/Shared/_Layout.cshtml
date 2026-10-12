@@ -24,75 +24,17 @@
     <link rel="icon" type="image/svg+xml" href="~/img/brand/raqib-app-icon.svg" asp-append-version="true">
     <link rel="apple-touch-icon" href="~/apple-touch-icon.png" asp-append-version="true">
 
-    <!-- Applied before first paint to avoid a flash of the wrong theme:
-         reads the saved choice (default: dark, i.e. no attribute needed —
-         :root already matches dark) and stamps data-theme on <html>. -->
-    <script>
-        (function () {
-            try {
-                if (localStorage.getItem('theme') === 'light') {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                }
-                // 2026-09-30: desktop sidebar hidden by the user (site.js #sidebar-collapse/#sidebar-expand).
-                if (localStorage.getItem('sidebar') === 'collapsed') {
-                    document.documentElement.classList.add('sidebar-collapsed');
-                }
-            } catch (e) { /* localStorage unavailable (privacy mode, etc.) — default dark */ }
-        })();
-    </script>
-
-    <!-- Tailwind CSS (CDN) -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    // 2026-10-02: same stack as body in site.css (Cairo; IBM Plex Sans Arabic was tried the
-                    // same day and replaced). Cairo is loaded up to 800: font-black (mostly headings) maps
-                    // to 700; the big KPI/score sizes get 800 from site.css.
-                    fontFamily: {
-                        sans: ['Cairo', '"Segoe UI"', 'Tahoma', 'Arial', 'sans-serif'],
-                        // codes/dates/digits stay monospace; the Arabic some font-mono cells hold
-                        // (fallback text, status words) falls through to Cairo, not the system font
-                        mono: ['ui-monospace', 'Consolas', 'Cairo', 'monospace']
-                    },
-                    fontWeight: {
-                        black: '700'
-                    },
-                    colors: {
-                        brand: {
-                            50: '#f0fdf4',
-                            100: '#dcfce7',
-                            500: '#10b981',
-                            600: '#059669',
-                            700: '#047857',
-                            800: '#065f46',
-                            900: '#064e3b'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    @* 2026-10-12: theme-before-paint script, Tailwind config (semantic token colours) and fonts — shared with _ExamLayout. *@
+    <partial name="_ThemeHead" />
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-
-    @* 2026-10-02: Cairo = the whole UI's font (body in site.css, Tailwind font-sans above; includes
-       Latin, so English uses it too). IBM Plex Sans Arabic was tried first the same day and replaced
-       (its Arabic looked disconnected). Tajawal stays only for the Raqib logo wordmark (.raqib-logo),
-       with just the two weights it uses. The audit report's own Cairo files ('CairoAr',
-       audit-report-design-b.css) are a separate family name and unaffected. *@
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@500;800&display=swap" />
 
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/lightbox.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body class="h-full flex font-sans antialiased bg-[rgb(var(--rgb-page))] text-[rgb(var(--rgb-text-heading))] selection:bg-[rgb(var(--rgb-accent))] selection:text-white"
+<body class="h-full flex font-sans antialiased bg-[rgb(var(--rgb-page))] text-[rgb(var(--rgb-text-heading))] selection:bg-[rgb(var(--rgb-accent))] selection:text-[rgb(var(--rgb-on-accent))]"
       data-toast-success="@TempData["ToastSuccess"]" data-toast-error="@TempData["ToastError"]">
 
     @if (isSignedIn)
@@ -107,9 +49,17 @@
             @* 2026-10-07: the arrow now toggles the desktop icon rail (html.sidebar-collapsed, 72px) instead
                of hiding the sidebar; site.js swaps its label between the two data-label-* texts. *@
             <div class="side-head relative pb-5">
-                @* pe-10 = the arrow's 32px + 8px gap, so the lockup never runs under it. *@
-                <a asp-controller="Home" asp-action="Index" class="side-logo flex items-center pe-10 no-underline">
-                    <partial name="_RaqibLogo" model='new RaqibLogoModel("sidebar")' />
+                @* pt-8 on the logo leaves the top row to the collapse arrow (absolute, end corner). *@
+                @* 2026-10-12 (theme v2): the cream-on-dark logo image at full sidebar width, no card behind it, the
+                   tagline centred under it. The collapsed icon rail shows the symbol only (.side-mark). *@
+                <a asp-controller="Home" asp-action="Index" class="side-brand pt-8 no-underline">
+                    @* light sidebar = cream → brown/gold logo; dark = espresso → cream logo (site.css swaps them) *@
+                    <img src="~/images/raqeeb-logo-onlight.png" asp-append-version="true" alt="رقيب RAQEEB" width="220" height="69" class="logo-light" />
+                    <img src="~/images/raqeeb-logo-ondark.png" asp-append-version="true" alt="رقيب RAQEEB" width="220" height="69" class="logo-dark" />
+                </a>
+                <p class="side-tagline">@L["منظومة التشغيل لقطاع الأغذية والمشروبات والضيافة"]</p>
+                <a asp-controller="Home" asp-action="Index" class="side-mark side-logo no-underline" aria-label="رقيب">
+                    <partial name="_RaqibLogo" model='new RaqibLogoModel("sidebar", ShowText: false)' />
                 </a>
                 <button type="button" id="sidebar-collapse" class="side-collapse hidden md:inline-flex absolute top-0 end-0"
                         data-label-collapse="@L["تصغير القائمة الجانبية"]" data-label-expand="@L["توسيع القائمة الجانبية"]"
@@ -126,7 +76,7 @@
                         class="side-foot w-full p-3 flex items-center gap-2.5 text-start hover:brightness-110 transition">
                     <span class="side-avatar">@side?.Initials</span>
                     <span class="side-label min-w-0 flex-1">
-                        <span class="block text-[13px] font-semibold text-white truncate">@side?.FullName</span>
+                        <span class="block text-[13px] font-semibold text-[rgb(var(--rgb-side-name))] truncate">@side?.FullName</span>
                         <span class="block text-[11px] text-[rgb(var(--rgb-side-mute))] truncate">@side?.RoleLabel</span>
                     </span>
                     <i data-lucide="chevron-down" class="side-label w-4 h-4 shrink-0 text-[rgb(var(--rgb-side-mute))]"></i>
@@ -165,23 +115,12 @@
                             aria-label="@L["إظهار القائمة الجانبية"]" title="@L["إظهار القائمة الجانبية"]">
                         <i data-lucide="chevrons-left" class="flip-ltr w-4 h-4"></i>
                     </button>
-                    @* Logo lives in the sidebar on desktop; on mobile the sidebar is hidden, so repeat it here.
-                       2026-09-30: Raqib symbol only — also shown on md+ while the sidebar is collapsed (.topbar-brand in site.css). *@
-                    <a asp-controller="Home" asp-action="Index" class="topbar-brand md:hidden flex items-center no-underline text-[rgb(var(--rgb-text-heading))]">
-                        <partial name="_RaqibLogo" model='new RaqibLogoModel("sidebar", ShowText: false)' />
-                    </a>
+                    @* 2026-10-12: the old Raqib symbol (_RaqibLogo, mobile / collapsed sidebar) was removed from the
+                       header at the user's request — the logo is the sidebar's (raqeeb-logo-onlight/ondark). *@
                     @if (IsSectionDefined("TopBarTitle"))
                     {
                         <div class="hidden md:block min-w-0">@await RenderSectionAsync("TopBarTitle")</div>
                     }
-                }
-                else
-                {
-                    @* Signed-out pages (landing / login). 2026-09-30: the old "ف / نظام زيارات الفروع" mark
-                       replaced by the Raqib symbol (the login page shows the full lockup itself). *@
-                    <a asp-controller="Home" asp-action="Index" class="flex items-center no-underline text-[rgb(var(--rgb-text-heading))]">
-                        <partial name="_RaqibLogo" model='new RaqibLogoModel("sidebar", ShowText: false)' />
-                    </a>
                 }
             </div>
 
@@ -194,7 +133,9 @@
                         @(UiLanguage.IsEnglish ? "عربي" : "EN")
                     </button>
                 </form>
-                <button type="button" id="theme-toggle" aria-label="@L["تبديل المظهر"]" title="@L["تبديل المظهر (فاتح/داكن)"]" class="topbar-icon">
+                @* 2026-10-12: 44px toggle — moon in light, sun in dark; site.js swaps aria-label/title between the data-label-* texts. *@
+                <button type="button" id="theme-toggle" aria-label="@L["الوضع الداكن"]" title="@L["الوضع الداكن"]" class="topbar-icon"
+                        data-label-dark="@L["الوضع الداكن"]" data-label-light="@L["الوضع الفاتح"]">
                     <i data-lucide="moon" class="theme-icon theme-toggle-icon-dark w-4 h-4"></i>
                     <i data-lucide="sun" class="theme-icon theme-toggle-icon-light w-4 h-4"></i>
                 </button>
@@ -207,7 +148,7 @@
                 }
                 else
                 {
-                    <a asp-controller="Account" asp-action="Login" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2 rounded-xl transition no-underline">
+                    <a asp-controller="Account" asp-action="Login" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold px-4 py-2 rounded-xl transition no-underline">
                         @L["تسجيل الدخول"]
                     </a>
                 }

@@ -38,11 +38,11 @@
                 <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["هل تطلّب حل التذكرة فاتورة؟"]</label>
                 <div class="flex items-center gap-4 text-xs font-semibold">
                     <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-text-secondary))]">
-                        <input type="radio" name="requiredInvoice" value="false" checked onchange="toggleResolveInvoiceSection()" class="accent-emerald-500 w-4 h-4" />
+                        <input type="radio" name="requiredInvoice" value="false" checked onchange="toggleResolveInvoiceSection()" class="w-4 h-4" />
                         @L["لا"]
                     </label>
                     <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-text-secondary))]">
-                        <input type="radio" name="requiredInvoice" value="true" onchange="toggleResolveInvoiceSection()" class="accent-emerald-500 w-4 h-4" />
+                        <input type="radio" name="requiredInvoice" value="true" onchange="toggleResolveInvoiceSection()" class="w-4 h-4" />
                         @L["نعم"]
                     </label>
                 </div>
@@ -68,7 +68,7 @@
                 <button type="button" onclick="closeResolveTicketModal()"
                         class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
                 <button type="submit"
-                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition flex items-center gap-1.5">
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition flex items-center gap-1.5">
                     <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> @L["تأكيد الحل"]
                 </button>
             </div>

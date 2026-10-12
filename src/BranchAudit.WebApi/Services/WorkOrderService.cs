@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using System.Security.Claims;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Entities;
@@ -58,17 +59,21 @@ public interface IWorkOrderService
     /// <summary>Sets the ticket's status and writes its TicketStatusLog row (phase 2: Resolved at «إرسال للفرع», Reopened on a branch rejection).</summary>
     void SetTicketStatus(Ticket ticket, TicketStatus status, string actorUserId, string? notes);
 
-    /// <summary>Active BranchManager user ids of a branch (ManagedBranchId) — stage 7's only possible actors.</summary>
+    /// <summary>Stage 7's possible actors: ConfirmMaintenanceWork holders whose «فروعه» contain the branch (2026-10-10).</summary>
     Task<List<string>> ActiveBranchManagerIdsAsync(int branchId);
 
     /// <summary>Branches that have at least one active BranchManager (for the "no branch manager" warnings).</summary>
     Task<HashSet<int>> BranchIdsWithActiveManagerAsync();
 
-    /// <summary>Notifies every active user in the given roles about a work order (WorkOrders/Details link).</summary>
-    Task NotifyRolesAsync(WorkOrder workOrder, string message, params UserRole[] roles);
+    /// <summary>Notifies every active holder of any of the given permission keys about a work order (WorkOrders/Details
+    /// link). 2026-10-09 (positions plan, phase 2): was "every user in the given roles".</summary>
+    Task NotifyHoldersAsync(WorkOrder workOrder, string message, params string[] permissionKeys);
 
     /// <summary>Notifies the branch's active BranchManager(s). Links to the TICKET (they have no ViewMaintenance).</summary>
     Task NotifyBranchManagersAsync(WorkOrder workOrder, string message);
+
+    /// <summary>2026-10-10 (phases 4 + 6): notifies the approver(s) the hierarchy routes <paramref name="approvingKey"/> to.</summary>
+    Task NotifyRoutedAsync(WorkOrder workOrder, string message, string approvingKey);
 
     /// <summary>Logs an event that doesn't change the stage (start of execution, waiting-for-parts toggle).</summary>
     void LogInStage(WorkOrder workOrder, string actorUserId, string actorRole, string notes);
@@ -98,11 +103,13 @@ public class WorkOrderService : IWorkOrderService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ITicketHandlerService _ticketHandlers;
     private readonly INotificationService _notifications;
+    private readonly IPermissionService _permissions;
+    private readonly IHierarchyResolver _hierarchy;
 
     public WorkOrderService(IApplicationDbContext context, IMaintenanceSettingsService settings,
         IBranchAccessService branchAccess, UserManager<ApplicationUser> userManager,
         IHttpContextAccessor httpContextAccessor, ITicketHandlerService ticketHandlers,
-        INotificationService notifications)
+        INotificationService notifications, IPermissionService permissions, IHierarchyResolver hierarchy)
     {
         _context = context;
         _settings = settings;
@@ -111,6 +118,8 @@ public class WorkOrderService : IWorkOrderService
         _httpContextAccessor = httpContextAccessor;
         _ticketHandlers = ticketHandlers;
         _notifications = notifications;
+        _permissions = permissions;
+        _hierarchy = hierarchy;
     }
 
     /// <summary>
@@ -279,23 +288,36 @@ public class WorkOrderService : IWorkOrderService
         });
     }
 
-    public async Task<List<string>> ActiveBranchManagerIdsAsync(int branchId)
+    // 2026-10-10 (positions plan, phase 5): stage 7's actors = EVERY ConfirmMaintenanceWork holder whose «فروعه»
+    // contains the branch (was ViewBranchHome + ManagedBranchId). The first to confirm/reject wins
+    // (MaintenanceConfirmationsController claims the stage).
+    public async Task<List<string>> ActiveBranchManagerIdsAsync(int branchId) =>
+        (await _hierarchy.BranchActorsAsync(branchId, Policies.ConfirmMaintenanceWork)).Select(u => u.Id).ToList();
+
+    public Task<HashSet<int>> BranchIdsWithActiveManagerAsync() =>
+        _hierarchy.BranchesWithActorsAsync(Policies.ConfirmMaintenanceWork);
+
+    /// <summary>
+    /// 2026-10-10 (positions plan, phases 4 + 6): approval routing — the nearest holder(s) of <paramref name="approvingKey"/>
+    /// ABOVE the requester (the signed-in user) whose scope covers the work order's ticket (branch / department); if
+    /// nobody above covers it, the key's holders who cover it. Never all holders blindly (IHierarchyResolver).
+    /// </summary>
+    public async Task NotifyRoutedAsync(WorkOrder workOrder, string message, string approvingKey)
     {
-        var managers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
-        return managers.Where(u => u.IsActive && u.ManagedBranchId == branchId).Select(u => u.Id).ToList();
+        var ticket = workOrder.Ticket ?? await _context.Tickets.AsNoTracking().FirstAsync(t => t.Id == workOrder.TicketId);
+        var requesterId = _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var approvers = await _hierarchy.RouteApprovalAsync(
+            new OrgItem(ticket.BranchId, ticket.AssignedToDepartmentId, requesterId), requesterId, approvingKey);
+        var items = approvers.Select(u => u.Id).Distinct().Select(id => (id, message, workOrder.Id)).ToList();
+        if (items.Count > 0)
+            await _notifications.NotifyManyAsync(items, NotificationEntityType.WorkOrder);
     }
 
-    public async Task<HashSet<int>> BranchIdsWithActiveManagerAsync()
-    {
-        var managers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
-        return managers.Where(u => u.IsActive && u.ManagedBranchId.HasValue).Select(u => u.ManagedBranchId!.Value).ToHashSet();
-    }
-
-    public async Task NotifyRolesAsync(WorkOrder workOrder, string message, params UserRole[] roles)
+    public async Task NotifyHoldersAsync(WorkOrder workOrder, string message, params string[] permissionKeys)
     {
         var ids = new HashSet<string>();
-        foreach (var role in roles)
-            foreach (var u in await _userManager.GetUsersInRoleAsync(role.ToString()))
+        foreach (var key in permissionKeys)
+            foreach (var u in await _permissions.UsersHoldingAsync(key))
                 if (u.IsActive)
                     ids.Add(u.Id);
 
@@ -334,18 +356,9 @@ public class WorkOrderService : IWorkOrderService
     public static bool InvoicesAllowClosing(bool noCost, IReadOnlyCollection<InvoiceStatus> statuses) =>
         noCost || (statuses.Count > 0 && statuses.All(s => s is InvoiceStatus.Approved or InvoiceStatus.Paid));
 
-    public async Task NotifyApproversAsync(WorkOrder workOrder, string message)
-    {
-        var approvers = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.OperationsManager)))
-            .Concat(await _userManager.GetUsersInRoleAsync(nameof(UserRole.QualityManager)));
-        var items = approvers.Where(u => u.IsActive)
-            .Select(u => u.Id)
-            .Distinct()
-            .Select(id => (id, message, workOrder.Id))
-            .ToList();
-        if (items.Count > 0)
-            await _notifications.NotifyManyAsync(items, NotificationEntityType.WorkOrder);
-    }
+    // 2026-10-10 (positions plan, phases 4 + 6): routed up the hierarchy (was every ApproveMaintenanceSpend holder).
+    public Task NotifyApproversAsync(WorkOrder workOrder, string message) =>
+        NotifyRoutedAsync(workOrder, message, Policies.ApproveMaintenanceSpend);
 
     public async Task<Dictionary<int, MaintenanceDecision>> GetDecisionsAsync(MaintenanceApprovalEntity entity, IReadOnlyCollection<int> ids)
     {

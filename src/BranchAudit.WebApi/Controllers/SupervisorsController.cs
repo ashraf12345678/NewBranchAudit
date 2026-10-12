@@ -1,3 +1,4 @@
+using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
 using BranchAudit.WebApi.Authorization;
@@ -33,10 +34,12 @@ namespace BranchAudit.WebApi.Controllers;
 public class SupervisorsController : Controller
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IApplicationDbContext _context;
 
-    public SupervisorsController(UserManager<ApplicationUser> userManager)
+    public SupervisorsController(UserManager<ApplicationUser> userManager, IApplicationDbContext context)
     {
         _userManager = userManager;
+        _context = context;
     }
 
     [HttpGet]
@@ -51,7 +54,7 @@ public class SupervisorsController : Controller
     public async Task<IActionResult> ToggleActive(string supervisorId)
     {
         var user = await _userManager.FindByIdAsync(supervisorId);
-        if (user is null || !await _userManager.IsInRoleAsync(user, nameof(UserRole.Supervisor)))
+        if (user is null || !await PermissionHolders.UserAsync(_context, _userManager, user, Policies.SubmitVisits))
             return NotFound();
 
         user.IsActive = !user.IsActive;
@@ -62,7 +65,7 @@ public class SupervisorsController : Controller
 
     private async Task<SupervisorsViewModel> LoadSupervisorsViewModelAsync()
     {
-        var supervisorUsers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.Supervisor));
+        var supervisorUsers = await PermissionHolders.UsersAsync(_context, _userManager, Policies.SubmitVisits);
 
         var rows = supervisorUsers
             .OrderBy(u => u.FullName)

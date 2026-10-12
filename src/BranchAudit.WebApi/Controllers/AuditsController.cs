@@ -51,6 +51,7 @@ public class AuditsController : Controller
     private readonly ILogger<AuditsController> _logger;
     private readonly IWebHostEnvironment _env;
     private readonly AuditReportBuilder _reports;
+    private readonly IOrgScopeService _scope;
 
     public AuditsController(
         IApplicationDbContext context,
@@ -62,7 +63,8 @@ public class AuditsController : Controller
         AuditPdfService pdf,
         ILogger<AuditsController> logger,
         IWebHostEnvironment env,
-        AuditReportBuilder reports)
+        AuditReportBuilder reports,
+        IOrgScopeService scope)
     {
         _authorization = authorization;
         _pdf = pdf;
@@ -74,6 +76,7 @@ public class AuditsController : Controller
         _userManager = userManager;
         _env = env;
         _reports = reports;
+        _scope = scope;
     }
 
     /// <summary>
@@ -362,6 +365,10 @@ public class AuditsController : Controller
         }
     }
 
+    /// <summary>2026-10-10 (phase 4): one audit against a ViewAnyVisit scope (same rule as the Index filter).</summary>
+    private static bool AuditVisible(ScopeSpec spec, Audit audit) =>
+        spec.IsAll || spec.BranchIds.Contains(audit.BranchId) || spec.UserIds.Contains(audit.SupervisorId);
+
     private bool IsScriptRequest() =>
         string.Equals(Request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
 
@@ -377,6 +384,15 @@ public class AuditsController : Controller
         const int pageSize = 25;
 
         var query = _context.Audits.AsQueryable();
+        // 2026-10-10 (positions plan, phase 4): the ViewAnyVisit scope — All, or the «فروعه» branches, or audits by
+        // the people the scope covers (own / department).
+        var spec = await _scope.ScopeAsync(User, Policies.ViewAnyVisit);
+        if (!spec.IsAll)
+        {
+            var scopeBranches = spec.BranchIds;
+            var scopeUsers = spec.UserIds;
+            query = query.Where(a => scopeBranches.Contains(a.BranchId) || scopeUsers.Contains(a.SupervisorId));
+        }
         if (branchId.HasValue)
             query = query.Where(a => a.BranchId == branchId.Value);
         if (!string.IsNullOrEmpty(supervisorId))
@@ -395,6 +411,12 @@ public class AuditsController : Controller
         // 2026-10-09: the average comes from ScoredResults with the same filters — the rows still list every
         // audit (parts of a «زيارة مجمّعة» included), but a closed group counts once with its combined score.
         var scored = ScoredResults.Of(_context, string.IsNullOrEmpty(supervisorId) ? null : supervisorId);
+        // 2026-10-10 (phase 4): a limited scope averages its «فروعه» branches only (results have no single supervisor).
+        if (!spec.IsAll)
+        {
+            var averageBranches = spec.BranchIds;
+            scored = scored.Where(r => averageBranches.Contains(r.BranchId));
+        }
         if (branchId.HasValue)
             scored = scored.Where(a => a.BranchId == branchId.Value);
         if (from.HasValue)
@@ -439,7 +461,7 @@ public class AuditsController : Controller
             })
             .ToListAsync();
 
-        var supervisors = await _userManager.GetUsersInRoleAsync(nameof(UserRole.Supervisor));
+        var supervisors = await PermissionHolders.UsersAsync(_context, _userManager, Policies.SubmitVisits);
         var nameById = supervisors.ToDictionary(u => u.Id, u => u.FullName);
         // مشرف اتشال دوره بعد ما عمل تدقيق — اسمه لسه لازم يظهر في الصف.
         var missingIds = vm.Rows.Select(r => r.SupervisorId).Where(id => !nameById.ContainsKey(id)).Distinct().ToList();
@@ -516,6 +538,8 @@ public class AuditsController : Controller
         var audit = await LoadAuditForReportAsync(auditId);
         if (audit is null)
             return NotFound();
+        if (!AuditVisible(await _scope.ScopeAsync(User, Policies.ViewAnyVisit), audit)) // 2026-10-10: ViewAnyVisit scope
+            return NotFound();
 
         var page = await BuildReportPageAsync(audit);
 
@@ -547,6 +571,9 @@ public class AuditsController : Controller
             && (await _authorization.AuthorizeAsync(User, Policies.SubmitVisits)).Succeeded;
         var canViewAny = (await _authorization.AuthorizeAsync(User, Policies.ViewAnyVisit)).Succeeded;
 
+        // 2026-10-10 (positions plan, phase 4): "any visit" is limited by the ViewAnyVisit scope.
+        if (canViewAny && !isOwnSupervisorAudit && !AuditVisible(await _scope.ScopeAsync(User, Policies.ViewAnyVisit), audit))
+            canViewAny = false;
         if (!isOwnSupervisorAudit && !canViewAny)
             return Forbid();
 

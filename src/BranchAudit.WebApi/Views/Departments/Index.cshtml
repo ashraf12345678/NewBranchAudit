@@ -1,134 +1,300 @@
-@model DepartmentsViewModel
+@model DepartmentsPageViewModel
 @{
-    ViewData["Title"] = L["الأقسام"].Value;
+    // 2026-10-09 (positions plan, phase 3): «الأقسام والمسميات» — design docs/design/positions-permissions/01.
+    ViewData["Title"] = L["الأقسام والمسميات"].Value;
+    var s = Model.Selected;
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl";
+    const string input = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    const string btnGhost = "text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition";
+    const string btnPrimary = "text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition";
+    var selectedUrl = Url.Action("Index", new { id = s?.Id, showDeleted = Model.ShowDeleted });
 }
 
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["لوحة الإدارة"]
-    </a>
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["الإعدادات"]</a>
     <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
-    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الأقسام"]</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الأقسام والمسميات"]</span>
+</div>
+
+<div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الأقسام والمسميات الوظيفية"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["كل قسم ليه مسميات وظيفية، وكل مسمى بيحدد صلاحيات الموظف ومين فوقه."]</p>
+    </div>
+    <button type="button" class="@btnPrimary flex items-center gap-1.5" onclick="openDeptModal('dept-create')"><i data-lucide="plus" class="w-4 h-4"></i> @L["قسم جديد"]</button>
 </div>
 
 @if (Model.ErrorMessages.Any())
 {
-    <div class="alert-box alert-danger">
-        <ul class="list-disc ps-5 space-y-1">
-            @foreach (var err in Model.ErrorMessages)
-            {
-                <li>@err</li>
-            }
-        </ul>
-    </div>
+    <div class="alert-box alert-danger"><ul class="list-disc ps-5 space-y-1">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul></div>
 }
-
-@* 2026-10-07: setup problems (IDepartmentSetupService) — e.g. no active «قسم صيانة» = no work orders. *@
 @if (Model.Warnings.Any())
 {
     <div class="alert-box alert-warning">
         <div class="font-bold mb-1 flex items-center gap-1.5"><i data-lucide="triangle-alert" class="w-4 h-4"></i> @L["إعداد الأقسام محتاج مراجعة"]</div>
-        <ul class="list-disc ps-5 space-y-1">
-            @foreach (var w in Model.Warnings)
-            {
-                <li>@w</li>
-            }
-        </ul>
+        <ul class="list-disc ps-5 space-y-1">@foreach (var w in Model.Warnings) { <li>@w</li> }</ul>
     </div>
 }
 
-<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
-    <div>
-        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إضافة قسم جديد"]</h2>
-        <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["قسم زي \"الصيانة\" أو \"التشغيل\" ممكن تحول له تذكرة عند إنشائها يدويًا، بدل ما تفضل مربوطة بمدير الفرع بس."]</p>
-    </div>
-    <form asp-controller="Departments" asp-action="Create" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["اسم القسم"]</label>
-            <input type="text" name="name" required placeholder="@L["مثال: الصيانة"]"
-                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
+<div class="grid grid-cols-1 lg:grid-cols-[18rem_minmax(0,1fr)] gap-5 items-start">
+    @* ── department list ── *@
+    <div class="@card overflow-hidden">
+        <div class="px-4 py-3 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-[rgb(var(--rgb-text-heading))]">@L["الأقسام"] · @Model.Departments.Count(d => d.IsActive)</span>
+            <a asp-action="Index" asp-route-id="@s?.Id" asp-route-showDeleted="@(!Model.ShowDeleted)" class="text-[11px] font-bold text-[rgb(var(--rgb-accent-text))] no-underline">@(Model.ShowDeleted ? L["إخفاء المحذوفة"] : L["عرض المحذوفة"])</a>
         </div>
-        <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الاسم بالإنجليزية (اختياري)"]</label>
-            <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="e.g. Maintenance"
-                   class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
-        </div>
-        <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["مدير القسم"]</label>
-            <select name="managerUserId"
-                    class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
-                <option value="">@L["-- بدون مدير --"]</option>
-                @foreach (var manager in Model.AvailableManagers)
-                {
-                    <option value="@manager.Id">@manager.FullName</option>
-                }
-            </select>
-            @if (!Model.AvailableManagers.Any())
+        <nav class="divide-y divide-[rgb(var(--rgb-border))]">
+            @foreach (var d in Model.Departments)
             {
-                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["لا يوجد موظفون نشطون غير مديرين لقسم آخر حاليًا."]</p>
+                var active = s?.Id == d.Id;
+                <a asp-action="Index" asp-route-id="@d.Id" asp-route-showDeleted="@Model.ShowDeleted"
+                   class="block px-4 py-3.5 no-underline transition @(active ? "bg-[rgb(var(--rgb-accent)/10%)]" : "hover:bg-[rgb(var(--rgb-surface-2)/60%)]") @(d.IsActive ? "" : "opacity-60")">
+                    <span class="flex items-center justify-between gap-2">
+                        <span class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@d.Name</span>
+                        @if (!d.IsActive)
+                        {
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))]">@L["محذوف"]</span>
+                        }
+                        else if (d.ManagerName is null)
+                        {
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border border-[rgb(var(--rgb-warning)/50%)] bg-[rgb(var(--rgb-warning)/12%)] text-[rgb(var(--rgb-warning-text))]">@L["بدون مدير"]</span>
+                        }
+                        else
+                        {
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-accent)/14%)] text-[rgb(var(--rgb-accent-text))]">@L["{0} موظف", d.EmployeeCount]</span>
+                        }
+                    </span>
+                    <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1">
+                        @(d.ManagerName is null ? L["{0} موظف", d.EmployeeCount].Value : L["المدير: {0}", d.ManagerName].Value) · @L["{0} مسمى", d.PositionCount]
+                        @if (d.IsMaintenance) { <span class="ms-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-secondary))]">@L["صيانة"]</span> }
+                    </span>
+                </a>
             }
+            <a asp-action="Index" asp-route-id="0" asp-route-showDeleted="@Model.ShowDeleted"
+               class="block px-4 py-3.5 no-underline transition @(s?.Id == 0 ? "bg-[rgb(var(--rgb-accent)/10%)]" : "hover:bg-[rgb(var(--rgb-surface-2)/60%)]")">
+                <span class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["على مستوى الشركة"]</span>
+                <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1">@L["مسميات من غير قسم"] · @L["{0} مسمى", Model.CompanyWidePositionCount]</span>
+            </a>
+        </nav>
+    </div>
+
+    @if (s is null)
+    {
+        <div class="@card p-8 text-center text-xs text-[rgb(var(--rgb-text-faint))]">@L["اختار قسم من القائمة."]</div>
+    }
+    else
+    {
+        <div class="space-y-5 min-w-0">
+            @* ── header ── *@
+            <div class="@card p-5 flex flex-wrap items-center justify-between gap-4">
+                <div class="min-w-0">
+                    <h2 class="text-lg font-black text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                        @s.Name
+                        @if (s.IsMaintenance) { <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-secondary))]" title="@L["بيتحدد من قاعدة البيانات بس"]">@L["صيانة"]</span> }
+                        @if (!s.IsActive) { <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))]">@L["محذوف"]</span> }
+                    </h2>
+                    @if (!s.IsCompanyWide)
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">
+                            @L["مدير القسم:"]
+                            @if (s.ManagerName is not null) { <b class="text-[rgb(var(--rgb-text-heading))]">@s.ManagerName</b> @(s.ManagerPositionName is null ? "" : $"({s.ManagerPositionName})") }
+                            else { <span class="text-[rgb(var(--rgb-warning-text))] font-bold">@L["بدون مدير"]</span> }
+                            <span class="text-[rgb(var(--rgb-text-subtle))] mx-1">|</span> @L["يتبع:"] @(s.ReportsToName ?? "—")
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["مسميات زي الرئيس التنفيذي ومسؤول النظام — مالهاش قسم."]</p>
+                    }
+                </div>
+                @if (!s.IsCompanyWide)
+                {
+                    <div class="flex items-center gap-2">
+                        @if (s.IsActive)
+                        {
+                            <button type="button" class="@btnGhost" onclick="openDeptModal('dept-rename')">@L["تعديل الاسم"]</button>
+                            <form asp-action="Delete" asp-route-id="@s.Id" method="post" onsubmit="return confirm(@Json.Serialize(L["تحذف القسم ده؟ هيختفي من كل القوايم، والسجلات القديمة هتفضل بالاسم."].Value));">
+                                <button type="submit" class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-danger)/45%)] text-[rgb(var(--rgb-danger-text))] hover:bg-[rgb(var(--rgb-danger)/10%)] transition">@L["حذف القسم"]</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <form asp-action="Restore" asp-route-id="@s.Id" method="post"><button type="submit" class="@btnPrimary">@L["استرجاع"]</button></form>
+                        }
+                    </div>
+                }
+            </div>
+
+            @* ── positions ── *@
+            <div class="@card overflow-hidden">
+                <div class="p-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["المسميات الوظيفية في القسم"]</h3>
+                        <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["مسمى واحد بس هو «مدير القسم». الصلاحيات بتتحدد من صفحة الصلاحيات."]</p>
+                    </div>
+                    @if (s.IsActive)
+                    {
+                        <button type="button" class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-accent)/45%)] bg-[rgb(var(--rgb-accent)/8%)] text-[rgb(var(--rgb-accent-text))] transition flex items-center gap-1.5" onclick="openPositionModal(null)"><i data-lucide="plus" class="w-3.5 h-3.5"></i> @L["مسمى جديد"]</button>
+                    }
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[620px] text-xs text-[rgb(var(--rgb-text-secondary))]">
+                        <thead class="bg-[rgb(var(--rgb-surface-2)/60%)] text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold">
+                            <tr>
+                                <th class="p-3.5 text-start">@L["المسمى"]</th>
+                                <th class="p-3.5 text-start">@L["يتبع"]</th>
+                                <th class="p-3.5 text-start">@L["الموظفين"]</th>
+                                <th class="p-3.5 text-start">@L["الصلاحيات"]</th>
+                                <th class="p-3.5 text-end">@L["إجراءات"]</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                            @foreach (var p in s.Positions)
+                            {
+                                <tr class="@(p.IsActive ? "" : "opacity-60")">
+                                    <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">
+                                        @p.Name
+                                        @if (p.IsManager) { <span class="ms-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))]">@L["مدير القسم"]</span> }
+                                        @if (!p.IsActive) { <span class="ms-1 text-[10px] px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))]">@L["محذوف"]</span> }
+                                    </td>
+                                    <td class="p-3.5">@(p.ReportsToName ?? "—")</td>
+                                    <td class="p-3.5 font-mono">@p.EmployeeCount</td>
+                                    <td class="p-3.5"><a asp-controller="Permissions" asp-action="Index" asp-route-positionId="@p.Id" class="text-[rgb(var(--rgb-accent-text))] no-underline font-bold">@L["{0} صلاحية", p.PermissionCount]</a></td>
+                                    <td class="p-3.5 text-end whitespace-nowrap">
+                                        @if (p.IsActive && !p.IsSystemAdmin)
+                                        {
+                                            <button type="button" class="text-[rgb(var(--rgb-accent-text))] font-bold"
+                                                    data-id="@p.Id" data-name="@p.Name" data-name-en="@p.NameEn" data-parent="@p.ReportsToId" data-manager="@(p.IsManager ? "1" : "0")"
+                                                    onclick="openPositionModal(this)">@L["تعديل"]</button>
+                                            <form asp-controller="Positions" asp-action="Delete" asp-route-id="@p.Id" asp-route-returnUrl="@selectedUrl" method="post" class="inline"
+                                                  onsubmit="return confirm(@Json.Serialize(L["تحذف المسمى ده؟"].Value));">
+                                                <button type="submit" class="ms-3 text-[rgb(var(--rgb-danger-text))] font-bold">@L["حذف"]</button>
+                                            </form>
+                                        }
+                                        else if (!p.IsActive)
+                                        {
+                                            <form asp-controller="Positions" asp-action="Restore" asp-route-id="@p.Id" asp-route-returnUrl="@selectedUrl" method="post" class="inline">
+                                                <button type="submit" class="text-[rgb(var(--rgb-accent-text))] font-bold">@L["استرجاع"]</button>
+                                            </form>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (!s.Positions.Any())
+                            {
+                                <tr><td colspan="5" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["مفيش مسميات في القسم ده لسه."]</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            @* ── employees ── *@
+            <div class="@card overflow-hidden">
+                <div class="p-5 flex items-center justify-between gap-3 border-b border-[rgb(var(--rgb-border))]">
+                    <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["موظفو القسم"] · @s.Employees.Count</h3>
+                    @if (s.IsActive && !s.IsCompanyWide)
+                    {
+                        <a asp-controller="Employees" asp-action="Create" asp-route-departmentId="@s.Id" class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1"><i data-lucide="plus" class="w-3.5 h-3.5"></i> @L["إضافة موظف للقسم"]</a>
+                    }
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                    @foreach (var e in s.Employees)
+                    {
+                        <a asp-controller="Employees" asp-action="Edit" asp-route-employeeId="@e.Id" class="flex items-center gap-3 p-4 border-b border-[rgb(var(--rgb-border))] no-underline hover:bg-[rgb(var(--rgb-surface-2)/50%)]">
+                            <span class="w-10 h-10 rounded-full bg-[rgb(var(--rgb-accent)/14%)] text-[rgb(var(--rgb-accent-text))] text-xs font-black flex items-center justify-center shrink-0">@e.Initials</span>
+                            <span class="min-w-0">
+                                <span class="block text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@e.Name</span>
+                                <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] truncate">@(e.PositionName ?? "—")@(e.BranchName is null ? "" : " · " + e.BranchName)</span>
+                            </span>
+                        </a>
+                    }
+                    @if (!s.Employees.Any())
+                    {
+                        <p class="p-6 text-xs text-[rgb(var(--rgb-text-faint))] sm:col-span-2 xl:col-span-3">@L["مفيش موظفين في القسم ده."]</p>
+                    }
+                </div>
+            </div>
         </div>
-        <partial name="_SystemRolePicker" model="BranchAudit.Domain.Enums.DepartmentSystemRole.None" />
-        <div class="md:col-span-2">
-            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
-                <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة القسم"]
-            </button>
-        </div>
+    }
+</div>
+
+@* ── modals ── *@
+<div id="dept-create" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeDeptModal('dept-create')">
+    <form asp-action="Create" method="post" role="dialog" aria-modal="true" class="@card bg-[rgb(var(--rgb-surface))] p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()">
+        <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["قسم جديد"]</h3>
+        <div><label class="@label" for="dc-name">@L["اسم القسم"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label><input id="dc-name" name="name" required maxlength="200" class="@input" /></div>
+        <div><label class="@label" for="dc-name-en">@L["الاسم بالإنجليزي"]</label><input id="dc-name-en" name="nameEn" maxlength="200" dir="ltr" class="@input" /></div>
+        <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["المدير بيتحدد لما تضيف مسمى «مدير القسم» وتعيّن عليه موظف."]</p>
+        <div class="flex justify-end gap-2"><button type="button" class="@btnGhost" onclick="closeDeptModal('dept-create')">@L["إلغاء"]</button><button type="submit" class="@btnPrimary">@L["إضافة القسم"]</button></div>
     </form>
 </div>
 
-<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between">
-        <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["قائمة الأقسام"]</h2>
-        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} قسم", Model.Departments.Count]</span>
+@if (s is not null && !s.IsCompanyWide)
+{
+    <div id="dept-rename" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeDeptModal('dept-rename')">
+        <form asp-action="Rename" asp-route-id="@s.Id" method="post" role="dialog" aria-modal="true" class="@card bg-[rgb(var(--rgb-surface))] p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()">
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["تعديل الاسم"]</h3>
+            <div><label class="@label" for="dr-name">@L["اسم القسم"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label><input id="dr-name" name="name" required maxlength="200" value="@s.Name" class="@input" /></div>
+            <div><label class="@label" for="dr-name-en">@L["الاسم بالإنجليزي"]</label><input id="dr-name-en" name="nameEn" maxlength="200" dir="ltr" value="@s.NameEn" class="@input" /></div>
+            <div class="flex justify-end gap-2"><button type="button" class="@btnGhost" onclick="closeDeptModal('dept-rename')">@L["إلغاء"]</button><button type="submit" class="@btnPrimary">@L["حفظ"]</button></div>
+        </form>
     </div>
-    <div class="overflow-x-auto">
-        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
-            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
-                <tr>
-                    <th class="p-3.5 text-start">@L["الاسم"]</th>
-                    <th class="p-3.5 text-start">@L["مدير القسم"]</th>
-                    <th class="p-3.5 text-start">@L["عدد الأعضاء"]</th>
-                    <th class="p-3.5 text-start">@L["الحالة"]</th>
-                    <th class="p-3.5 text-start">@L["الإجراءات"]</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
-                @foreach (var d in Model.Departments)
-                {
-                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
-                        <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">
-                            @UiLanguage.Pick(d.Name, d.NameEn)
-                            @if (d.SystemRole != BranchAudit.Domain.Enums.DepartmentSystemRole.None)
-                            {
-                                <span class="ms-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]">@L[RoleDepartmentMapping.LabelAr(d.SystemRole)]</span>
-                            }
-                        </td>
-                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@(d.ManagerName ?? "-")</td>
-                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@d.MemberCount</td>
-                        <td class="p-3.5">
-                            @if (d.IsActive)
-                            {
-                                <span class="badge-status status-open">@L["نشط"]</span>
-                            }
-                            else
-                            {
-                                <span class="badge-status status-closed">@L["غير نشط"]</span>
-                            }
-                        </td>
-                        <td class="p-3.5">
-                            <a asp-controller="Departments" asp-action="Edit" asp-route-id="@d.Id"
-                               class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline flex items-center gap-1 w-fit">
-                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]
-                            </a>
-                        </td>
-                    </tr>
-                }
-                @if (!Model.Departments.Any())
-                {
-                    <tr><td colspan="5" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد أقسام بعد."]</td></tr>
-                }
-            </tbody>
-        </table>
+}
+
+@if (s is not null)
+{
+    <div id="pos-modal" class="fixed inset-0 bg-[rgb(var(--rgb-overlay)/60%)] backdrop-blur-sm z-40 hidden items-center justify-center p-4" onclick="closeDeptModal('pos-modal')">
+        <form id="pos-form" asp-controller="Positions" asp-action="Create" method="post" role="dialog" aria-modal="true" class="@card bg-[rgb(var(--rgb-surface))] p-6 w-full max-w-md space-y-4" onclick="event.stopPropagation()"
+              data-create-action="@Url.Action("Create", "Positions")" data-update-action="@Url.Action("Update", "Positions")">
+            <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]" data-pos-title data-create="@L["مسمى جديد"]" data-edit="@L["تعديل المسمى"]">@L["مسمى جديد"]</h3>
+            <input type="hidden" name="id" value="" />
+            <input type="hidden" name="departmentId" value="@s.Id" />
+            <input type="hidden" name="returnUrl" value="@selectedUrl" />
+            <div><label class="@label" for="pm-name">@L["المسمى"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label><input id="pm-name" name="name" required maxlength="200" class="@input" /></div>
+            <div><label class="@label" for="pm-name-en">@L["الاسم بالإنجليزي"]</label><input id="pm-name-en" name="nameEn" maxlength="200" dir="ltr" class="@input" /></div>
+            <div>
+                <label class="@label" for="pm-parent">@L["يتبع"]</label>
+                <select id="pm-parent" name="reportsToPositionId" class="@input">
+                    <option value="">@L["لا يتبع حد"]</option>
+                    @foreach (var o in Model.ParentOptions)
+                    {
+                        <option value="@o.Id">@o.Name@(o.DepartmentName is null ? "" : " — " + o.DepartmentName)</option>
+                    }
+                </select>
+            </div>
+            @if (!s.IsCompanyWide)
+            {
+                <label class="flex items-center gap-2 text-xs font-bold text-[rgb(var(--rgb-text-heading))] cursor-pointer">
+                    <input type="checkbox" name="isManager" value="true" class="w-4 h-4 accent-[rgb(var(--rgb-accent-600))]" /> @L["مدير القسم (مسمى واحد بس في القسم)"]
+                </label>
+            }
+            <div class="flex justify-end gap-2"><button type="button" class="@btnGhost" onclick="closeDeptModal('pos-modal')">@L["إلغاء"]</button><button type="submit" class="@btnPrimary">@L["حفظ"]</button></div>
+        </form>
     </div>
-</div>
+}
+
+@section Scripts {
+    <script>
+        function openDeptModal(id) { var el = document.getElementById(id); if (!el) return; el.classList.remove('hidden'); el.classList.add('flex'); var f = el.querySelector('input:not([type=hidden])'); if (f) f.focus(); }
+        function closeDeptModal(id) { var el = document.getElementById(id); if (!el) return; el.classList.add('hidden'); el.classList.remove('flex'); }
+        function openPositionModal(btn) {
+            var form = document.getElementById('pos-form');
+            var edit = !!btn;
+            form.action = edit ? form.dataset.updateAction : form.dataset.createAction;
+            var title = form.querySelector('[data-pos-title]');
+            title.textContent = edit ? title.dataset.edit : title.dataset.create;
+            form.querySelector('[name=id]').value = edit ? btn.dataset.id : '';
+            form.querySelector('[name=name]').value = edit ? btn.dataset.name : '';
+            form.querySelector('[name=nameEn]').value = edit ? (btn.dataset.nameEn || '') : '';
+            var parent = form.querySelector('[name=reportsToPositionId]');
+            parent.querySelectorAll('option').forEach(function (o) { o.disabled = edit && o.value === btn.dataset.id; });
+            parent.value = edit ? (btn.dataset.parent || '') : @Json.Serialize(s?.ManagerPositionId?.ToString() ?? "");
+            var manager = form.querySelector('[name=isManager]');
+            if (manager) manager.checked = edit && btn.dataset.manager === '1';
+            openDeptModal('pos-modal');
+        }
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { ['dept-create', 'dept-rename', 'pos-modal'].forEach(closeDeptModal); } });
+    </script>
+}

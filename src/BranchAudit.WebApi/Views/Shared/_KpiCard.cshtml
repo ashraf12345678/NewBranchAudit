@@ -11,15 +11,20 @@
 @{
     var descId = "kpi-desc-" + Model.Id;
     var lines = Model.Description.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-    var classes = $"{Card} kpi-slide no-underline flex flex-col";
+    var classes = $"{Card} kpi-card kpi-slide no-underline flex flex-col" + (Model.Danger ? " kpi-danger" : "");
 
     void Faces()
     {
         <div class="kpi-face kpi-front p-4 flex-1 flex flex-col">
+            @* 2026-10-12 (theme v2): 40px icon chip on top, then the label. *@
             <div class="flex items-start justify-between">
-                <div class="text-xs @Muted">@Model.Title</div>
-                <span class="w-8 h-8 rounded-lg flex items-center justify-center @Model.IconChipClass"><i data-lucide="@Model.Icon" class="w-4 h-4"></i></span>
+                <span class="w-10 h-10 rounded-xl flex items-center justify-center @Model.IconChipClass"><i data-lucide="@Model.Icon" class="w-5 h-5"></i></span>
+                @if (Model.Danger)
+                {
+                    <span class="dot-danger mt-1.5" aria-hidden="true"></span>
+                }
             </div>
+            <div class="text-xs font-semibold @Muted mt-3">@Model.Title</div>
             @Model.Front
         </div>
         <div class="kpi-face kpi-back" aria-hidden="true">

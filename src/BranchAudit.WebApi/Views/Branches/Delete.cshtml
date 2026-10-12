@@ -41,7 +41,7 @@
     }
 
     <form asp-controller="Branches" asp-action="Delete" asp-route-id="@Model.BranchId" method="post" class="flex items-center gap-3 pt-2">
-        <button type="submit" class="bg-red-600 hover:bg-red-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+        <button type="submit" class="bg-[rgb(var(--rgb-danger-solid))] hover:bg-[rgb(var(--rgb-danger-solid)/90%)] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
             <i data-lucide="trash-2" class="w-4 h-4"></i> @L["تأكيد الحذف"]
         </button>
         <a asp-controller="Branches" asp-action="Index" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline">@L["إلغاء"]</a>

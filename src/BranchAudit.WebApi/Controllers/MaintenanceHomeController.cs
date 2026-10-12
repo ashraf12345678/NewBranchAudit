@@ -16,7 +16,7 @@ namespace BranchAudit.WebApi.Controllers;
 
 /// <summary>
 /// 2026-10-06: Maintenance module, phase 4 — «لوحة الصيانة» (design A). The MaintenanceManager's landing page
-/// (Services/RoleLandingPage); OperationsManager/QualityManager/CEO can open it too (Policies.ViewMaintenance).
+/// (Services/LandingPage); OperationsManager/QualityManager/CEO can open it too (Policies.ViewMaintenance).
 ///
 /// Every number comes from IMaintenanceMetricsService (the same service the branches &amp; assets page uses) over the
 /// caller's scoped work orders; this controller only picks periods and lists rows.
@@ -80,8 +80,10 @@ public class MaintenanceHomeController : Controller
         };
 
         // ---- 2026-10-07: department setup warnings (QM / Ops / MaintenanceManager — not the read-only CEO) ----
-        if (User.IsInRole(nameof(UserRole.QualityManager)) || User.IsInRole(nameof(UserRole.OperationsManager))
-            || User.IsInRole(nameof(UserRole.MaintenanceManager)))
+        // 2026-10-09 (positions plan, phase 2): whoever acts on maintenance — approves spend or manages work orders
+        // (seeded: QM, Ops, MaintenanceManager; not the read-only CEO). Was the three role names.
+        if ((await _authorization.AuthorizeAsync(User, Policies.ApproveMaintenanceSpend)).Succeeded
+            || (await _authorization.AuthorizeAsync(User, Policies.ManageWorkOrders)).Succeeded)
         {
             vm.SetupWarnings = (await _setup.GetWarningsAsync()).Maintenance;
             vm.CanManageDepartments = (await _authorization.AuthorizeAsync(User, Policies.ManageDepartments)).Succeeded;

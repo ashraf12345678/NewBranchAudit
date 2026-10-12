@@ -1,0 +1,194 @@
+@model BranchAudit.WebApi.Services.PositionPickerModel
+@using BranchAudit.WebApi.Services
+@*
+    2026-10-09 (positions plan, phase 3 — design: docs/design/positions-permissions/04 + 05): the department → position
+    steps shared by Employees/Create and Employees/Edit. Posted: positionId, replaceManager, previousHolderPositionId,
+    branchIds (2026-10-10: several «فروعه» branches). `pickerDepartment` is UI-only (the department is the position's). Every rule is re-checked on the server
+    (PositionAssignmentService.ValidateAsync). Raises `positionpicker:change` (bubbles) with the chosen position for the
+    page's summary panel.
+*@
+@{
+    const string sectionClass = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl";
+    var selected = Model.Selected;
+    var selectedDept = selected?.DepartmentId ?? Model.Departments.FirstOrDefault()?.Id ?? 0;
+    var deptName = Model.Departments.FirstOrDefault(d => d.Id == selectedDept)?.Name ?? "";
+    var json = Model.Positions.Select(p => new
+    {
+        id = p.Id,
+        dept = p.DepartmentId,
+        deptName = Model.Departments.FirstOrDefault(d => d.Id == p.DepartmentId)?.Name ?? "",
+        name = p.Name,
+        manager = p.IsManager,
+        reportsTo = p.ReportsToName,
+        branches = p.HasBranchScope,
+        holders = p.OtherHolderNames,
+        permissions = p.Permissions.Select(x => new { label = x.Label, scope = x.ScopeLabel, key = x.Scope })
+    });
+}
+
+<div data-position-picker class="space-y-5">
+@if (Model.LockedReason is not null)
+{
+    <section class="@sectionClass">
+        <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
+            <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))] text-xs font-bold flex items-center justify-center">@Model.FirstStep</span>
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["القسم والمسمى الوظيفي"]</h2>
+        </header>
+        <div class="p-5 space-y-3">
+            <div class="flex items-center gap-3 rounded-xl border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page)/50%)] p-3.5">
+                <i data-lucide="lock" class="w-4 h-4 text-[rgb(var(--rgb-text-faint))]"></i>
+                <div class="min-w-0">
+                    <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@(selected?.Name ?? L["بدون مسمى"].Value)</div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@(string.IsNullOrEmpty(deptName) ? L["على مستوى الشركة"].Value : deptName)</div>
+                </div>
+            </div>
+            <div class="alert-box alert-warning"><i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i><div class="flex-1 text-[11px] font-normal">@Model.LockedReason</div></div>
+        </div>
+    </section>
+}
+else
+{
+    <section class="@sectionClass">
+        <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
+            <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold flex items-center justify-center">@Model.FirstStep</span>
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["القسم"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></h2>
+        </header>
+        <fieldset class="p-5 flex flex-wrap gap-2">
+            <legend class="sr-only">@L["القسم"]</legend>
+            @foreach (var d in Model.Departments)
+            {
+                <label class="cursor-pointer">
+                    <input type="radio" name="pickerDepartment" value="@d.Id" class="peer sr-only" @(d.Id == selectedDept ? "checked" : null) data-dept-name="@d.Name" />
+                    <span class="inline-flex items-center text-sm font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] peer-checked:bg-[rgb(var(--rgb-accent-600))] peer-checked:border-[rgb(var(--rgb-accent-600))] peer-checked:text-[rgb(var(--rgb-on-accent))] peer-focus-visible:ring-2 peer-focus-visible:ring-[rgb(var(--rgb-accent)/40%)] transition">@d.Name</span>
+                </label>
+            }
+        </fieldset>
+    </section>
+
+    <section class="@sectionClass">
+        <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
+            <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold flex items-center justify-center">@(Model.FirstStep + 1)</span>
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["المسمى الوظيفي في"] «<span data-dept-title>@deptName</span>» <span class="text-[rgb(var(--rgb-danger-text))]">*</span></h2>
+        </header>
+        <div class="p-5 space-y-4">
+            <fieldset class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <legend class="sr-only">@L["المسمى الوظيفي"]</legend>
+                @foreach (var p in Model.Positions)
+                {
+                    var inDept = p.DepartmentId == selectedDept;
+                    <label class="group cursor-pointer rounded-xl border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page)/50%)] p-3.5 transition hover:border-[rgb(var(--rgb-border-strong))] has-[:checked]:border-[rgb(var(--rgb-accent))] has-[:checked]:border-2 has-[:checked]:bg-[rgb(var(--rgb-accent-600)/10%)]" data-pos-dept="@p.DepartmentId" @(inDept ? null : "hidden")>
+                        <input type="radio" name="positionId" value="@p.Id" class="sr-only" required @(p.Id == Model.SelectedPositionId ? "checked" : null) @(inDept ? null : "disabled") />
+                        <span class="flex items-center gap-2">
+                            <span class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@p.Name</span>
+                            @if (p.IsManager) { <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))]">@L["مدير القسم"]</span> }
+                            @if (p.Id == Model.CurrentPositionId) { <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))]">@L["الحالي"]</span> }
+                        </span>
+                        <span class="block text-[11px] text-[rgb(var(--rgb-text-muted))] mt-1.5">
+                            @(p.ReportsToName is null ? L["لا يتبع حد"].Value : L["يتبع: {0}", p.ReportsToName].Value) · @L["{0} صلاحية", p.Permissions.Count]
+                        </span>
+                    </label>
+                }
+                <p data-no-positions class="text-xs text-[rgb(var(--rgb-text-faint))] sm:col-span-2" hidden>@L["مفيش مسميات نشطة في القسم ده — ضيفها من شاشة الأقسام والمسميات."]</p>
+            </fieldset>
+
+            @* 05 — the chosen «مدير القسم» position is held by someone else *@
+            <div data-replace-box class="rounded-xl border border-[rgb(var(--rgb-warning)/45%)] bg-[rgb(var(--rgb-warning)/10%)] p-4 space-y-3" hidden>
+                <p class="text-xs text-[rgb(var(--rgb-text-heading))]">@L["المسمى ده عليه دلوقتي"] <b data-replace-names></b>. @L["القسم ليه مدير واحد بس، فالحفظ هيشيله من المسمى."]</p>
+                <label class="flex items-center gap-2 text-xs font-bold text-[rgb(var(--rgb-text-heading))] cursor-pointer">
+                    <input type="checkbox" name="replaceManager" value="true" class="w-4 h-4 accent-[rgb(var(--rgb-accent-600))]" @(Model.ReplaceManager ? "checked" : null) data-replace-check />
+                    @L["أيوه، استبدل المدير الحالي"]
+                </label>
+                <div>
+                    <label class="block text-[11px] font-bold text-[rgb(var(--rgb-text-muted))] mb-1" for="pp-prev">@L["المدير الحالي هيتنقل لمسمى"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
+                    <select id="pp-prev" name="previousHolderPositionId" class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))]" data-replace-select>
+                        <option value="">@L["اختار المسمى…"]</option>
+                        @foreach (var d in Model.Departments)
+                        {
+                            var options = Model.Positions.Where(p => p.DepartmentId == d.Id && !p.IsManager).ToList();
+                            if (options.Count == 0) { continue; }
+                            <optgroup label="@d.Name">
+                                @foreach (var p in options)
+                                {
+                                    <option value="@p.Id" selected="@(p.Id == Model.PreviousHolderPositionId)">@p.Name</option>
+                                }
+                            </optgroup>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @* 04 — a position with a «فروعه»-scoped permission: the branches this employee is responsible for
+               (2026-10-10, phase 4: any number → UserBranch rows; several people may share a branch, e.g. area managers).
+               The branch they MANAGE (ManagedBranchId) is set on the Branches screen and is always part of «فروعه». *@
+            <div data-branch-box hidden>
+                <p class="text-[11px] font-bold text-[rgb(var(--rgb-text-muted))] mb-1">@L["الفروع المسؤول عنها (صلاحياته بنطاق «فروعه»)"]</p>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mb-2">@L["مدير الفرع نفسه بيتعيّن من شاشة الفروع، وفرعه بيتحسب ضمن «فروعه» تلقائيًا."]</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto pe-1">
+                    @foreach (var b in Model.Branches)
+                    {
+                        var isManaged = b.Id == Model.ManagedBranchId;
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page))] text-sm text-[rgb(var(--rgb-text-heading))] cursor-pointer">
+                            <input type="checkbox" name="branchIds" value="@b.Id" class="accent-[rgb(var(--rgb-accent-600))]"
+                                   checked="@(isManaged || Model.SelectedBranchIds.Contains(b.Id))" disabled="@isManaged" data-managed="@(isManaged ? "1" : null)" />
+                            <span class="min-w-0 truncate">@b.Name</span>
+                            @if (isManaged)
+                            {
+                                <span class="ms-auto text-[10px] text-[rgb(var(--rgb-text-faint))] shrink-0">@L["مدير الفرع"]</span>
+                            }
+                        </label>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+}
+</div>
+
+<script>
+    (function () {
+        var root = document.querySelector('[data-position-picker]');
+        if (!root || !root.querySelector('input[name="pickerDepartment"]')) return;
+        var positions = @Json.Serialize(json);
+        var byId = {};
+        positions.forEach(function (p) { byId[p.id] = p; });
+
+        function selectedPosition() {
+            var r = root.querySelector('input[name="positionId"]:checked');
+            return r ? byId[r.value] : null;
+        }
+        function syncDepartment() {
+            var dept = root.querySelector('input[name="pickerDepartment"]:checked');
+            var id = dept ? dept.value : '';
+            root.querySelector('[data-dept-title]').textContent = dept ? dept.dataset.deptName : '';
+            var any = false;
+            root.querySelectorAll('[data-pos-dept]').forEach(function (card) {
+                var on = card.dataset.posDept === id;
+                card.hidden = !on;
+                var input = card.querySelector('input');
+                input.disabled = !on;
+                if (!on) input.checked = false;
+                any = any || on;
+            });
+            root.querySelector('[data-no-positions]').hidden = any;
+            syncPosition();
+        }
+        function syncPosition() {
+            var p = selectedPosition();
+            var replace = !!(p && p.manager && p.holders && p.holders.length);
+            var box = root.querySelector('[data-replace-box]');
+            box.hidden = !replace;
+            root.querySelector('[data-replace-names]').textContent = replace ? p.holders.join('، ') : '';
+            root.querySelector('[data-replace-check]').required = replace;
+            root.querySelector('[data-replace-select]').required = replace;
+            root.querySelector('[data-replace-select]').disabled = !replace;
+            var branchBox = root.querySelector('[data-branch-box]');
+            branchBox.hidden = !(p && p.branches);
+            branchBox.querySelectorAll('input[name="branchIds"]').forEach(function (cb) { cb.disabled = !(p && p.branches) || cb.dataset.managed === '1'; });
+            root.dispatchEvent(new CustomEvent('positionpicker:change', { bubbles: true, detail: p }));
+        }
+        root.querySelectorAll('input[name="pickerDepartment"]').forEach(function (r) { r.addEventListener('change', syncDepartment); });
+        root.querySelectorAll('input[name="positionId"]').forEach(function (r) { r.addEventListener('change', syncPosition); });
+        // after the page's own script has attached its summary listener
+        setTimeout(syncDepartment, 0);
+    })();
+</script>

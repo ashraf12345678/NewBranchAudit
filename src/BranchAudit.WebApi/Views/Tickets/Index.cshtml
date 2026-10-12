@@ -10,7 +10,9 @@
     // 2026-09-16: also show the branch column for every full-access role (OperationsManager/
     // MaintenanceManager/CEO now see every branch too, not just QualityManager — see
     // BranchAccessService.IsFullAccessRole).
-    var showBranchColumn = User.IsInRole("QualityManager") || User.IsInRole("OperationsManager") || User.IsInRole("MaintenanceManager") || User.IsInRole("CEO");
+    // 2026-10-09 (positions plan, phase 2): permission-based (was role names) — same result for the seeded positions.
+    var isBranchManagerUser = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ViewBranchHome)).Succeeded;
+    var showBranchColumn = !isBranchManagerUser;
     // 2026-09-15: resolve/validate split. BranchManager (Handler) can only resolve a ticket
     // (Open/Reopened → Resolved); QualityManager (Validator) can only approve/reject a Resolved
     // ticket (→ Closed/Reopened). Neither role can jump straight to Closed anymore.
@@ -21,11 +23,11 @@
     // validation rights (Policies.ValidateTickets); CEO (read-only) stays excluded.
     // 2026-10-06: MaintenanceManager no longer validates (security fix — Policies.ValidateTickets),
     // but keeps the actions column for the per-row «حل التذكرة» on its department's tickets.
-    var canValidate = User.IsInRole("QualityManager") || User.IsInRole("OperationsManager");
+    var canValidate = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ValidateTickets)).Succeeded;
     // 2026-10-06 (maintenance phase 2): stage 7 «تأكيد الاستلام» for the branch's own manager (POST re-checks).
-    var isBranchManagerUser = User.IsInRole("BranchManager");
-    var awaitingConfirmation = isBranchManagerUser ? Model.Tickets.Count(t => t.WorkOrderStage == WorkOrderStage.BranchConfirmation) : 0;
-    var showActionsColumn = User.IsInRole("BranchManager") || User.IsInRole("MaintenanceManager") || canValidate;
+    // 2026-10-10 (positions plan, phase 5): per row — anyone whose «فروعه» covers the branch (CanConfirmMaintenance).
+    var awaitingConfirmation = Model.Tickets.Count(t => t.CanConfirmMaintenance);
+    var showActionsColumn = isBranchManagerUser || canValidate || awaitingConfirmation > 0 || Model.Tickets.Any(t => t.CanResolve);
     var columnCount = 8 + (showBranchColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
     // 2026-09-16: dashboard stat-box deep links (?severity=High, ?openOnly=true) — see
     // TicketsController.Index.
@@ -97,9 +99,9 @@
             <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} تذكرة", Model.Tickets.Count]</span>
             @* 2026-10-07: QualityManager / OperationsManager open tickets for any branch (CreateTickets; the BranchManager
                keeps its home-page entry point). Server re-checks the policy. *@
-            @if (!User.IsInRole("BranchManager") && (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.CreateTickets)).Succeeded)
+            @if (!isBranchManagerUser && (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.CreateTickets)).Succeeded)
             {
-                <a asp-controller="Tickets" asp-action="Create" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition no-underline inline-flex items-center gap-1.5">
+                <a asp-controller="Tickets" asp-action="Create" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition no-underline inline-flex items-center gap-1.5">
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i> @L["تذكرة جديدة"]
                 </a>
             }
@@ -185,7 +187,7 @@
                         {
                             <td class="p-3.5">
                                 <div class="flex items-center gap-1.5">
-                                    @if (isBranchManagerUser && t.WorkOrderStage == WorkOrderStage.BranchConfirmation)
+                                    @if (t.CanConfirmMaintenance)
                                     {
                                         <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
                                            class="text-xs no-underline bg-[rgb(var(--rgb-info)/15%)] text-[rgb(var(--rgb-info-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-info)/40%)] whitespace-nowrap">@L["تأكيد الاستلام"]</a>

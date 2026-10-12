@@ -21,10 +21,11 @@ public interface INotificationService
     /// exam). Same rules as NotifyAsync: never throws.</summary>
     Task NotifyManyAsync(IReadOnlyCollection<(string UserId, string Message, int RelatedEntityId)> items, NotificationEntityType type, CancellationToken cancellationToken = default);
 
-    /// <summary>2026-10-09: the same notification to every user in <paramref name="role"/> (e.g. every
+    /// <summary>2026-10-09: the same notification to every user whose position holds <paramref name="permissionKey"/>
+    /// (a Domain.Permissions.PermissionCatalog key — positions plan phase 2; was "every user in a role") (e.g. every
     /// QualityManager when a «زيارة مجمّعة» result is stored), except <paramref name="excludeUserId"/>.
     /// Same rules as NotifyAsync: never throws.</summary>
-    Task NotifyRoleAsync(UserRole role, string message, NotificationEntityType type, int relatedEntityId, string? excludeUserId = null, CancellationToken cancellationToken = default);
+    Task NotifyPermissionHoldersAsync(string permissionKey, string message, NotificationEntityType type, int relatedEntityId, string? excludeUserId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Notifies the current Handler(s) of each ticket that it was assigned/routed to them — the

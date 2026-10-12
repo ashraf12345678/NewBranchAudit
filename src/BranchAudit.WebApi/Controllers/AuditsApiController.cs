@@ -17,7 +17,7 @@ namespace BranchAudit.WebApi.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/audits")]
-[Authorize(Roles = "Supervisor")]
+[Authorize(Policy = BranchAudit.WebApi.Authorization.Policies.SubmitVisits)] // 2026-10-09: was Roles = "Supervisor"
 public class AuditsApiController : ControllerBase
 {
     private readonly ISender _mediator;

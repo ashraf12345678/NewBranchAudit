@@ -81,7 +81,7 @@ public class BranchesController : Controller
         var manager = await _userManager.FindByIdAsync(managerUserId);
         var isValidManager = manager is not null
             && !manager.ManagedBranchId.HasValue
-            && await _userManager.IsInRoleAsync(manager, nameof(UserRole.BranchManager));
+            && await PermissionHolders.UserAsync(_context, _userManager, manager, Policies.ViewBranchHome);
 
         if (!isValidManager)
         {
@@ -156,7 +156,7 @@ public class BranchesController : Controller
         {
             newManager = await _userManager.FindByIdAsync(managerUserId);
             var isValidManager = newManager is not null
-                && await _userManager.IsInRoleAsync(newManager, nameof(UserRole.BranchManager))
+                && await PermissionHolders.UserAsync(_context, _userManager, newManager, Policies.ViewBranchHome)
                 && (!newManager.ManagedBranchId.HasValue || newManager.ManagedBranchId == branch.Id);
 
             if (!isValidManager)
@@ -249,7 +249,7 @@ public class BranchesController : Controller
     {
         var branches = await _context.Branches.Where(b => b.IsActive).OrderBy(b => b.Name).ToListAsync();
 
-        var branchManagers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
+        var branchManagers = await PermissionHolders.UsersAsync(_context, _userManager, Policies.ViewBranchHome);
         var managerNameByBranchId = branchManagers
             .Where(u => u.ManagedBranchId.HasValue)
             .GroupBy(u => u.ManagedBranchId!.Value)
@@ -278,7 +278,7 @@ public class BranchesController : Controller
 
     private async Task<BranchEditViewModel> LoadBranchEditViewModelAsync(Branch branch)
     {
-        var branchManagers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
+        var branchManagers = await PermissionHolders.UsersAsync(_context, _userManager, Policies.ViewBranchHome);
         var currentManager = branchManagers.FirstOrDefault(u => u.ManagedBranchId == branch.Id);
 
         return new BranchEditViewModel

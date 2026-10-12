@@ -23,7 +23,8 @@ public static class SentTasksQuery
     {
         var tasks = await context.WorkTasks.AsNoTracking()
             .Include(t => t.Branch)
-            .Where(t => t.CreatedByUserId == creatorUserId)
+            // 2026-10-12: personal tasks (sent to yourself) and archived copies are not "sent" tasks.
+            .Where(t => t.CreatedByUserId == creatorUserId && t.AssignedToUserId != creatorUserId && !t.IsArchived)
             .ToListAsync(cancellationToken);
 
         var assigneeIds = tasks.Select(t => t.AssignedToUserId).Distinct().ToList();

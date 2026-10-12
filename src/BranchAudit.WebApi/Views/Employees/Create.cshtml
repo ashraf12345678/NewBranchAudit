@@ -6,7 +6,6 @@
 
     var input = Model.CreateInput;
     var isTempMode = input?.AccessMode == EmployeeAccessMode.TempPassword;
-    var selectedRole = string.IsNullOrEmpty(input?.Role) ? "Supervisor" : input!.Role; // the old dropdown defaulted to the first role
 
     const string fieldClass = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl ps-10 pe-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] placeholder:text-[rgb(var(--rgb-text-faint))] focus:outline-none focus:border-[rgb(var(--rgb-accent))] focus:ring-2 focus:ring-[rgb(var(--rgb-accent)/20%)]";
     const string labelClass = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
@@ -63,7 +62,7 @@
         @* 1 — basic info *@
         <section class="@sectionClass">
             <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
-                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold flex items-center justify-center">1</span>
+                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold flex items-center justify-center">1</span>
                 <div>
                     <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["البيانات الأساسية"]</h2>
                     <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["البريد الإلكتروني هو اسم الدخول، ومش بيتكرر بين موظفين."]</p>
@@ -98,13 +97,13 @@
             </div>
         </section>
 
-        @* 2 + 3 — department, then only that department's roles (shared partial, 2026-10-09). *@
-        <partial name="_DepartmentRolePicker" model="new DepartmentRolePickerModel(Model.DepartmentGroups, selectedRole, 2)" />
+        @* 2 + 3 — department, then only that department's POSITIONS (2026-10-09, positions plan phase 3). *@
+        <partial name="_PositionPicker" model="Model.PositionPicker" />
 
         @* 4 — first sign-in (2026-10-02 logic unchanged: invite link by default, or a temporary password) *@
         <section class="@sectionClass">
             <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
-                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold flex items-center justify-center">4</span>
+                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold flex items-center justify-center">4</span>
                 <div>
                     <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["طريقة الدخول"]</h2>
                     <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["مفيش إيميل بيتبعت — بعد الحفظ هيظهرلك الرابط أو كلمة السر تنسخها أو تبعتها واتساب."]</p>
@@ -153,11 +152,18 @@
             </div>
         </div>
         <dl class="text-xs divide-y divide-[rgb(var(--rgb-border))] border-y border-[rgb(var(--rgb-border))]">
-            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الدور"]</dt><dd id="pv-role" class="font-bold text-[rgb(var(--rgb-text-heading))] text-end">—</dd></div>
+            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["المسمى الوظيفي"]</dt><dd id="pv-role" class="font-bold text-[rgb(var(--rgb-text-heading))] text-end">—</dd></div>
+            <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["يتبع"]</dt><dd id="pv-reports" class="text-[rgb(var(--rgb-text-secondary))] text-end">—</dd></div>
             <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))] shrink-0">@L["القسم"]</dt><dd id="pv-dept" class="text-[rgb(var(--rgb-text-secondary))] text-end">—</dd></div>
             <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الهاتف"]</dt><dd id="pv-phone" class="text-[rgb(var(--rgb-text-secondary))]" dir="ltr">—</dd></div>
             <div class="flex justify-between gap-3 py-2.5"><dt class="text-[rgb(var(--rgb-text-muted))]">@L["الدخول"]</dt><dd id="pv-access" class="text-[rgb(var(--rgb-text-secondary))] text-end">—</dd></div>
         </dl>
+        <div class="space-y-1.5">
+            <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))]">@L["هيقدر يعمل"]</div>
+            <ul id="pv-perms" class="text-xs text-[rgb(var(--rgb-text-secondary))] space-y-1.5"></ul>
+            <p id="pv-perms-empty" class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["اختار المسمى الوظيفي."]</p>
+            <a asp-controller="Permissions" asp-action="Index" class="inline-block text-[11px] font-bold text-[rgb(var(--rgb-accent-text))] no-underline">@L["تعديل صلاحيات المسمى"]</a>
+        </div>
         <div class="space-y-1.5">
             <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))]">@L["بعد الحفظ"]</div>
             <ul class="text-[11px] text-[rgb(var(--rgb-text-muted))] space-y-1 list-disc ps-4">
@@ -167,7 +173,7 @@
             </ul>
         </div>
         <div class="flex flex-col gap-2 pt-1">
-            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
                 <i data-lucide="user-plus" class="w-4 h-4"></i> <span data-submit-label>@L["إضافة الموظف"]</span>
             </button>
             <a asp-controller="Employees" asp-action="Index" class="w-full text-center text-xs font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-primary))] hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">@L["إلغاء"]</a>
@@ -196,10 +202,28 @@
             $('pv-next-temp').hidden = !temp;
         }
 
-        // Department → role picker (_DepartmentRolePicker) tells us what's selected.
-        form.addEventListener('rolepicker:change', function (e) {
-            $('pv-role').textContent = e.detail.roleLabel || '—';
-            $('pv-dept').textContent = e.detail.groupName || '—';
+
+        // 2026-10-09 (positions plan, phase 3): the position picker (_PositionPicker) reports the chosen position —
+        // name, department, «يتبع» and what it will be able to do (permission + scope).
+        form.addEventListener('positionpicker:change', function (e) {
+            var p = e.detail;
+            $('pv-role').textContent = p ? p.name : '—';
+            $('pv-dept').textContent = p ? (p.deptName || '—') : '—';
+            $('pv-reports').textContent = p && p.reportsTo ? p.reportsTo : '—';
+            var list = $('pv-perms');
+            list.innerHTML = '';
+            (p ? p.permissions : []).forEach(function (x) {
+                var li = document.createElement('li');
+                li.className = 'flex items-center justify-between gap-2';
+                var label = document.createElement('span');
+                label.textContent = x.label;
+                var pill = document.createElement('span');
+                pill.className = 'shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-accent)/14%)] text-[rgb(var(--rgb-accent-text))]';
+                pill.textContent = x.scope;
+                li.appendChild(label); li.appendChild(pill);
+                list.appendChild(li);
+            });
+            $('pv-perms-empty').hidden = !!(p && p.permissions.length);
         });
 
         function initials(name) {

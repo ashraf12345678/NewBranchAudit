@@ -47,11 +47,11 @@
                 {
                     var item = Model.ActionItems[i];
                     if (i > 0) { <span aria-hidden="true"> · </span> }
-                    <a href="@item.Url" class="no-underline font-bold hover:underline" style="color: @(item.Tone == "--rgb-danger" ? "rgb(252 165 165)" : "rgb(251 191 36)")">@item.Text</a>
+                    <a href="@item.Url" class="no-underline font-bold hover:underline" style="color: rgb(var(@(item.Tone == "--rgb-danger" ? "--rgb-delta-down-text" : "--rgb-hero-accent")))">@item.Text</a>
                 }
                 @if (Model.ActionItems.Count > ShownActions)
                 {
-                    <span aria-hidden="true"> · </span><a asp-controller="WorkOrders" asp-action="Index" class="no-underline text-white hover:underline whitespace-nowrap">@L["+{0}", Model.ActionItems.Count - ShownActions]</a>
+                    <span aria-hidden="true"> · </span><a asp-controller="WorkOrders" asp-action="Index" class="no-underline text-[rgb(var(--rgb-hero-text))] hover:underline whitespace-nowrap">@L["+{0}", Model.ActionItems.Count - ShownActions]</a>
                 }
             </p>
         }
@@ -161,7 +161,7 @@
         }
         else
         {
-            <p class="mt-2 text-xs">@L["تواصل مع مدير الجودة لضبط الأقسام."]</p>
+            <p class="mt-2 text-xs">@L["تواصل مع مسؤول النظام لضبط الأقسام."]</p>
         }
     </div>
 }
@@ -342,7 +342,7 @@
                                   onsubmit="return confirm(@Json.Serialize(L["اعتماد الفاتورة دي؟"].Value));">
                                 <input type="hidden" name="invoiceId" value="@pi.InvoiceId" />
                                 <input type="hidden" name="returnUrl" value="@returnUrl" />
-                                <button type="submit" class="text-xs font-bold bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white px-3 py-2 rounded-lg">@L["اعتماد"]</button>
+                                <button type="submit" class="text-xs font-bold bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] px-3 py-2 rounded-lg">@L["اعتماد"]</button>
                             </form>
                         }
                         else

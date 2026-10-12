@@ -57,9 +57,11 @@ public static class Policies
     /// (see Program.cs's adminAreaRoles) — SystemAdmin's whole job is the 5 admin-area
     /// resources this and the other Manage* policies below gate.
     /// </summary>
+    /// <remarks>2026-10-09 (positions plan, phase 0): SystemAdmin ONLY (incl. branch-manager assignment) — QualityManager/OperationsManager lost it.</remarks>
     public const string ManageBranches = nameof(ManageBranches);
 
     /// <summary>Create supervisors and manage their branch assignments. 2026-09-19: fullAdminRoles + SystemAdmin (adminAreaRoles).</summary>
+    /// <remarks>2026-10-09 (positions plan, phase 0): SystemAdmin ONLY — QualityManager/OperationsManager lost it.</remarks>
     public const string ManageSupervisors = nameof(ManageSupervisors);
 
     /// <summary>
@@ -68,10 +70,19 @@ public static class Policies
     /// than ManageSupervisors, which only ever covers Supervisor-role users and their branch
     /// assignments. 2026-09-19: registered against fullAdminRoles + SystemAdmin (adminAreaRoles).
     /// </summary>
+    /// <remarks>2026-10-09 (positions plan, phase 0): SystemAdmin ONLY — QualityManager/OperationsManager lost it.</remarks>
     public const string ManageEmployees = nameof(ManageEmployees);
 
     /// <summary>Manage audit templates, categories, questions and ticket types. 2026-09-19: fullAdminRoles + SystemAdmin (adminAreaRoles).</summary>
+    /// <remarks>2026-10-09: no longer gates TicketTypes (see ManageTicketTypes); still adminAreaRoles (QM keeps templates + questions).</remarks>
     public const string ManageTemplates = nameof(ManageTemplates);
+
+    /// <summary>
+    /// 2026-10-09 (positions plan, phase 0): ticket types (incl. «نوع صيانة», TicketType.IsMaintenance) —
+    /// split out of ManageTemplates so QualityManager keeps templates/questions while ticket types become
+    /// SystemAdmin ONLY. Gates TicketTypesController.
+    /// </summary>
+    public const string ManageTicketTypes = nameof(ManageTicketTypes);
 
     /// <summary>
     /// Create/manage departments (teams tickets can be routed to) and set their manager.
@@ -79,6 +90,7 @@ public static class Policies
     /// include SystemAdmin (adminAreaRoles) — Departments is one of SystemAdmin's 5 scoped
     /// admin-area resources.
     /// </summary>
+    /// <remarks>2026-10-09 (positions plan, phase 0): SystemAdmin ONLY — QualityManager/OperationsManager lost it.</remarks>
     public const string ManageDepartments = nameof(ManageDepartments);
 
     /// <summary>
@@ -221,4 +233,21 @@ public static class Policies
     /// audit reports); scheduling/cancelling a group is ManageVisits (same as a single visit). Never SystemAdmin.
     /// </summary>
     public const string DecideVisitGroups = nameof(DecideVisitGroups);
+
+    /// <summary>2026-10-09 (positions plan, phase 2): the branch-manager home + every "acts as a branch manager"
+    /// rule (own-branch tickets, no branch picker, branch-manager lists). Seeded on «مدير فرع».</summary>
+    public const string ViewBranchHome = nameof(ViewBranchHome);
+
+    /// <summary>2026-10-09 (phase 2): Dashboard/Index renders the Quality dashboard (+ QualityPart). Seeded on «مدير الجودة».</summary>
+    public const string ViewQualityDashboard = nameof(ViewQualityDashboard);
+
+    /// <summary>2026-10-09 (phase 2): Dashboard/Index renders the Operations home. Seeded on «مدير التشغيل».</summary>
+    public const string ViewOperationsDashboard = nameof(ViewOperationsDashboard);
+
+    /// <summary>
+    /// 2026-10-09 (positions plan, phase 3): positions («المسميات»), the permission matrix («مصفوفة الصلاحيات») and
+    /// the hierarchy («الهيكل التنظيمي») — PositionsController + PermissionsController. SystemAdmin ONLY, fixed in code
+    /// (decision 6), never in the matrix.
+    /// </summary>
+    public const string ManagePositions = nameof(ManagePositions);
 }

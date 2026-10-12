@@ -47,7 +47,7 @@ public class NotificationsController : Controller
         // 2026-10-07: a ticket notification for the MaintenanceManager (no ticket pages anymore — including
         // notifications stored before it lost them) opens the ticket's work order instead. Other roles: unchanged.
         if (notification.RelatedEntityType == NotificationEntityType.Ticket
-            && User.IsInRole(nameof(UserRole.MaintenanceManager))
+            && (await _authorization.AuthorizeAsync(User, Policies.ViewMaintenance)).Succeeded // 2026-10-09: was the MaintenanceManager role
             && !(await _authorization.AuthorizeAsync(User, Policies.ViewTickets)).Succeeded)
         {
             var workOrderId = await _context.WorkOrders
@@ -58,7 +58,7 @@ public class NotificationsController : Controller
                 return Redirect(EntityLinks.For(Url, NotificationEntityType.WorkOrder, woId));
 
             TempData["ToastError"] = UiText.T("التذكرة دي مالهاش أمر عمل، ومش متاحة لك.");
-            var (action, controller) = RoleLandingPage.For(User.IsInRole);
+            var (action, controller) = await LandingPage.ForAsync(User, _authorization);
             return RedirectToAction(action, controller);
         }
 

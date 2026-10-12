@@ -54,7 +54,7 @@
         <div class="flex flex-wrap items-center gap-2">
             @* «نسخ الرابط» copies the link; «نسخ» (temporary password) copies the whole ready message (login link + email + password). *@
             <button type="button" data-copy="@(isTemp ? Model.Message : Model.Link)"
-                    class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2.5 rounded-xl transition">
+                    class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2.5 rounded-xl transition">
                 <i data-lucide="copy" class="w-4 h-4"></i> @(isTemp ? L["نسخ"] : L["نسخ الرابط"])
             </button>
             @if (Model.WhatsAppUrl is not null)

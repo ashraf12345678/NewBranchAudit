@@ -577,10 +577,9 @@ public class WorkOrdersController : Controller
 
         if ((await _workOrders.ActiveBranchManagerIdsAsync(workOrder.Ticket.BranchId)).Count == 0)
         {
-            await _workOrders.NotifyRolesAsync(workOrder,
-                $"أمر عمل #{workOrder.TicketId} جاهز لتأكيد الفرع، لكن الفرع مالوش مدير فرع نشط — عيّن مدير فرع.",
-                UserRole.OperationsManager, UserRole.QualityManager);
-            return Back(id, UiText.T("الفرع ده مالوش مدير فرع نشط، فمحدش يقدر يأكد الاستلام. تم تنبيه مدير التشغيل ومدير الجودة لتعيين مدير."));
+            await _workOrders.NotifyRoutedAsync(workOrder,
+                $"أمر عمل #{workOrder.TicketId} جاهز لتأكيد الفرع، لكن الفرع مالوش مدير فرع نشط — عيّن مدير فرع.", Policies.ValidateTickets); // 2026-10-10: routed up the hierarchy // 2026-10-09: was Ops + QM roles (same people)
+            return Back(id, UiText.T("محدش مسؤول عن الفرع ده يقدر يأكد الاستلام. تم تنبيه المسؤول الأعلى لتعيين مسؤول."));
         }
 
         workOrder.SubmittedToBranchAt = DateTime.UtcNow;
@@ -718,8 +717,9 @@ public class WorkOrdersController : Controller
         // 2026-10-07: «البلاغ» role = the ticket creator's own role (a backfilled work order's first log is the
         // QM/Ops who ran the backfill, not the reporter); the creation log is only the fallback.
         var reporter = string.IsNullOrEmpty(w.Ticket.CreatedById) ? null : await _userManager.FindByIdAsync(w.Ticket.CreatedById);
-        var reporterRoleName = reporter is null ? null : (await _userManager.GetRolesAsync(reporter)).FirstOrDefault();
-        reporterRoleName ??= reporterLog?.ActorRole;
+        // 2026-10-09 (positions plan, phase 2): the reporter's position name (stored ActorRole only as fallback).
+        var reporterLabel = reporter is null ? null : await PositionLabels.ForUserAsync(_context, _userManager, reporter);
+        reporterLabel ??= string.IsNullOrEmpty(reporterLog?.ActorRole) ? null : MaintenanceText.RoleLabel(reporterLog!.ActorRole);
 
         var vm = new WorkOrderDetailsViewModel
         {
@@ -754,7 +754,7 @@ public class WorkOrdersController : Controller
             AssetLabel = w.Asset is null ? null : $"{w.Asset.Code} · {w.Asset.Name}",
             ExecutorName = w.ExecutorSupplier?.Name,
             ReporterName = NameOf(w.Ticket.CreatedById),
-            ReporterRole = string.IsNullOrEmpty(reporterRoleName) ? null : MaintenanceText.RoleLabel(reporterRoleName),
+            ReporterRole = reporterLabel,
             AssessmentNotes = w.AssessmentNotes,
             NoCost = w.NoCost,
             NoCostReason = w.NoCostReason,

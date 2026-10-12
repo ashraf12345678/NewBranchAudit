@@ -1,4 +1,7 @@
 @model QuestionsViewModel
+@using BranchAudit.WebApi.Authorization
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
 @{
     ViewData["Title"] = L["إدارة الأسئلة"].Value;
 }
@@ -46,20 +49,24 @@
         <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
                class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
         <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer" title="@L["لو اتشال، تدقيقات القالب ده بتظهر عادي لكن ما بتدخلش في أي سكور أو متوسط أو ترتيب فروع."]">
-            <input type="checkbox" name="includeInScoring" value="true" checked class="accent-emerald-500 w-4 h-4" />
+            <input type="checkbox" name="includeInScoring" value="true" checked class="w-4 h-4" />
             <input type="hidden" name="includeInScoring" value="false" />
             @L["يُحتسب في سكور الفرع والمؤشرات"]
         </label>
-        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة قالب"]</button>
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة قالب"]</button>
     </form>
 </div>
 
 @* 2026-10-02: أنواع التذاكر اتنقلت لصفحتها (TicketTypesController) — هنا رابط بس. *@
+@* 2026-10-09: ticket types are SystemAdmin only (ManageTicketTypes) — the link shows only to those who can open it. *@
+@if ((await AuthorizationService.AuthorizeAsync(User, Policies.ManageTicketTypes)).Succeeded)
+{
 <div class="flex justify-end">
     <a asp-controller="TicketTypes" asp-action="Index" class="text-xs text-[rgb(var(--rgb-accent-text))] no-underline font-bold flex items-center gap-1">
         <i data-lucide="tags" class="w-3.5 h-3.5"></i> @L["إدارة أنواع التذاكر"]
     </a>
 </div>
+}
 
 <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5 space-y-4">
     <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["إضافة تصنيف جديد"]</h3>
@@ -69,7 +76,7 @@
                class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
         <input type="text" name="nameEn" dir="ltr" maxlength="200" placeholder="@L["الاسم بالإنجليزية (اختياري)"]"
                class="flex-1 min-w-[200px] bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]" />
-        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة تصنيف"]</button>
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة تصنيف"]</button>
     </form>
 </div>
 
@@ -121,7 +128,7 @@
                                 }
                                 else
                                 {
-                                    <span class="badge-status status-resolved">@L["نعم/لا"]</span>
+                                    <span class="badge-status status-resolved">@L["مطابق/غير مطابق"]</span>
                                 }
                             </td>
                             <td class="p-3.5 font-mono">
@@ -152,7 +159,7 @@
                                     <span class="text-[rgb(var(--rgb-text-subtle))]">-</span>
                                 }
                             </td>
-                            <td class="p-3.5">@(q.IsTicketTrigger ? L["نعم - "] + q.TicketTypeName : L["لا"])</td>
+                            <td class="p-3.5">@(q.IsTicketTrigger ? L["نعم - "] + q.TicketTypeName : q.IsTaskTrigger ? L["مهمة لمدير الفرع"] : L["لا"])</td>
                             <td class="p-3.5">@(q.RequiresPhotoOnNegative ? L["نعم"] : L["لا"])</td>
                             <td class="p-3.5">
                                 <div class="flex items-center gap-3">
@@ -202,10 +209,11 @@
                     <option value="High">@L["عالية"]</option>
                 </select>
                 <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                    <input type="checkbox" name="requiresPhotoOnNegative" value="true" class="accent-emerald-500 w-4 h-4" /> @L["صورة إجبارية عند وجود مشكلة"]
+                    <input type="checkbox" name="requiresPhotoOnNegative" value="true" class="w-4 h-4" /> @L["صورة إجبارية عند وجود مشكلة"]
                 </label>
                 <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                    <input type="checkbox" name="isTicketTrigger" value="true" class="accent-emerald-500 w-4 h-4" /> @L["يفتح تذكرة لو فيه مشكلة"]
+                    <input type="checkbox" name="isTicketTrigger" value="true" class="w-4 h-4"
+                           onchange="if (this.checked) this.form.querySelector('[name=isTaskTrigger]').checked = false" /> @L["يفتح تذكرة لو فيه مشكلة"]
                 </label>
                 <select name="defaultTicketTypeId"
                         class="w-48 bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]">
@@ -215,10 +223,15 @@
                         <option value="@tt.Id">@UiLanguage.Pick(tt.Name, tt.NameEn)</option>
                     }
                 </select>
+                @* 2026-10-10: بديل التذكرة — «غير مطابق» بيفتح مهمة لمدير الفرع (واحد من الاتنين بس). *@
+                <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                    <input type="checkbox" name="isTaskTrigger" value="true" class="w-4 h-4"
+                           onchange="if (this.checked) this.form.querySelector('[name=isTicketTrigger]').checked = false" /> @L["يفتح مهمة لمدير الفرع لو فيه مشكلة"]
+                </label>
             </div>
             <div class="flex flex-wrap gap-2 items-center pt-2 border-t border-[rgb(var(--rgb-border))]">
                 <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                    <input type="checkbox" name="isCountQuestion" value="true" class="accent-emerald-500 w-4 h-4 count-toggle"
+                    <input type="checkbox" name="isCountQuestion" value="true" class="w-4 h-4 count-toggle"
                            onchange="var isChecked = this.checked; this.closest('form').querySelectorAll('.count-fields').forEach(function (el) { el.classList.toggle('hidden', !isChecked); })" />
                     @L["هل هذا السؤال من نوع عدّاد (Count)؟"]
                 </label>
@@ -230,7 +243,7 @@
                     <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["بيخصم من السكور: العدد 1 = \"الوزن\"، ومن 2 = العدد × الخصم لكل وحدة (لحد الحد الأقصى). لازم الخصم لكل وحدة × 2 ≥ الوزن، والوزن ≤ الحد الأقصى."]</span>
                 </div>
             </div>
-            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة سؤال"]</button>
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold px-4 py-2.5 rounded-xl transition">@L["إضافة سؤال"]</button>
         </form>
     </div>
 }

@@ -26,5 +26,9 @@ public enum NotificationEntityType
     MaintenanceReport = 5,
 
     /// <summary>2026-10-09: «زيارة مجمّعة» — RelatedEntityId = VisitGroup.Id (VisitGroups/Details).</summary>
-    VisitGroup = 6
+    VisitGroup = 6,
+
+    /// <summary>2026-10-10 (positions plan, phase 4): an escalated missed visit, for a manager — opens the admin
+    /// «تفاصيل الزيارة» (Visits/Info) instead of the supervisor's own Visits/Details. RelatedEntityId = Visit.Id.</summary>
+    VisitInfo = 7
 }

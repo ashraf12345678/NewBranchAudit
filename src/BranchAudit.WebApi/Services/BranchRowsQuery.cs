@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using BranchAudit.Application.Audits;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.WebApi.Localization;
@@ -31,7 +32,7 @@ public static class BranchRowsQuery
             .ToListAsync(cancellationToken);
 
         // مدير كل فرع، لو موجود: مستخدمين بدور BranchManager مربوطين بالفرع عن طريق ManagedBranchId
-        var branchManagers = await userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
+        var branchManagers = await PermissionHolders.UsersAsync(context, userManager, Policies.ViewBranchHome, cancellationToken);
         var managerByBranchId = branchManagers
             .Where(u => u.ManagedBranchId.HasValue)
             .GroupBy(u => u.ManagedBranchId!.Value)
@@ -53,7 +54,7 @@ public static class BranchRowsQuery
 
         // مهام الفروع اللي لسه متنفذتش (نسخ "فرع معين" و"كل الفروع" — الاتنين عليهم BranchId).
         var openTasksByBranch = await context.WorkTasks
-            .Where(t => t.BranchId != null && t.Status != WorkTaskStatus.Done)
+            .Where(t => t.BranchId != null && t.Status != WorkTaskStatus.Done && !t.IsArchived)
             .GroupBy(t => t.BranchId!.Value)
             .Select(g => new { BranchId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.BranchId, x => x.Count, cancellationToken);

@@ -80,7 +80,7 @@
             <partial name="_KpiCard" model='new KpiCardModel("overdue", L["متجاوزة المهلة"].Value, "clock-alert",
                 "bg-[rgb(var(--rgb-danger)/12%)] text-[rgb(var(--rgb-danger-text))]",
                 L["تذاكر عدّى تاريخ استحقاقها | ولسه ما اتقفلتش. | تاريخ الاستحقاق بيتحدد في التذاكر اليدوية بس."].Value,
-                overdueFront(null), openTicketsUrl)' />
+                overdueFront(null), openTicketsUrl, Danger: Model.OverdueHighSeverity > 0)' />
 
             <partial name="_KpiCard" model='new KpiCardModel("resolution", L["متوسط زمن الحل"].Value, "check",
                 "bg-[rgb(var(--rgb-success)/14%)] text-[rgb(var(--rgb-success))]",

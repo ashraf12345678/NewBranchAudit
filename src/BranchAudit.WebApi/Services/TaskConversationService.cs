@@ -76,8 +76,11 @@ public class TaskConversationService : ITaskConversationService
         var copies = await _context.WorkTasks.AsNoTracking()
             .Where(t => t.BatchId == batchId)
             .OrderBy(t => t.Id)
-            .Select(t => new { t.Id, t.AssignedToUserId, t.CreatedByUserId, BranchName = t.Branch != null ? (UiLanguage.IsEnglish && t.Branch.NameEn != null ? t.Branch.NameEn : t.Branch.Name) : null })
+            .Select(t => new { t.Id, t.AssignedToUserId, t.CreatedByUserId, t.IsArchived, BranchName = t.Branch != null ? (UiLanguage.IsEnglish && t.Branch.NameEn != null ? t.Branch.NameEn : t.Branch.Name) : null })
             .ToListAsync();
+        // 2026-10-12: people taken off a task (their copy archived) leave the conversation — unless the whole task is archived.
+        if (copies.Any(c => !c.IsArchived))
+            copies = copies.Where(c => !c.IsArchived).ToList();
 
         var result = new Dictionary<string, TaskParticipant>();
         foreach (var c in copies)
@@ -100,7 +103,18 @@ public class TaskConversationService : ITaskConversationService
             .ToListAsync();
         var participants = await GetParticipantsAsync(batchId);
         var names = await NamesAsync(comments.Select(c => c.AuthorUserId));
-        return comments.Select(c => ToViewModel(c, viewerId, participants, names)).ToList();
+        // 2026-10-12: images/files sent with a comment (TaskAttachment.CommentId).
+        var files = (await _context.TaskAttachments.AsNoTracking()
+                .Where(a => a.BatchId == batchId && a.IsActive && a.CommentId != null)
+                .OrderBy(a => a.Id)
+                .ToListAsync())
+            .ToLookup(a => a.CommentId!.Value);
+        return comments.Select(c =>
+        {
+            var vm = ToViewModel(c, viewerId, participants, names);
+            vm.Attachments = files[c.Id].Select(a => TaskBoardService.ToAttachmentViewModel(a, false)).ToList();
+            return vm;
+        }).ToList();
     }
 
     public async Task BroadcastAsync(TaskComment comment)
@@ -109,6 +123,10 @@ public class TaskConversationService : ITaskConversationService
         var names = await NamesAsync(new[] { comment.AuthorUserId });
         // "IsMine" differs per viewer, so the client decides it from AuthorUserId.
         var vm = ToViewModel(comment, viewerId: string.Empty, participants, names);
+        var files = await _context.TaskAttachments.AsNoTracking()
+            .Where(a => a.CommentId == comment.Id && a.IsActive)
+            .OrderBy(a => a.Id)
+            .ToListAsync();
         await _hub.Clients.Group(ITaskConversationService.GroupName(comment.BatchId)).SendAsync("commentAdded", new
         {
             id = comment.Id,
@@ -118,7 +136,10 @@ public class TaskConversationService : ITaskConversationService
             body = vm.Body,
             isSystem = vm.IsSystem,
             timeAgo = vm.TimeAgo,
-            createdAtText = vm.CreatedAtText
+            createdAtText = vm.CreatedAtText,
+            // 2026-10-12: the client builds the URLs (Tasks/AttachmentDownload/{id}) — same markup as _TaskComments.
+            attachments = files.Select(a => TaskBoardService.ToAttachmentViewModel(a, false))
+                .Select(a => new { id = a.Id, fileName = a.FileName, isImage = a.IsImage, kind = a.Kind, sizeText = a.SizeText })
         });
     }
 

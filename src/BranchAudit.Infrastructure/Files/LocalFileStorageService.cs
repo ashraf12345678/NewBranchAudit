@@ -51,4 +51,33 @@ public class LocalFileStorageService : IFileStorageService
             return Task.FromResult(false);
         }
     }
+
+    // 2026-10-12: private files (task attachments) — App_Data is never served as static content.
+    private const string PrivateRoot = "App_Data/uploads";
+
+    public async Task<string> SavePrivateAsync(Stream fileStream, string fileName, string folder, CancellationToken cancellationToken = default)
+    {
+        if (!IsSafeSegment(folder))
+            throw new ArgumentException("Invalid storage folder.", nameof(folder));
+
+        var safeFileName = $"{Guid.NewGuid():N}{Path.GetExtension(fileName).ToLowerInvariant()}";
+        var folderPath = Path.Combine(_env.ContentRootPath, PrivateRoot, folder);
+        Directory.CreateDirectory(folderPath);
+
+        await using var output = File.Create(Path.Combine(folderPath, safeFileName));
+        await fileStream.CopyToAsync(output, cancellationToken);
+        return $"{folder}/{safeFileName}";
+    }
+
+    public string? GetPrivateFilePath(string key)
+    {
+        var parts = (key ?? string.Empty).Split('/');
+        if (parts.Length != 2 || !IsSafeSegment(parts[0]) || !IsSafeSegment(parts[1]))
+            return null;
+        var fullPath = Path.Combine(_env.ContentRootPath, PrivateRoot, parts[0], parts[1]);
+        return File.Exists(fullPath) ? fullPath : null;
+    }
+
+    private static bool IsSafeSegment(string segment) =>
+        !string.IsNullOrWhiteSpace(segment) && segment == Path.GetFileName(segment) && !segment.Contains("..");
 }

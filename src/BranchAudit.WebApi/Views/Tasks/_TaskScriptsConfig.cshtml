@@ -1,0 +1,118 @@
+@* 2026-10-12: Trello board — what the task scripts need (URLs, the antiforgery token, localized strings), shared by
+   Tasks/Index (board + details window) and Tasks/Details (full page). Every POST from the scripts sends the token in
+   the RequestVerificationToken header ([ValidateAntiForgeryToken] on every action). Strings go through L[...]. *@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    string U(string action) => Url.Action(action, "Tasks")!;
+    var strings = new Dictionary<string, string>
+    {
+        ["error"] = L["حصل خطأ، جرّب تاني."].Value,
+        ["save"] = L["حفظ"].Value,
+        ["cancel"] = L["إلغاء"].Value,
+        ["close"] = L["إغلاق"].Value,
+        ["titlePh"] = L["عنوان المهمة…"].Value,
+        ["addTask"] = L["إضافة مهمة"].Value,
+        ["enterHint"] = L["Enter للحفظ"].Value,
+        ["assignTo"] = L["عيّن لـ"].Value,
+        ["due"] = L["موعد"].Value,
+        ["label"] = L["وسم"].Value,
+        ["attach"] = L["مرفق"].Value,
+        ["labels"] = L["الوسوم"].Value,
+        ["newLabel"] = L["وسم جديد"].Value,
+        ["labelName"] = L["اسم الوسم"].Value,
+        ["create"] = L["إنشاء"].Value,
+        ["dueTitle"] = L["الموعد"].Value,
+        ["removeDue"] = L["إزالة الموعد"].Value,
+        ["urgent"] = L["عاجلة"].Value,
+        ["assigneeTitle"] = L["المسؤول"].Value,
+        ["assigneesTitle"] = L["المسؤولين"].Value,
+        ["assigneesHint"] = L["تقدر تختار أكتر من حد — كل واحد بياخد نسخة ينفذها بنفسه."].Value,
+        ["pickOne"] = L["اختار شخص واحد على الأقل."].Value,
+        ["sentTo"] = L["اتبعتت لـ {0} شخص."].Value,
+        ["me"] = L["أنا"].Value,
+        ["coverTitle"] = L["الغلاف"].Value,
+        ["autoCover"] = L["تلقائي (أول صورة)"].Value,
+        ["noImages"] = L["مفيش صور في مرفقات المهمة لسه."].Value,
+        ["moveTitle"] = L["نقل المهمة"].Value,
+        ["board"] = L["اللوحة"].Value,
+        ["column"] = L["العمود"].Value,
+        ["order"] = L["الترتيب"].Value,
+        ["move"] = L["نقل"].Value,
+        ["open"] = L["فتح المهمة"].Value,
+        ["changeLabels"] = L["تغيير الوسوم"].Value,
+        ["changeAssignee"] = L["تغيير المسؤول"].Value,
+        ["changeCover"] = L["تغيير الغلاف"].Value,
+        ["changeDue"] = L["تغيير الموعد"].Value,
+        ["copy"] = L["نسخ"].Value,
+        ["archive"] = L["أرشفة"].Value,
+        ["restore"] = L["استرجاع"].Value,
+        ["confirmArchive"] = L["أرشفة المهمة؟"].Value,
+        ["confirmArchiveDone"] = L["أرشفة كل المنجز؟"].Value,
+        ["confirmClear"] = L["حذف كل البنود؟"].Value,
+        ["confirmRemoveFile"] = L["شيل الملف؟"].Value,
+        ["yes"] = L["أيوه"].Value,
+        ["no"] = L["لا"].Value,
+        ["archived"] = L["اتأرشفت المهمة."].Value,
+        ["restored"] = L["اترجعت المهمة."].Value,
+        ["copied"] = L["اتعملت نسخة في «جديدة»."].Value,
+        ["created"] = L["اتضافت المهمة."].Value,
+        ["uploading"] = L["جاري الرفع…"].Value,
+        ["tooBig"] = L["«{0}»: أكبر من 10 م.ب."].Value,
+        ["badType"] = L["«{0}»: نوع الملف مش مسموح (صور، PDF، Word، Excel بس)."].Value,
+        ["tooMany"] = L["أقصى عدد {0} ملفات في المرة.", TaskAttachmentService.MaxFiles].Value,
+        ["openCount"] = L["{0} مفتوحة"].Value,
+        ["overdueCount"] = L["{0} متأخرة"].Value,
+        ["notYours"] = L["الحالة بيغيّرها المستلم"].Value,
+        ["image"] = L["صورة"].Value,
+        ["file"] = L["ملف"].Value,
+        ["download"] = L["تحميل"].Value,
+        ["itemPh"] = L["بند جديد… (Enter للإضافة)"].Value
+    };
+    var config = new
+    {
+        token = Antiforgery.GetAndStoreTokens(Context).RequestToken,
+        userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+        urls = new
+        {
+            card = U("Card"),
+            cardData = U("CardData"),
+            tile = U("Tile"),
+            list = U("List"),
+            move = U("Move"),
+            quickCreate = U("QuickCreate"),
+            quickUpdate = U("QuickUpdate"),
+            archive = U("Archive"),
+            archiveDone = U("ArchiveDone"),
+            copy = U("Copy"),
+            checklistAdd = U("ChecklistAdd"),
+            checklistToggle = U("ChecklistToggle"),
+            checklistRename = U("ChecklistRename"),
+            checklistRemove = U("ChecklistRemove"),
+            checklistClear = U("ChecklistClear"),
+            upload = U("AttachmentUpload"),
+            removeFile = U("AttachmentRemove"),
+            setCover = U("AttachmentSetCover"),
+            download = U("AttachmentDownload"),
+            labels = U("LabelsList"),
+            labelCreate = U("LabelCreate"),
+            assignees = U("Assignees"),
+            details = U("Details")
+        },
+        columns = new[]
+        {
+            new { key = "Pending", name = L["جديدة"].Value },
+            new { key = "InProgress", name = L["قيد التنفيذ"].Value },
+            new { key = "Done", name = L["تمت"].Value }
+        },
+        colors = BranchAudit.Domain.Entities.TaskLabelColors.All,
+        accept = ".jpg,.jpeg,.png,.webp,.heic,.pdf,.docx,.xlsx",
+        maxBytes = TaskAttachmentService.MaxBytes,
+        maxFiles = TaskAttachmentService.MaxFiles,
+        strings
+    };
+}
+<script>window.TaskConfig = @Json.Serialize(config);</script>
+<script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
+<script src="~/js/task-comments.js" asp-append-version="true"></script>
+<script src="~/js/task-pickers.js" asp-append-version="true"></script>
+<script src="~/js/task-card.js" asp-append-version="true"></script>

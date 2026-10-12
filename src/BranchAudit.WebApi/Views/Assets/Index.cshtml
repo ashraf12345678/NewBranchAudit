@@ -10,7 +10,7 @@
         <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["الصيانة"]</div>
         <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الأصول والمعدات"]</h1>
     </div>
-    <a asp-action="Create" asp-route-branchId="@Model.FilterBranchId" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
+    <a asp-action="Create" asp-route-branchId="@Model.FilterBranchId" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
         <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة أصل"]
     </a>
 </div>
@@ -31,7 +31,7 @@
         <input type="text" name="q" value="@Model.Search" class="@field" />
     </div>
     <div class="flex items-center gap-3">
-        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="search" class="w-4 h-4"></i> @L["بحث"]</button>
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="search" class="w-4 h-4"></i> @L["بحث"]</button>
         <a asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] no-underline">@L["مسح"]</a>
     </div>
 </form>

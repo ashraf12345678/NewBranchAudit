@@ -16,7 +16,7 @@ namespace BranchAudit.WebApi.Controllers;
 /// pointing at the row and must still show its name; an inactive type is just not offered for a
 /// NEW ticket (Tickets/Create, TicketsController.Create) or as a question's default type.
 /// </summary>
-[Authorize(Policy = Policies.ManageTemplates)]
+[Authorize(Policy = Policies.ManageTicketTypes)] // 2026-10-09: SystemAdmin only (was ManageTemplates)
 public class TicketTypesController : Controller
 {
     private readonly IApplicationDbContext _context;

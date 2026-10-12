@@ -42,7 +42,7 @@
         </div>
         <div>
             <label class="flex items-center gap-1.5 text-xs font-bold text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                <input type="checkbox" name="includeInScoring" value="true" checked="@Model.IncludeInScoring" class="accent-emerald-500 w-4 h-4" />
+                <input type="checkbox" name="includeInScoring" value="true" checked="@Model.IncludeInScoring" class="w-4 h-4" />
                 <input type="hidden" name="includeInScoring" value="false" />
                 @L["يُحتسب في سكور الفرع والمؤشرات"]
             </label>
@@ -52,7 +52,7 @@
             <a asp-controller="Questions" asp-action="Index" asp-route-templateId="@Model.TemplateId" class="text-[rgb(var(--rgb-accent-text))]">@L["صفحة الأسئلة"]</a>.
             @L["تعديلها ما بيغيّرش التدقيقات القديمة."]</p>
         <div class="flex items-center gap-3 pt-2">
-            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
                 <i data-lucide="save" class="w-4 h-4"></i> @L["حفظ"]
             </button>
             <a asp-controller="Templates" asp-action="Index" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline">@L["إلغاء"]</a>

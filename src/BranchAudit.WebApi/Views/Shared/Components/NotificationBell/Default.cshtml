@@ -10,7 +10,7 @@
         @if (Model.UnreadCount > 0)
         {
             @* 2026-09-30: badge ringed in the top bar's color so it reads as cut out of the icon. *@
-            <span class="absolute top-0.5 end-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-[1.1rem] text-center ring-2 ring-[rgb(var(--rgb-topbar))]">
+            <span class="absolute top-0.5 end-0.5 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-[rgb(var(--rgb-danger-solid))] text-white text-[10px] font-bold leading-[1.1rem] text-center ring-2 ring-[rgb(var(--rgb-topbar))]">
                 @(Model.UnreadCount > 99 ? "99+" : Model.UnreadCount.ToString())
             </span>
         }

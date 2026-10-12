@@ -1,5 +1,7 @@
+using BranchAudit.WebApi.Authorization;
 using BranchAudit.Application.Assessments;
 using BranchAudit.Application.Common.Interfaces;
+using BranchAudit.Application.Tasks;
 using BranchAudit.WebApi.Localization;
 using BranchAudit.Domain.Common;
 using BranchAudit.Domain.Enums;
@@ -31,7 +33,12 @@ public interface IMyWorkService
     /// page load stays read-only — the count can lag by visits the next top-up would create.
     /// </summary>
     Task<int> CountAsync(ApplicationUser user, CancellationToken cancellationToken = default);
+
+    /// <summary>2026-10-12: the same counts split by type (read-only) — the board's «عندك كمان: …» strip.</summary>
+    Task<MyWorkCounts> CountByTypeAsync(ApplicationUser user, CancellationToken cancellationToken = default);
 }
+
+public sealed record MyWorkCounts(int Tasks, int Tickets, int Visits, int Assessments);
 
 public class MyWorkService : IMyWorkService
 {
@@ -41,10 +48,11 @@ public class MyWorkService : IMyWorkService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAssessmentAssignmentService _assessmentTopUp;
     private readonly IAssessmentAttemptService _assessmentAttempts;
+    private readonly IPermissionService _permissions;
 
     public MyWorkService(IApplicationDbContext context, ITicketHandlerService ticketHandlers,
         IVisitRecurrenceService visitTopUp, UserManager<ApplicationUser> userManager,
-        IAssessmentAssignmentService assessmentTopUp, IAssessmentAttemptService assessmentAttempts)
+        IAssessmentAssignmentService assessmentTopUp, IAssessmentAttemptService assessmentAttempts, IPermissionService permissions)
     {
         _context = context;
         _ticketHandlers = ticketHandlers;
@@ -52,6 +60,7 @@ public class MyWorkService : IMyWorkService
         _userManager = userManager;
         _assessmentTopUp = assessmentTopUp;
         _assessmentAttempts = assessmentAttempts;
+        _permissions = permissions;
     }
 
     public async Task<List<MyWorkItemViewModel>> GetItemsAsync(ApplicationUser user, CancellationToken cancellationToken = default)
@@ -59,11 +68,18 @@ public class MyWorkService : IMyWorkService
         var today = AppClock.Today;
         var items = new List<MyWorkItemViewModel>();
 
-        // 1) pending tasks
+        // 1) open tasks (2026-10-12: Pending or InProgress, not archived — WorkTaskQueries.OpenTasks)
         var tasks = await _context.WorkTasks
             .Include(t => t.Branch)
-            .Where(t => t.AssignedToUserId == user.Id && t.Status == WorkTaskStatus.Pending)
+            .Where(t => t.AssignedToUserId == user.Id)
+            .OpenTasks()
             .ToListAsync(cancellationToken);
+        // 2026-10-12: for the restyled list view's chips («فيها مرفقات») — attachments are batch-level.
+        var taskBatchIds = tasks.Where(t => t.BatchId.HasValue).Select(t => t.BatchId!.Value).Distinct().ToList();
+        var batchesWithFiles = taskBatchIds.Count == 0
+            ? new HashSet<Guid>()
+            : (await _context.TaskAttachments.Where(a => a.IsActive && taskBatchIds.Contains(a.BatchId))
+                .Select(a => a.BatchId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
         var senderIds = tasks.Select(t => t.CreatedByUserId).Distinct().ToList();
         var senderNames = senderIds.Count == 0
             ? new Dictionary<string, string>()
@@ -76,18 +92,24 @@ public class MyWorkService : IMyWorkService
             Id = t.Id,
             Title = t.Title,
             Description = t.Description,
-            Meta = t.Branch is not null ? UiText.T("مهمة لفرع {0}", UiLanguage.Pick(t.Branch.Name, t.Branch.NameEn)) : UiText.T("مهمة من مدير القسم"),
+            Meta = t.Branch is not null ? UiText.T("مهمة لفرع {0}", UiLanguage.Pick(t.Branch.Name, t.Branch.NameEn))
+                : t.CreatedByUserId == t.AssignedToUserId ? UiText.T("مهمة شخصية") : UiText.T("مهمة من مدير القسم"),
             DueDate = t.DueDate,
             CreatedAt = t.CreatedAt,
             IsOverdue = t.DueDate.HasValue && t.DueDate.Value < today,
             IsToday = t.DueDate == today,
             BranchId = t.BranchId,
-            SenderName = senderNames.GetValueOrDefault(t.CreatedByUserId)
+            SenderName = senderNames.GetValueOrDefault(t.CreatedByUserId),
+            TaskStatus = t.Status,
+            FromAudit = t.SourceAuditAnswerId.HasValue,
+            HasAttachments = t.BatchId.HasValue && batchesWithFiles.Contains(t.BatchId.Value)
         }));
 
         // 2) active tickets this user is the Handler of.
         // 2026-10-07: never for the MaintenanceManager — it has no ticket pages (works through work orders).
-        var seesTickets = !await _userManager.IsInRoleAsync(user, nameof(UserRole.MaintenanceManager));
+        // 2026-10-09 (positions plan, phase 2): ticket items only for holders of ResolveTickets (was "not the
+        // MaintenanceManager role" — the MaintenanceManager position does not hold it).
+        var seesTickets = await _permissions.UserHoldsAsync(user, Policies.ResolveTickets, cancellationToken);
         var handled = await _ticketHandlers.WhereHandledByAsync(_context.Tickets, user);
         if (!seesTickets)
             handled = handled.Where(t => false);
@@ -139,7 +161,7 @@ public class MyWorkService : IMyWorkService
         }));
 
         // 3) upcoming visits (only supervisors are ever assigned visits)
-        if (await _userManager.IsInRoleAsync(user, nameof(UserRole.Supervisor)))
+        if (await _permissions.UserHoldsAsync(user, Policies.SubmitVisits, cancellationToken)) // 2026-10-09: was the Supervisor role
         {
             // same lazy top-up the supervisor's own visit pages run before reading upcoming visits
             await _visitTopUp.TopUpRecurringVisitsAsync();
@@ -203,26 +225,32 @@ public class MyWorkService : IMyWorkService
 
     public async Task<int> CountAsync(ApplicationUser user, CancellationToken cancellationToken = default)
     {
-        var count = await _context.WorkTasks
-            .CountAsync(t => t.AssignedToUserId == user.Id && t.Status == WorkTaskStatus.Pending, cancellationToken);
+        var c = await CountByTypeAsync(user, cancellationToken);
+        return c.Tasks + c.Tickets + c.Visits + c.Assessments;
+    }
+
+    public async Task<MyWorkCounts> CountByTypeAsync(ApplicationUser user, CancellationToken cancellationToken = default)
+    {
+        var tasks = await _context.WorkTasks.Where(t => t.AssignedToUserId == user.Id).OpenTasks().CountAsync(cancellationToken);
 
         // 2026-10-07: no ticket items for the MaintenanceManager (same rule as GetItemsAsync).
         var handled = await _ticketHandlers.WhereHandledByAsync(_context.Tickets, user);
-        if (await _userManager.IsInRoleAsync(user, nameof(UserRole.MaintenanceManager)))
+        if (!await _permissions.UserHoldsAsync(user, Policies.ResolveTickets, cancellationToken))
             handled = handled.Where(t => false);
-        count += await handled
+        var tickets = await handled
             .CountAsync(t => t.Status != TicketStatus.Resolved && t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected, cancellationToken);
 
-        if (await _userManager.IsInRoleAsync(user, nameof(UserRole.Supervisor)))
-            count += await _context.Visits.UpcomingFor(user.Id, AppClock.Today).CountAsync(cancellationToken);
+        var visits = 0;
+        if (await _permissions.UserHoldsAsync(user, Policies.SubmitVisits, cancellationToken)) // 2026-10-09: was the Supervisor role
+            visits = await _context.Visits.UpcomingFor(user.Id, AppClock.Today).CountAsync(cancellationToken);
 
         // 2026-10-02: open, available exams not waiting for the QM's release (same set as GetItemsAsync,
         // read-only: no auto-submit/top-up here).
         var today = AppClock.Today;
-        count += await _context.AssessmentAssignments.Open()
+        var assessments = await _context.AssessmentAssignments.Open()
             .CountAsync(a => a.AssignedToUserId == user.Id && a.AvailableFrom <= today
                 && !a.Attempts.Any(t => t.SubmittedAt != null && t.ResultReleasedAt == null), cancellationToken);
 
-        return count;
+        return new MyWorkCounts(tasks, tickets, visits, assessments);
     }
 }

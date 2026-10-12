@@ -94,7 +94,7 @@
                 </select>
             </form>
             <a href="@exportUrl" class="no-underline rounded-xl border border-[rgb(var(--rgb-border))] px-3 py-2 text-xs font-bold text-[rgb(var(--rgb-text-secondary))] hover:border-[rgb(var(--rgb-accent))]">Excel (CSV)</a>
-            <button type="button" onclick="window.print()" class="rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> @L["تحميل PDF"]</button>
+            <button type="button" onclick="window.print()" class="rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] px-3 py-2 text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> @L["تحميل PDF"]</button>
         </div>
     </div>
     <form id="mr-custom" method="get" asp-action="Index" class="@(p.Kind == "custom" ? null : "hidden") no-print @card p-3 flex flex-wrap items-end gap-2">
@@ -102,7 +102,7 @@
         <input type="hidden" name="branchId" value="@Model.BranchId" />
         <label class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["من"] <input type="date" name="from" required value="@p.From.ToString("yyyy-MM-dd")" class="@field" /></label>
         <label class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["إلى"] <input type="date" name="to" required value="@p.To.ToString("yyyy-MM-dd")" class="@field" /></label>
-        <button type="submit" class="rounded-xl bg-[rgb(var(--rgb-accent-600))] text-white px-3 py-2 text-xs font-bold">@L["عرض"]</button>
+        <button type="submit" class="rounded-xl bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))] px-3 py-2 text-xs font-bold">@L["عرض"]</button>
         <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["حتى {0} يوم.", MaintenanceReportPeriod.MaxCustomDays]</span>
     </form>
 
@@ -326,17 +326,17 @@
                 }
                 draw(true);
                 document.fonts?.ready.then(function () { chart.update(); });
+                document.addEventListener('raqib:themechange', function () { draw(false); });
 
                 // Print / «حفظ كـPDF»: light theme for the paper, chart redrawn in the light colors, then restored.
                 var savedTheme = null;
                 window.addEventListener('beforeprint', function () {
-                    savedTheme = document.documentElement.getAttribute('data-theme');
-                    document.documentElement.setAttribute('data-theme', 'light');
+                    savedTheme = document.documentElement.classList.contains('dark');
+                    document.documentElement.classList.remove('dark');
                     draw(false);
                 });
                 window.addEventListener('afterprint', function () {
-                    if (savedTheme === null) document.documentElement.removeAttribute('data-theme');
-                    else document.documentElement.setAttribute('data-theme', savedTheme);
+                    document.documentElement.classList.toggle('dark', savedTheme === true);
                     draw(false);
                 });
             })();
@@ -348,12 +348,11 @@
             (function () {
                 var savedTheme = null;
                 window.addEventListener('beforeprint', function () {
-                    savedTheme = document.documentElement.getAttribute('data-theme');
-                    document.documentElement.setAttribute('data-theme', 'light');
+                    savedTheme = document.documentElement.classList.contains('dark');
+                    document.documentElement.classList.remove('dark');
                 });
                 window.addEventListener('afterprint', function () {
-                    if (savedTheme === null) document.documentElement.removeAttribute('data-theme');
-                    else document.documentElement.setAttribute('data-theme', savedTheme);
+                    document.documentElement.classList.toggle('dark', savedTheme === true);
                 });
             })();
         </script>

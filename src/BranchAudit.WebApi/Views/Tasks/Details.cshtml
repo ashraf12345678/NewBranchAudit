@@ -1,169 +1,37 @@
 @model TaskDetailsViewModel
 @{
     ViewData["Title"] = L["تفاصيل المهمة"].Value;
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
+}
+
+@* 2026-10-12: the card details as a full page — the same partial as the board's details window (_TaskCard), so the
+   Tasks/Details/{id} links in notifications keep working. Read-only viewers (a manager above the assignee / the
+   assignee's department manager) see it without the edit controls. *@
 <div class="flex items-center gap-2 text-xs">
-    <a asp-controller="Tasks" asp-action="@(Model.ViewerIsCreator ? "Sent" : "Index")" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @(Model.ViewerIsCreator ? L["المهام المرسلة"] : L["مهامي"])
+    <a asp-controller="Tasks" asp-action="Index" asp-route-board="@(Model.ViewerIsCreator ? "sent" : null)"
+       class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="flip-ltr w-3.5 h-3.5"></i> @L["المهام"]
     </a>
     <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
     <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["مهمة #{0}", Model.Id]</span>
 </div>
 
-<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 max-w-2xl space-y-5">
-    <div class="flex items-start justify-between gap-3">
-        <div>
-            <h1 class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@Model.Title</h1>
-            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["مهمة #{0}", Model.Id]</p>
-        </div>
-        @if (Model.IsDone)
-        {
-            <span class="badge-status status-closed shrink-0">@L["منفذة"]</span>
-        }
-        else if (Model.IsOverdue)
-        {
-            <span class="badge-status status-reopened shrink-0">@L["متأخرة"]</span>
-        }
-        else
-        {
-            <span class="badge-status status-open shrink-0">@L["قيد التنفيذ"]</span>
-        }
+<div class="section-card max-w-5xl !p-0 overflow-hidden">
+    <div class="p-6">
+        <partial name="_TaskCard" model="Model" />
     </div>
-
-    @if (!string.IsNullOrWhiteSpace(Model.Description))
-    {
-        <p class="text-sm text-[rgb(var(--rgb-text-secondary))] whitespace-pre-line">@Model.Description</p>
-    }
-
-    <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-        <div>
-            @if (Model.BatchRecipients.Count > 1)
-            {
-                <dt class="text-[rgb(var(--rgb-text-faint))]">@L["المستلمين"]</dt>
-                <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5">@L["{0} مستلم (التفاصيل تحت)", Model.BatchRecipients.Count]</dd>
-            }
-            else
-            {
-                <dt class="text-[rgb(var(--rgb-text-faint))]">@L["المسؤول عن التنفيذ"]</dt>
-                <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5">@Model.AssignedToName</dd>
-            }
-        </div>
-        <div>
-            <dt class="text-[rgb(var(--rgb-text-faint))]">@L["أنشأها"]</dt>
-            <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5">@Model.CreatedByName</dd>
-        </div>
-        <div>
-            <dt class="text-[rgb(var(--rgb-text-faint))]">@L["أُرسلت إلى"]</dt>
-            <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5">@Model.TargetLabel</dd>
-        </div>
-        @if (Model.BranchName is not null)
-        {
-            <div>
-                <dt class="text-[rgb(var(--rgb-text-faint))]">@L["الفرع"]</dt>
-                <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5">@Model.BranchName</dd>
-            </div>
-        }
-        <div>
-            <dt class="text-[rgb(var(--rgb-text-faint))]">@L["الموعد النهائي"]</dt>
-            <dd class="font-bold mt-0.5 @(Model.IsOverdue ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-heading))]")" dir="ltr">
-                @(Model.DueDate?.ToString("yyyy-MM-dd", inv) ?? "—")
-            </dd>
-        </div>
-        <div>
-            <dt class="text-[rgb(var(--rgb-text-faint))]">@L["تاريخ الإنشاء"]</dt>
-            <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5" dir="ltr">@Model.CreatedAt.ToString("yyyy-MM-dd", inv)</dd>
-        </div>
-        @if (Model.CompletedAt.HasValue)
-        {
-            <div>
-                <dt class="text-[rgb(var(--rgb-text-faint))]">@L["تاريخ التنفيذ"]</dt>
-                <dd class="font-bold text-[rgb(var(--rgb-text-heading))] mt-0.5" dir="ltr">@Model.CompletedAt.Value.ToString("yyyy-MM-dd", inv)</dd>
-            </div>
-        }
-    </dl>
-
-    @* 2026-09-26: the creator of a team / branches task sees every copy and who has done it. *@
-    @if (Model.BatchRecipients.Count > 1)
-    {
-        var pct = (int)Math.Round(100.0 * Model.BatchDoneCount / Model.BatchRecipients.Count);
-        <div class="border-t border-[rgb(var(--rgb-border))] pt-4 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["متابعة التنفيذ"]</h2>
-                <span class="text-xs font-bold text-[rgb(var(--rgb-accent-text))]">@L["نفذها {0} من {1}", Model.BatchDoneCount, Model.BatchRecipients.Count]</span>
-            </div>
-            <div class="h-2 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden">
-                <div class="h-full bg-[rgb(var(--rgb-accent))]" style="width:@(pct)%"></div>
-            </div>
-            <table class="w-full text-xs">
-                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
-                    @foreach (var r in Model.BatchRecipients)
-                    {
-                        <tr>
-                            <td class="py-2 font-semibold text-[rgb(var(--rgb-text-heading))]">@r.AssigneeName</td>
-                            <td class="py-2 text-[rgb(var(--rgb-text-muted))]">@(r.BranchName is null ? "" : L["فرع {0}", r.BranchName].Value)</td>
-                            <td class="py-2 text-end">
-                                @if (r.IsDone)
-                                {
-                                    <span class="badge-status status-closed">@L["منفذة"]</span>
-                                }
-                                else
-                                {
-                                    <span class="badge-status status-open">@L["لسه"]</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-
-    @if (Model.CanComplete)
-    {
-        <form asp-controller="Tasks" asp-action="Complete" asp-route-id="@Model.Id" method="post"
-              onsubmit="return confirm(@Json.Serialize(L["تسجيل المهمة كمنفذة؟"].Value));">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
-                <i data-lucide="check" class="w-4 h-4"></i> @L["تم التنفيذ"]
-            </button>
-        </form>
-    }
-</div>
-
-@* 2026-09-26: the task's shared conversation — the creator and every recipient of this task
-   (all copies of the same submission) see and write the same thread.
-   2026-09-27: real-time — wwwroot/js/task-comments.js joins the task's SignalR group, appends new
-   comments as they arrive, and posts new ones with fetch (the form still works without JS). *@
-@{
-    var currentUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-}
-<div id="comments" class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 max-w-2xl space-y-4 scroll-mt-4"
-     data-task-id="@Model.Id" data-user-id="@currentUserId"
-     data-hub-url="@Url.Content("~/hubs/task-comments")"
-     data-thread-url="@Url.Action("CommentsThread", "Tasks", new { id = Model.Id })">
-    <div id="comments-thread" class="space-y-4">
-        <partial name="_TaskComments" model="Model" />
-    </div>
-
-    <form id="comment-form" asp-controller="Tasks" asp-action="Comment" asp-route-id="@Model.Id" method="post" class="space-y-2 border-t border-[rgb(var(--rgb-border))] pt-4">
-        @Html.AntiForgeryToken()
-        <textarea name="body" required maxlength="2000" rows="3" placeholder="@L["اكتب تعليق… هيوصل لكل المشاركين في المهمة (Enter للإرسال · Shift+Enter لسطر جديد)"]"
-                  class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]"></textarea>
-        <div class="flex items-center justify-between gap-3">
-            <span id="comments-live" class="text-[11px] text-[rgb(var(--rgb-text-faint))] inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-slate-400"></span><span>@L["جاري الاتصال…"]</span>
-            </span>
-            <button type="submit" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 text-white text-sm font-bold px-5 py-2 rounded-xl transition">
-                <i data-lucide="send" class="w-4 h-4"></i> @L["إرسال"]
-            </button>
-        </div>
-        <p id="comment-error" class="hidden text-xs font-bold text-red-500"></p>
-    </form>
 </div>
 
 @section Scripts {
-    <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
-    <script src="~/js/task-comments.js" asp-append-version="true"></script>
+    <partial name="_TaskScriptsConfig" />
+    <script>
+        // The full page: the same bindings as the board's details window; after a change the card refreshes itself.
+        document.addEventListener('DOMContentLoaded', function () {
+            var root = document.querySelector('[data-task-card]');
+            if (root && window.TaskCard) window.TaskCard.mount(root, { onArchived: function () { location.href = @Json.Serialize(Url.Action("Index", "Tasks")); } });
+        });
+    </script>
 }

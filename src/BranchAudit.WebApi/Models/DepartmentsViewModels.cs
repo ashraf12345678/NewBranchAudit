@@ -1,73 +1,96 @@
-using BranchAudit.Domain.Enums;
-
 namespace BranchAudit.WebApi.Models;
 
-// ---- Resource: Departments (DepartmentsController). New 2026-09-16 — lets a manually-created
-// ticket be routed to a team (e.g. "الصيانة", "التشغيل") instead of only ever being implicitly
-// worked by the ticket's branch manager. AvailableManagerOption is reused from
-// BranchesViewModels.cs (same {Id, FullName} shape BranchesController's manager picker already
-// uses) rather than declaring a near-duplicate type. ----
+// ---- Resource: Departments (DepartmentsController) + their positions (PositionsController).
+// 2026-10-09 (positions plan, phase 3 — design docs/design/positions-permissions/01): «الأقسام والمسميات».
+// SystemAdmin only. Replaces the 2026-09-16 manager picker and the 2026-10-07 «دور القسم في النظام» picker
+// (both cancelled by the owner: the manager is the holder of the «مدير القسم» position; IsMaintenance is set
+// by SQL only). ----
 
-public class DepartmentsViewModel
+public class DepartmentsPageViewModel
 {
-    public List<DepartmentRow> Departments { get; set; } = new();
+    public List<DepartmentListItem> Departments { get; set; } = new();
+    public bool ShowDeleted { get; set; }
 
-    /// <summary>
-    /// Active employees not currently managing another department — offered as the "assign a
-    /// manager" dropdown on the create-department form. Unlike a branch (BranchManager-role
-    /// only), any role can manage a department — see DepartmentsController.
-    /// </summary>
-    public List<AvailableManagerOption> AvailableManagers { get; set; } = new();
+    /// <summary>The department open on the right; Id 0 = «على مستوى الشركة» (positions with no department).</summary>
+    public DepartmentDetail? Selected { get; set; }
+
+    /// <summary>Every active position (for the «يتبع» select of the position form).</summary>
+    public List<PositionOptionRow> ParentOptions { get; set; } = new();
 
     public List<string> ErrorMessages { get; set; } = new();
 
-    /// <summary>2026-10-07: setup problems (IDepartmentSetupService) — e.g. no active «قسم صيانة».</summary>
+    /// <summary>Setup problems (IDepartmentSetupService) — e.g. no active «قسم صيانة».</summary>
     public List<string> Warnings { get; set; } = new();
+
+    /// <summary>Positions with no department — listed as the «على مستوى الشركة» entry.</summary>
+    public int CompanyWidePositionCount { get; set; }
 }
 
-public class DepartmentRow
+public class DepartmentListItem
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; }
+    public bool IsMaintenance { get; set; }
+    public string? ManagerName { get; set; }
+    public int EmployeeCount { get; set; }
+    public int PositionCount { get; set; }
+}
+
+public class DepartmentDetail
+{
+    /// <summary>0 = «على مستوى الشركة».</summary>
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? NameEn { get; set; }
+    public bool IsActive { get; set; } = true;
+    public bool IsMaintenance { get; set; }
+    public bool IsCompanyWide => Id == 0;
+
+    /// <summary>The department manager (ApplicationUser.ManagedDepartmentId — kept in sync with the «مدير القسم» position).</summary>
+    public string? ManagerName { get; set; }
+    public string? ManagerPositionName { get; set; }
+
+    /// <summary>«يتبع» = the manager position's parent.</summary>
+    public string? ReportsToName { get; set; }
+
+    public int? ManagerPositionId { get; set; }
+    public List<DepartmentPositionRow> Positions { get; set; } = new();
+    public List<DepartmentEmployeeRow> Employees { get; set; } = new();
+}
+
+public class DepartmentPositionRow
 {
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? NameEn { get; set; }
-    public bool IsActive { get; set; }
-
-    /// <summary>2026-10-07: «دور القسم في النظام» (Department.IsMaintenance/IsOperations/IsQuality).</summary>
-    public DepartmentSystemRole SystemRole { get; set; }
-
-    /// <summary>Full name of whoever currently manages this department (ApplicationUser.ManagedDepartmentId), if any.</summary>
-    public string? ManagerName { get; set; }
-
-    /// <summary>How many employees have this as their DepartmentId (member of) — informational only.</summary>
-    public int MemberCount { get; set; }
+    public bool IsManager { get; set; }
+    public bool IsActive { get; set; } = true;
+    public bool IsSystemAdmin { get; set; }
+    public int? ReportsToId { get; set; }
+    public string? ReportsToName { get; set; }
+    public int EmployeeCount { get; set; }
+    public int PermissionCount { get; set; }
 }
 
-/// <summary>Edit form for a single department (DepartmentsController.Edit/Update) — same
-/// diff-and-update manager-reassignment approach as BranchesController.Edit/Update.</summary>
-public class DepartmentEditViewModel
+public class DepartmentEmployeeRow
 {
-    public int DepartmentId { get; set; }
+    public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
-    public string? NameEn { get; set; }
-    public bool IsActive { get; set; }
-
-    /// <summary>2026-10-07: «دور القسم في النظام» (Department.IsMaintenance/IsOperations/IsQuality).</summary>
-    public DepartmentSystemRole SystemRole { get; set; }
-
-    /// <summary>Id of the employee currently managing this department, if any.</summary>
-    public string? CurrentManagerUserId { get; set; }
-
-    public List<AvailableManagerOption> AvailableManagers { get; set; } = new();
-
-    public List<string> ErrorMessages { get; set; } = new();
+    public string? PositionName { get; set; }
+    public string? BranchName { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0]));
 }
 
-/// <summary>
-/// Minimal {Id, Name} pair for a department dropdown — used by the manual "إنشاء تذكرة جديدة"
-/// ticket form (TicketCreateViewModel.Departments). Active departments only. No longer used by
-/// EmployeesController (2026-09-19) — department membership there is auto-derived from role via
-/// RoleDepartmentMapping, not picked from a dropdown.
-/// </summary>
+public class PositionOptionRow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? DepartmentName { get; set; }
+}
+
+/// <summary>Department option for a dropdown (ticket routing). Unchanged since 2026-09-16.</summary>
 public class DepartmentOption
 {
     public int Id { get; set; }

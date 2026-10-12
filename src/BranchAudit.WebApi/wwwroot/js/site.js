@@ -1,4 +1,4 @@
-// BranchAudit — small UI helpers for the dark/light theme layout.
+// رقيب (BranchAudit) — small UI helpers for the dark/light theme layout.
 // Lucide icons are loaded via CDN in Views/Shared/_Layout.cshtml; this
 // renders them once the page (and its Razor-generated <i data-lucide="...">
 // tags) is in the DOM.
@@ -7,21 +7,25 @@ document.addEventListener('DOMContentLoaded', function () {
         lucide.createIcons();
     }
 
-    // --- Dark/light theme toggle -------------------------------------------------
-    // The actual <html data-theme="..."> attribute is set synchronously in
-    // _Layout.cshtml's <head> (before first paint) to avoid a flash of the
-    // wrong theme. This just wires up the button to flip it afterwards.
+    // --- Dark/light theme toggle (2026-10-12, theme v2) ---------------------------
+    // html.dark is set before first paint by Views/Shared/_ThemeHead.cshtml (localStorage
+    // "raqib-theme", else prefers-color-scheme). The button flips the class, saves the choice and
+    // swaps its label: in light it offers «الوضع الداكن» (moon), in dark «الوضع الفاتح» (sun).
+    // Pages that draw charts listen for the "raqib:themechange" event (or observe html's class).
     var themeToggle = document.getElementById('theme-toggle');
+    function syncThemeLabel() {
+        if (!themeToggle) return;
+        var dark = document.documentElement.classList.contains('dark');
+        var label = dark ? themeToggle.getAttribute('data-label-light') : themeToggle.getAttribute('data-label-dark');
+        if (label) { themeToggle.setAttribute('aria-label', label); themeToggle.setAttribute('title', label); }
+    }
     if (themeToggle) {
+        syncThemeLabel();
         themeToggle.addEventListener('click', function () {
-            var isLight = document.documentElement.getAttribute('data-theme') === 'light';
-            var next = isLight ? 'dark' : 'light';
-            if (next === 'light') {
-                document.documentElement.setAttribute('data-theme', 'light');
-            } else {
-                document.documentElement.removeAttribute('data-theme');
-            }
-            try { localStorage.setItem('theme', next); } catch (e) { /* ignore */ }
+            var dark = document.documentElement.classList.toggle('dark');
+            try { localStorage.setItem('raqib-theme', dark ? 'dark' : 'light'); } catch (e) { /* storage unavailable */ }
+            syncThemeLabel();
+            document.dispatchEvent(new CustomEvent('raqib:themechange', { detail: { dark: dark } }));
         });
     }
 
@@ -202,7 +206,7 @@ function showToast(message, type) {
     if (!container) return;
 
     var palette = {
-        success: 'bg-emerald-600/20 border-emerald-500/40 text-[rgb(var(--rgb-accent-text))]',
+        success: 'bg-[rgb(var(--rgb-success-bg))] border-[rgb(var(--rgb-success-border))] text-[rgb(var(--rgb-success-text))]',
         error: 'alert-danger',
         info: 'bg-[rgb(var(--rgb-surface))] border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-primary))]'
     };

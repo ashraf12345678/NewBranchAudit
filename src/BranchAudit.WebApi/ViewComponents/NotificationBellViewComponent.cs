@@ -47,6 +47,7 @@ public class NotificationBellViewComponent : ViewComponent
                     NotificationEntityType.WorkOrder => "wrench",
                     NotificationEntityType.MaintenanceReport => "chart-column",
                     NotificationEntityType.VisitGroup => "layers",
+                    NotificationEntityType.VisitInfo => "calendar-x",
                     _ => "calendar-clock"
                 }
             }).ToList()

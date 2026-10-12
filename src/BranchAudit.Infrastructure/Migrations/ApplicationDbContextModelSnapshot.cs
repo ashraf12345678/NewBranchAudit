@@ -1460,6 +1460,9 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsTaskTrigger")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsTicketTrigger")
                         .HasColumnType("bit");
 
@@ -1731,6 +1734,43 @@ namespace BranchAudit.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_Departments_OneSystemRole", "CAST([IsMaintenance] AS int) + CAST([IsOperations] AS int) + CAST([IsQuality] AS int) <= 1");
                         });
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.Escalation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EntityId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("Ticket");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PositionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PositionId");
+
+                    b.HasIndex("EntityType", "EntityId", "Level")
+                        .IsUnique();
+
+                    b.ToTable("Escalations");
                 });
 
             modelBuilder.Entity("BranchAudit.Domain.Entities.Invoice", b =>
@@ -2198,6 +2238,106 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.Position", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDepartmentManager")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LegacyRole")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ReportsToPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Positions_OneManagerPerDepartment")
+                        .HasFilter("[IsDepartmentManager] = 1 AND [IsActive] = 1 AND [DepartmentId] IS NOT NULL");
+
+                    b.HasIndex("LegacyRole")
+                        .IsUnique()
+                        .HasFilter("[LegacyRole] IS NOT NULL");
+
+                    b.HasIndex("ReportsToPositionId");
+
+                    b.ToTable("Positions");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.PositionPermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("PermissionKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("PositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Own");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PositionId", "PermissionKey")
+                        .IsUnique();
+
+                    b.ToTable("PositionPermissions");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.Quotation", b =>
                 {
                     b.Property<int>("Id")
@@ -2374,6 +2514,135 @@ namespace BranchAudit.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("CommentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UploadedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommentId");
+
+                    b.HasIndex("UploadedByUserId");
+
+                    b.HasIndex("BatchId", "IsActive");
+
+                    b.ToTable("TaskAttachments");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskChecklistItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedToUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("DoneAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DoneByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDone")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("WorkTaskId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedToUserId");
+
+                    b.HasIndex("WorkTaskId", "Order");
+
+                    b.ToTable("TaskChecklistItems");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.TaskComment", b =>
                 {
                     b.Property<int>("Id")
@@ -2417,6 +2686,64 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.HasIndex("BatchId", "CreatedAt");
 
                     b.ToTable("TaskComments");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskLabel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ColorKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("navy");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CreatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.ToTable("TaskLabels");
                 });
 
             modelBuilder.Entity("BranchAudit.Domain.Entities.Ticket", b =>
@@ -2636,6 +2963,32 @@ namespace BranchAudit.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("TicketTypes");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.UserBranch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("UserId", "BranchId")
+                        .IsUnique();
+
+                    b.ToTable("UserBranches");
                 });
 
             modelBuilder.Entity("BranchAudit.Domain.Entities.Visit", b =>
@@ -3032,6 +3385,9 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("CoverAttachmentId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -3049,6 +3405,26 @@ namespace BranchAudit.Infrastructure.Migrations
 
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<double>("Position")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(0.0);
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Normal");
+
+                    b.Property<int?>("SourceAuditAnswerId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3083,9 +3459,49 @@ namespace BranchAudit.Infrastructure.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
+                    b.HasIndex("SourceAuditAnswerId");
+
                     b.HasIndex("AssignedToUserId", "Status");
 
+                    b.HasIndex("AssignedToUserId", "Status", "Position");
+
                     b.ToTable("WorkTasks", (string)null);
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.WorkTaskLabel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TaskLabelId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskLabelId");
+
+                    b.HasIndex("BatchId", "TaskLabelId")
+                        .IsUnique();
+
+                    b.ToTable("WorkTaskLabels");
                 });
 
             modelBuilder.Entity("BranchAudit.Infrastructure.Identity.ApplicationUser", b =>
@@ -3162,6 +3578,9 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("PositionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -3187,6 +3606,8 @@ namespace BranchAudit.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("PositionId");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });
@@ -3688,6 +4109,14 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("DefaultTicketType");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.Escalation", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.Invoice", b =>
                 {
                     b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
@@ -3757,6 +4186,34 @@ namespace BranchAudit.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.Position", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.Department", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BranchAudit.Domain.Entities.Position", "ReportsTo")
+                        .WithMany()
+                        .HasForeignKey("ReportsToPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Department");
+
+                    b.Navigation("ReportsTo");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.PositionPermission", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.Position", "Position")
+                        .WithMany("Permissions")
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Position");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.Quotation", b =>
                 {
                     b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
@@ -3792,6 +4249,36 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("Branch");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskAttachment", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.TaskComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskChecklistItem", b =>
+                {
+                    b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BranchAudit.Domain.Entities.WorkTask", "WorkTask")
+                        .WithMany("ChecklistItems")
+                        .HasForeignKey("WorkTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WorkTask");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.TaskComment", b =>
                 {
                     b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
@@ -3799,6 +4286,20 @@ namespace BranchAudit.Infrastructure.Migrations
                         .HasForeignKey("AuthorUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskLabel", b =>
+                {
+                    b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BranchAudit.Domain.Entities.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("BranchAudit.Domain.Entities.Ticket", b =>
@@ -3854,6 +4355,23 @@ namespace BranchAudit.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.UserBranch", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
                 });
 
             modelBuilder.Entity("BranchAudit.Domain.Entities.Visit", b =>
@@ -3988,7 +4506,25 @@ namespace BranchAudit.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("BranchAudit.Domain.Entities.AuditAnswer", "SourceAuditAnswer")
+                        .WithMany()
+                        .HasForeignKey("SourceAuditAnswerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Branch");
+
+                    b.Navigation("SourceAuditAnswer");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.WorkTaskLabel", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.TaskLabel", "TaskLabel")
+                        .WithMany()
+                        .HasForeignKey("TaskLabelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("TaskLabel");
                 });
 
             modelBuilder.Entity("BranchAudit.Infrastructure.Identity.ApplicationUser", b =>
@@ -4006,6 +4542,11 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.HasOne("BranchAudit.Domain.Entities.Department", null)
                         .WithMany()
                         .HasForeignKey("ManagedDepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BranchAudit.Domain.Entities.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -4166,6 +4707,11 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("Tickets");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.Position", b =>
+                {
+                    b.Navigation("Permissions");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.Ticket", b =>
                 {
                     b.Navigation("Attachments");
@@ -4192,6 +4738,11 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("Quotations");
 
                     b.Navigation("StageLogs");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.WorkTask", b =>
+                {
+                    b.Navigation("ChecklistItems");
                 });
 #pragma warning restore 612, 618
         }

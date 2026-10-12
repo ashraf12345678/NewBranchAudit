@@ -28,11 +28,13 @@
 
     var maxDept = Model.OpenByDepartment.Any() ? Model.OpenByDepartment.Max(d => d.Count) : 0;
 
-    var greeting = Model.IsMorning ? L["صباح الخير، {0}", Model.UserName] : L["مساء الخير، {0}", Model.UserName];
+    // the user's own name (ApplicationUser.FullName, same as the sidebar card); the role only when it is empty
+    var displayName = string.IsNullOrWhiteSpace(Model.UserName) ? L["مدير الجودة"].Value : Model.UserName;
+    var greeting = Model.IsMorning ? L["صباح الخير، {0}", displayName] : L["مساء الخير، {0}", displayName];
 }
 
 @section TopBarTitle {
-    <h1 class="text-lg font-extrabold leading-tight truncate @heading">@greeting</h1>
+    <h1 class="font-display text-xl leading-tight truncate @heading">@greeting</h1>
     <p class="hidden lg:block text-xs @muted leading-tight mt-0.5 truncate">@L["نظرة عامة على جودة شبكة الفروع"] · @Model.Today.ToString("dddd d MMMM yyyy", culture)</p>
 }
 
@@ -43,19 +45,27 @@
        repeated here for phones). The period filter and «جدولة زيارة» went up to the top bar too, then
        came back down here the same day at the user's request. *@
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="md:hidden">
-            <h1 class="text-xl font-black @heading">@greeting</h1>
-            <p class="text-xs @muted mt-1">@L["نظرة عامة على جودة شبكة الفروع"] · @Model.Today.ToString("dddd d MMMM yyyy", culture)</p>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div class="md:hidden">
+                <h1 class="font-display text-2xl @heading">@greeting</h1>
+                <p class="text-xs @muted mt-1">@L["نظرة عامة على جودة شبكة الفروع"] · @Model.Today.ToString("dddd d MMMM yyyy", culture)</p>
+            </div>
+            @* 2026-10-12 (theme v2): open high-severity tickets (Model.OpenHigh, same number as «أداء الشبكة»). *@
+            @if (Model.OpenHigh > 0)
+            {
+                <span class="hdr-pill-danger"><span class="dot-danger" aria-hidden="true"></span>@L["{0} تذاكر عالية الخطورة", Model.OpenHigh]</span>
+            }
         </div>
         <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 w-full md:w-auto md:ms-auto">
             <partial name="_QmRangeFilter" model="Model" />
             @* «تصدير PDF» deliberately not rendered in this phase (see PROMPT.md). *@
             @* 2026-10-07: QualityManager can open a ticket for any branch (Policies.CreateTickets, re-checked by Tickets/Create). *@
-            <a asp-controller="Tickets" asp-action="Create" class="no-underline inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-2 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:border-[rgb(var(--rgb-accent))] hover:text-[rgb(var(--rgb-accent-text))] transition">
-                <i data-lucide="ticket-plus" class="w-4 h-4"></i> @L["تذكرة جديدة"]
+            @* 2026-10-12 (theme v2): «+ تذكرة جديدة» is the orange primary action; «جدولة زيارة» the secondary one. *@
+            <a asp-controller="Visits" asp-action="Index" class="no-underline inline-flex items-center gap-1.5 text-sm font-bold px-3.5 h-11 rounded-[14px] border border-[rgb(var(--rgb-border-strong))] bg-[rgb(var(--rgb-surface))] text-[rgb(var(--rgb-text-secondary))] hover:border-[rgb(var(--rgb-accent-600))] hover:text-[rgb(var(--rgb-accent-text))] transition">
+                <i data-lucide="calendar-plus" class="w-4 h-4"></i> @L["جدولة زيارة"]
             </a>
-            <a asp-controller="Visits" asp-action="Index" class="topbar-primary">
-                <i data-lucide="plus" class="w-4 h-4"></i> @L["جدولة زيارة"]
+            <a asp-controller="Tickets" asp-action="Create" class="topbar-primary">
+                <i data-lucide="plus" class="w-4 h-4"></i> @L["تذكرة جديدة"]
             </a>
         </div>
     </div>
@@ -70,16 +80,18 @@
         <partial name="_QmKpis" model="Model" />
 
         @* ---- Notes (rule-based) ---- *@
-        <div class="lg:col-span-3 @card p-5">
+        @* 2026-10-12: self-stretch — the card fills the row height next to the KPI grid (no gap below it);
+           flex-col + justify-start keeps the notes at the top. *@
+        <div class="lg:col-span-3 self-stretch flex flex-col justify-start @card p-5">
             <div class="flex items-center gap-2 mb-3">
                 <span class="w-7 h-7 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></span>
-                <h2 class="text-sm font-black @heading">@L["ملاحظات"]</h2>
+                <h2 class="font-display text-sm font-black @heading">@L["ملاحظات"]</h2>
             </div>
             @if (!Model.HasInsights)
             {
-                <div class="text-center py-8 space-y-2">
-                    <i data-lucide="circle-check" class="w-7 h-7 mx-auto text-[rgb(var(--rgb-success))]"></i>
-                    <div class="text-xs @muted">@L["مفيش حاجة تستاهل انتباهك دلوقتي"]</div>
+                <div class="flex items-center gap-2 text-xs @muted">
+                    <i data-lucide="circle-check" class="w-4 h-4 shrink-0 text-[rgb(var(--rgb-success))]"></i>
+                    <span>@L["مفيش حاجة تستاهل انتباهك دلوقتي"]</span>
                 </div>
             }
             else
@@ -122,7 +134,7 @@
 
     @* ================= 2) Needs your decision ================= *@
     <div class="flex items-center gap-2">
-        <h2 class="text-base font-black @heading">@L["يحتاج قرارك"]</h2>
+        <h2 class="font-display text-base font-black @heading">@L["يحتاج قرارك"]</h2>
         @if (Model.DecisionsTotal > 0)
         {
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-danger)/12%)] text-[rgb(var(--rgb-danger-text))]">@Model.DecisionsTotal</span>
@@ -147,8 +159,12 @@
         <div class="@card p-5">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-black @heading">@L["المهام المرسلة"]</h3>
+                    <h3 class="font-display text-sm font-black @heading">@L["المهام المرسلة"]</h3>
                     <span class="@chip">@Model.SentTasksTotal</span>
+                    @if (Model.SentTasksOverdue > 0)
+                    {
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-danger-bg))] text-[rgb(var(--rgb-danger-text))]" title="@L["متأخرة"]">@L["{0} متأخرة", Model.SentTasksOverdue]</span>
+                    }
                 </div>
                 <a asp-controller="Tasks" asp-action="Sent" class="@link">@L["المهام"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
             </div>
@@ -191,7 +207,7 @@
         <div class="@card p-5">
             <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-black @heading">@L["زيارات اليوم"]</h3>
+                    <h3 class="font-display text-sm font-black @heading">@L["زيارات اليوم"]</h3>
                     <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[rgb(var(--rgb-accent)/12%)] text-[rgb(var(--rgb-accent-text))]">@L["{0} زيارات", Model.TodayVisits.Count]</span>
                 </div>
                 <a asp-controller="Visits" asp-action="Index" class="@link">@L["الزيارات"] <i data-lucide="@arrow" class="w-3 h-3"></i></a>
@@ -244,7 +260,7 @@
 
     @* ================= 3) Network performance ================= *@
     <div class="flex items-center gap-3 pt-2">
-        <h2 class="text-base font-black @heading shrink-0">@L["أداء الشبكة"]</h2>
+        <h2 class="font-display text-base font-black @heading shrink-0">@L["أداء الشبكة"]</h2>
         <div class="flex-1 border-t border-[rgb(var(--rgb-border))]"></div>
     </div>
 
@@ -257,7 +273,7 @@
         <div class="lg:col-span-4 @card">
             <div class="p-5">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-black @heading">@L["التذاكر المفتوحة"]</h3>
+                    <h3 class="font-display text-sm font-black @heading">@L["التذاكر المفتوحة"]</h3>
                     <span class="text-[11px] @faint">@L["حسب الخطورة"]</span>
                 </div>
                 <div class="flex items-baseline gap-2 mt-3">
@@ -309,7 +325,7 @@
         @* ---- Heatmap: branch × category ---- *@
         <div class="lg:col-span-7 @card p-5 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-                <h3 class="text-sm font-black @heading">@L["خريطة الامتثال · الفرع × التصنيف"]</h3>
+                <h3 class="font-display text-sm font-black @heading">@L["خريطة الامتثال · الفرع × التصنيف"]</h3>
                 <div class="flex items-center gap-2 text-[11px] @faint">
                     <span>@L["أقل من المستهدف"]</span>
                     <span class="w-24 h-2 rounded-full" style="background: linear-gradient(@(UiLanguage.IsEnglish ? "to right" : "to left"), rgb(var(--rgb-heat-bad)), rgb(var(--rgb-surface-3)), rgb(var(--rgb-heat-good)))"></span>
@@ -384,7 +400,7 @@
         }
     </script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-    @* 2026-10-02: chart labels in the UI font (body = Cairo, site.css). *@
+    @* 2026-10-02: chart labels in the UI font (body font from site.css). *@
     <script>
         Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
         // charts drawn before the web font arrived keep the fallback glyphs — redraw once it has loaded
@@ -411,14 +427,19 @@
                 fill.addColorStop(0, token('--rgb-heat-good', .45));
                 fill.addColorStop(1, token('--rgb-heat-good', 0));
                 var values = data.filter(function (v) { return v != null; });
+                // 2026-10-12: one marker only, on the latest value (no dot per day).
+                var lastIdx = -1;
+                data.forEach(function (v, i) { if (v != null) lastIdx = i; });
+                // the card is navy in both themes → a theme-independent line colour (#F7A85A)
+                var line = token('--rgb-hero-accent');
                 var min = Math.min.apply(null, values.concat([target])), max = Math.max.apply(null, values.concat([target]));
                 chart = new Chart(canvas, {
                     type: 'line',
                     data: {
                         labels: labels,
                         datasets: [
-                            { data: data, spanGaps: true, borderColor: token('--rgb-accent-text-hover'), backgroundColor: fill, fill: true, tension: .35, borderWidth: 2,
-                              pointRadius: data.map(function (v, i) { return i === data.length - 1 ? 4 : (v == null ? 0 : 2); }), pointBackgroundColor: token('--rgb-accent-text-hover') },
+                            { data: data, spanGaps: true, borderColor: line, backgroundColor: fill, fill: true, tension: .35, borderWidth: 2,
+                              pointRadius: data.map(function (v, i) { return i === lastIdx ? 4 : 0; }), pointHoverRadius: 4, pointBackgroundColor: line },
                             { data: labels.map(function () { return target; }), label: targetLabel, borderColor: token('--rgb-gold'), borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0, fill: false }
                         ]
                     },
@@ -428,19 +449,35 @@
                         plugins: { legend: { display: false }, tooltip: { rtl: document.documentElement.dir === 'rtl', callbacks: { label: function (c) { return (c.datasetIndex === 1 ? targetLabel + ': ' : '') + c.parsed.y + '%'; } } } },
                         scales: {
                             x: { grid: { display: false }, border: { display: false }, ticks: { color: token('--rgb-hero-muted'), maxTicksLimit: 5, font: { size: 10 } } },
-                            y: { position: 'right', suggestedMin: Math.floor(min - 3), suggestedMax: Math.ceil(max + 2), grid: { color: 'rgba(255,255,255,.07)' }, border: { display: false },
+                            y: { position: 'right', suggestedMin: Math.floor(min - 3), max: 100, grid: { color: 'rgba(255,255,255,.07)' }, border: { display: false },
                                  ticks: { color: token('--rgb-hero-muted'), maxTicksLimit: 4, font: { size: 10 }, callback: function (v) { return v + '%'; } } }
                         }
                     }
                 });
             }
             drawComplianceChart();
-            new MutationObserver(drawComplianceChart).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+            new MutationObserver(drawComplianceChart).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
             // ---- Filters without a page reload (2026-09-30). A click on [data-qm-filter] fetches only
             //      the affected parts from Dashboard/QualityPart and swaps the matching [data-qm-part]
             //      elements; the URL is updated (replaceState) so refresh / approve-reopen keep the filter.
             //      Any failure falls back to the link's normal navigation. ----
+            // ---- 2026-10-12: «أداء الفروع» segmented filter (الكل / يحتاج متابعة / ممتاز) — client-side over the
+            //      rendered rows (data-seg-row); delegated, so it keeps working after the city filter swaps the table. ----
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('[data-branch-seg] [data-seg]');
+                if (!btn) return;
+                var group = btn.closest('[data-branch-seg]');
+                group.querySelectorAll('[data-seg]').forEach(function (b) {
+                    var on = b === btn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+                var want = btn.dataset.seg;
+                var part = group.closest('[data-qm-part]') || document;
+                part.querySelectorAll('[data-seg-row]').forEach(function (tr) {
+                    tr.hidden = want !== 'all' && tr.dataset.segRow !== want;
+                });
+            });
+
             var partUrl = @Json.Serialize(Url.Action("QualityPart", "Dashboard"));
             var inflight = {};
 

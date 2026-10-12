@@ -10,10 +10,14 @@
     // instead of four separate near-duplicate views/actions/routes for what is otherwise the
     // exact same page. CEO is read-only (no ManageX/ViewDashboard policies — see Policies.cs), so
     // it gets a "best/worst branches" read, not the operational workflow panel the admin roles get.
-    var isCEO = User.IsInRole("CEO");
-    var isQuality = User.IsInRole("QualityManager");
-    var isOps = User.IsInRole("OperationsManager");
-    var isMaintenance = User.IsInRole("MaintenanceManager");
+    // 2026-10-09 (positions plan, phase 2): no role checks — DashboardController.Index sends ViewQualityDashboard
+    // holders to the Quality dashboard and ViewOperationsDashboard holders to the Operations home, so only the
+    // executive view (seeded: الرئيس التنفيذي) renders here. The quality/ops/maintenance variants below were
+    // already unreachable for those roles; kept as false until this view is cleaned up.
+    var isCEO = true;
+    var isQuality = false;
+    var isOps = false;
+    var isMaintenance = false;
 
     var headerTitle = isCEO ? L["لوحة التحكم التنفيذية"]
         : isQuality ? L["لوحة تحكم الجودة"]
@@ -31,7 +35,8 @@
 
     // نفس الـ palette الثابت (categorical, dark mode) المستخدم في BranchHome، هنا لنفس الدونات بس
     // على مستوى الشركة كلها بدل فرع واحد.
-    var categoryColors = new[] { "#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767" };
+    // 2026-10-12 (theme v2): brand series tokens (site.css --rgb-chart-*), resolved per theme by the script below.
+    var categoryColors = new[] { "chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-6", "text-muted", "text-subtle" };
 
     var showCategoryChart = isQuality && Model.CategoryBreakdown.Any();
     var catLabelsJson = JsonSerializer.Serialize(Model.CategoryBreakdown.Select(c => c.Name));
@@ -253,7 +258,7 @@
                         var c = Model.CategoryBreakdown[i];
                         <li class="flex items-center justify-between gap-2">
                             <span class="flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:@categoryColors[i % categoryColors.Length]"></span>
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: rgb(var(--rgb-@categoryColors[i % categoryColors.Length]))"></span>
                                 @c.Name
                             </span>
                             <span class="font-mono text-[rgb(var(--rgb-text-muted))]">@c.Count</span>
@@ -429,11 +434,15 @@
         <script>
             (function () {
                 if (typeof Chart === 'undefined') return; // CDN غير متاح — الصفحة تفضل شغالة من غير رسوم
-                var isLightTheme = document.documentElement.getAttribute('data-theme') === 'light';
-                var mutedText = isLightTheme ? '#64748b' : '#94a3b8';
-                var gridColor = isLightTheme ? 'rgba(100, 116, 139, .15)' : 'rgba(148, 163, 184, .12)';
-                var lineColor = isLightTheme ? '#047857' : '#34d399';
-                var lineFill = isLightTheme ? 'rgba(4, 120, 87, .12)' : 'rgba(52, 211, 153, .12)';
+                // 2026-10-12 (theme v2): colours from the site.css tokens (orange line, muted ticks).
+                // redrawn on the theme toggle (site.js «raqib:themechange») so the colours follow the new tokens
+                function drawAll() {
+                Object.values(Chart.instances).forEach(function (c) { c.destroy(); });
+                var cssTok = function (n, a) { var v = getComputedStyle(document.documentElement).getPropertyValue('--rgb-' + n).trim(); return a == null ? 'rgb(' + v + ')' : 'rgb(' + v + ' / ' + a + ')'; };
+                var mutedText = cssTok('text-muted');
+                var gridColor = cssTok('text-muted', .15);
+                var lineColor = cssTok('accent-600');
+                var lineFill = cssTok('accent-600', .12);
 
                 var trendCtx = document.getElementById('scoreTrendChart');
                 if (trendCtx) {
@@ -473,7 +482,7 @@
                             datasets: [{
                                 label: @Json.Serialize(L["تذاكر مفتوحة"].Value),
                                 data: @Html.Raw(ticketsByBranchDataJson),
-                                backgroundColor: isLightTheme ? '#b91c1c' : '#f87171',
+                                backgroundColor: cssTok('danger'),
                                 borderRadius: 4
                             }]
                         },
@@ -496,8 +505,8 @@
                             labels: @Html.Raw(catLabelsJson),
                             datasets: [{
                                 data: @Html.Raw(catDataJson),
-                                backgroundColor: @Html.Raw(catColorsJson),
-                                borderColor: isLightTheme ? '#ffffff' : '#0f172a',
+                                backgroundColor: @(Html.Raw(catColorsJson)).map(function (n) { return cssTok(n); }),
+                                borderColor: cssTok('surface'),
                                 borderWidth: 2
                             }]
                         },
@@ -509,6 +518,9 @@
                         }
                     });
                 }
+                }
+                drawAll();
+                document.addEventListener('raqib:themechange', drawAll);
             })();
         </script>
     }

@@ -1,189 +1,249 @@
 /* ==========================================================================
-   BranchAudit — design system (dark default + light mode, 2026-09-18)
+   رقيب (BranchAudit) — design system
    ---------------------------------------------------------------------------
-   Layout and most components use Tailwind utility classes directly in the
-   .cshtml markup (Tailwind is loaded via CDN in Views/Shared/_Layout.cshtml,
-   alongside Lucide icons — see the KABO SOP UI template this was adapted
-   from). This file holds:
-     1. The CSS custom-property palette every themed Tailwind arbitrary-value
-        class in the views reads from (e.g. `bg-[rgb(var(--rgb-surface))]`),
-        defined once for dark (:root, the default — identical to the original
-        hardcoded dark theme) and once for light (:root[data-theme="light"]).
-        Colors are stored as space-separated "R G B" triples so markup can
-        apply Tailwind's alpha-modifier syntax directly:
-        `bg-[rgb(var(--rgb-surface)/70%)]`.
-     2. The badge/status/score classes whose names are emitted straight from
-        C# view models (BranchRow.ScoreCssClass, AuditReportViewModel.
-        ScoreCssClass, TicketRow's severity/status helpers) rather than
-        written directly in markup, so Tailwind's JIT never sees them as
-        literal utility names. Their dark rules are untouched from before this
-        pass; a light override block adjusts them for legibility on a white
-        surface only.
-     3. Reusable "component" classes Tailwind's CDN runtime can't generate on
-        its own: alert/message boxes (.alert-danger/.alert-warning), the
-        off-canvas mobile sidebar, and the theme-toggle button.
+   2026-10-12: UI theme v2 — "Raqib Espresso" (warm coffee-house palette:
+   espresso sidebar, navy accents, orange primary actions). Light is the
+   default (:root); dark = class "dark" on <html> (set before first paint by
+   the head script in _Layout/_ExamLayout from localStorage "raqib-theme",
+   falling back to prefers-color-scheme). Was: dark default + [data-theme=light].
+
+   Every color lives in the tokens below as space-separated "R G B" channels,
+   so both Tailwind arbitrary values (`bg-[rgb(var(--rgb-surface))]`) and the
+   semantic names in the Tailwind config (`bg-surface`, `text-muted`,
+   `bg-accent/20`…) can apply an alpha. Changing the palette later = edit
+   these variables only. Translucent spec colors (borders, tinted badge
+   backgrounds) are pre-blended onto the surface so they stay opaque tokens.
+
+   Orange (--rgb-accent*) = primary actions only — never in the sidebar.
+   Text on orange / gold = --rgb-on-accent (dark espresso, never white).
    ========================================================================== */
 
 :root {
     /* Surfaces */
-    --rgb-page: 2 6 23;             /* slate-950 */
-    --rgb-surface: 15 23 42;        /* slate-900 */
-    --rgb-surface-2: 30 41 59;      /* slate-800 */
-    --rgb-surface-3: 51 65 85;      /* slate-700 */
+    --rgb-page: 247 240 228;         /* #F7F0E4 */
+    --rgb-surface: 255 252 246;      /* #FFFCF6 cards */
+    --rgb-surface-2: 246 238 225;    /* inputs, hover rows */
+    --rgb-surface-3: 236 225 207;    /* pressed / tracks */
+    --page-glow: rgba(242, 140, 40, .12);
+    --card-shadow: 0 2px 10px rgba(43, 29, 20, .05);
+    --card-shadow-hover: 0 12px 26px -8px rgba(43, 29, 20, .16);
 
-    /* Borders */
-    --rgb-border: 30 41 59;         /* slate-800 */
-    --rgb-border-strong: 51 65 85;  /* slate-700 */
+    /* Borders — rgba(43,29,20,.07) / .14 blended onto the surface */
+    --rgb-border: 240 236 230;
+    --rgb-border-strong: 225 220 214;
 
     /* Text */
-    --rgb-text-heading: 241 245 249; /* slate-100 (and plain "white" headings) */
-    --rgb-text-primary: 226 232 240; /* slate-200 */
-    --rgb-text-secondary: 203 213 225; /* slate-300 */
-    --rgb-text-muted: 148 163 184;   /* slate-400 */
-    --rgb-text-faint: 100 116 139;   /* slate-500 */
-    --rgb-text-subtle: 71 85 105;    /* slate-600 */
+    --rgb-text-heading: 43 29 20;    /* #2B1D14 */
+    --rgb-text-primary: 43 29 20;
+    --rgb-text-secondary: 78 61 48;
+    --rgb-text-muted: 110 90 73;     /* #6E5A49 */
+    --rgb-text-faint: 118 97 79;     /* #76614F — hints/dates, still ≥ 5:1 */
+    --rgb-text-subtle: 176 160 142;  /* separators / decoration only */
+    --rgb-h2: 13 75 102;             /* section headings = navy */
 
-    /* Accent (emerald) — deliberately the same in both themes: it's the
-       brand color, not a surface/text tone, and already has enough contrast
-       against both a dark card and a white one at the shades used below. */
-    --rgb-accent: 16 185 129;        /* emerald-500 */
-    --rgb-accent-600: 5 150 105;     /* emerald-600 */
-    --rgb-accent-teal: 15 118 110;   /* teal-700, logo gradient stop */
+    /* Accent = orange, primary actions. accent-600 is the button fill, accent its hover. */
+    --rgb-accent: 245 160 76;        /* #F5A04C hover */
+    --rgb-accent-600: 242 140 40;    /* #F28C28 */
+    --rgb-accent-teal: 13 75 102;    /* legacy name (logo gradient stop) → navy */
+    --rgb-on-accent: 43 29 20;       /* text on orange / gold */
+    --rgb-accent-text: 168 83 12;    /* #A8530C (spec #B45A0E darkened to pass 4.5:1 on the page) */
+    --rgb-accent-text-hover: 140 66 8;
+    --rgb-accent-900: 246 214 180;   /* tinted panel borders */
+    --rgb-accent-800: 240 186 128;
+    --rgb-accent-950: 253 238 220;   /* gradient tint */
+    --accent-shadow: 0 6px 16px -4px rgba(242, 140, 40, .45);
 
-    /* Accent text/border — these DO flip: emerald-400 text reads fine on a
-       dark card but fails contrast on white, so light mode uses a darker
-       emerald for text/hairline roles while keeping button fills the same. */
-    --rgb-accent-text: 52 211 153;      /* emerald-400 */
-    --rgb-accent-text-hover: 110 231 183; /* emerald-300 */
-    --rgb-accent-900: 6 78 59;          /* emerald-900 — deep tinted panel borders */
-    --rgb-accent-800: 6 95 70;          /* emerald-800 */
-    --rgb-accent-950: 2 44 34;          /* emerald-950 — gradient tint stop */
+    /* Brand */
+    --rgb-gold: 201 169 106;         /* #C9A96A */
+    --rgb-navy: 13 75 102;           /* #0D4B66 */
+    --rgb-navy-chart: 13 75 102;     /* #5FA3C2 in dark */
+    --rgb-thead: 233 240 242;        /* #E9F0F2 table header */
+    --rgb-thead-text: 13 75 102;
+    --rgb-initials-bg: 220 234 240;  /* #DCEAF0 */
+    --rgb-initials-text: 13 75 102;
+    --rgb-seg-on: 13 75 102;         /* active segmented filter */
+    --rgb-seg-on-text: 255 255 255;
 
-    /* Danger / warning (alert boxes + a couple of badges) */
-    --rgb-danger: 239 68 68;        /* red-500 */
-    --rgb-danger-text: 252 165 165; /* red-300 */
-    --rgb-danger-bg: 69 10 10;      /* red-950 */
-    --rgb-danger-border: 153 27 27; /* red-800 */
-    --rgb-danger-border-2: 127 29 29; /* red-900 */
-    --rgb-warning: 245 158 11;      /* amber-500 */
-    --rgb-warning-600: 217 119 6;   /* amber-600 — solid warning button fill, same both themes */
-    --rgb-warning-text: 251 191 36; /* amber-400 */
-    --rgb-warning-bg: 69 26 3;      /* amber-950 */
-    --rgb-warning-border: 146 64 14; /* amber-800 */
+    /* Status */
+    --rgb-success: 94 143 115;       /* #5E8F73 bar/dot */
+    --rgb-success-text: 63 107 82;   /* #3F6B52 */
+    --rgb-success-bg: 227 238 231;   /* #E3EEE7 */
+    --rgb-success-border: 196 219 205;
+    --rgb-warning: 201 169 106;      /* #C9A96A bar/dot */
+    --rgb-warning-600: 184 148 80;   /* solid warning button (dark text) */
+    --rgb-warning-text: 122 90 31;   /* #7A5A1F */
+    --rgb-warning-bg: 243 230 198;   /* #F3E6C6 */
+    --rgb-warning-border: 228 209 160;
+    --rgb-danger: 200 57 47;         /* #C8392F bar/dot */
+    --rgb-danger-text: 163 48 42;    /* #A3302A */
+    --rgb-danger-bg: 248 224 220;    /* #F8E0DC */
+    --rgb-danger-border: 238 194 187;
+    --rgb-danger-border-2: 238 194 187;
+    --rgb-danger-solid: 200 57 47;   /* solid danger buttons/counters, white text 5.1:1 */
+    --danger-card-bg: #FBEAE6;
+    --danger-card-border: rgba(200, 57, 47, .18);
+    --rgb-info: 13 75 102;           /* navy */
+    --rgb-info-text: 13 75 102;
 
-    /* 2026-10-01 — "today" (Visits page: KPI + calendar chips) */
-    --rgb-info: 59 130 246;          /* blue-500 */
-    --rgb-info-text: 96 165 250;     /* blue-400 */
+    /* Severity / heatmap */
+    --rgb-sev-high: 200 57 47;
+    --rgb-sev-medium: 201 169 106;
+    --rgb-sev-low: 110 90 73;
+    --rgb-heat-good: 94 143 115;
+    --rgb-heat-bad: 200 57 47;
 
-    /* 2026-09-29 — QualityManager dashboard (docs/design/qm-dashboard) */
-    --rgb-success: 52 196 106;       /* up-trend / "good" deltas */
-    --rgb-gold: 224 176 74;          /* compliance-target line */
-    --rgb-sev-high: 239 90 90;
-    --rgb-sev-medium: 230 164 42;
-    --rgb-sev-low: 148 163 184;
-    --rgb-hero-from: 17 72 62;       /* dark hero card gradient (white text in both themes) */
-    --rgb-hero-to: 10 30 26;
-    --rgb-hero-muted: 156 201 191;
-    --rgb-heat-good: 31 184 155;     /* heatmap: above target */
-    --rgb-heat-bad: 217 54 54;       /* heatmap: below target */
+    /* Hero / greeting card — navy in both themes, cream text */
+    --rgb-hero-from: 13 75 102;      /* #0D4B66 */
+    --rgb-hero-to: 8 46 64;          /* #082E40 */
+    --rgb-hero-text: 244 230 193;    /* #F4E6C1 */
+    --rgb-hero-muted: 191 208 214;
+    --rgb-hero-accent: 247 168 90;   /* #F7A85A highlighted counts */
+    /* delta pills on the navy hero (same in both themes; ≥ 5.3:1 on #0D4B66) */
+    --rgb-delta-up-text: 214 240 223;   /* #D6F0DF on rgba(123,166,141,.30) */
+    --rgb-delta-up-bg: 123 166 141;
+    --rgb-delta-down-text: 255 225 218; /* #FFE1DA on rgba(226,87,76,.30) */
+    --rgb-delta-down-bg: 226 87 76;
 
-    /* 2026-09-29 — app sidebar (dark green in both themes, docs/design/qm-dashboard) */
-    /* 2026-09-30: dark theme → navy like the cards/header (was 7 14 13 / 16 32 29, greenish-black);
-       teal stays for accents only (active item, hover icons). Light theme redefines both below. */
-    --rgb-side: var(--rgb-surface);
-    --rgb-side-2: var(--rgb-surface-2); /* hover / user card / dropdown border */
-    --rgb-side-ink: 201 219 214;
-    --rgb-side-mute: 111 141 134;    /* section labels, tagline, role */
-    --rgb-side-accent: 47 211 179;   /* active item bar */
-    --rgb-side-badge: 217 54 54;
-    --rgb-side-badge-soft: 31 74 66;
-    --rgb-side-badge-soft-text: 143 227 208;
+    /* Sidebar — 2026-10-12 (later): CREAM in light mode, espresso in dark (.dark below). Label/tagline/role
+       were darkened from the spec's #9A8670 / #8A7660 (3.2 / 4.0:1) to pass 4.5:1 on #FBF6EA. */
+    --side-bg: #FBF6EA;
+    --side-border: rgba(43, 29, 20, .08);
+    --side-divider: rgba(43, 29, 20, .15);
+    --rgb-side: 251 246 234;         /* #FBF6EA (mobile panel, flyouts) */
+    --rgb-side-2: 239 233 221;       /* hover = rgba(43,29,20,.06) on cream */
+    --rgb-side-card: 241 235 223;    /* user card = rgba(43,29,20,.05) on cream */
+    --rgb-side-ink: 90 74 59;        /* #5A4A3B nav text (7.9:1) */
+    --rgb-side-name: 43 29 20;       /* user card name */
+    --rgb-side-sec: 128 108 86;      /* #806C56 section label (4.6:1) */
+    --rgb-side-mute: 120 100 80;     /* #786450 tagline / role (5.2:1; 4.7:1 on the card) */
+    --rgb-side-accent: 201 169 106;  /* gold: active item */
+    --rgb-side-on-accent: 43 29 20;
+    --rgb-side-badge: 201 169 106;
+    --rgb-side-badge-text: 43 29 20;
+    --rgb-side-badge-soft: 74 58 40;
+    --rgb-side-badge-soft-text: 216 188 133;
 
-    /* 2026-09-30 — top bar (header): its own tone so light mode gets the spec's #F9FAFB/#E5E7EB */
-    --rgb-topbar: 15 23 42;          /* slate-900, same as surface */
-    --rgb-topbar-border: 30 41 59;   /* slate-800 */
+    /* Top bar */
+    --rgb-topbar: 247 240 228;
+    --rgb-topbar-border: 234 224 210;
 
     /* Overlays / misc */
-    --rgb-overlay: 0 0 0;            /* modal/backdrop scrim base */
-    --rgb-scrollbar-track: 2 6 23;
-    --rgb-scrollbar-thumb: 30 41 59;
-    --rgb-scrollbar-thumb-hover: 51 65 85;
+    --rgb-overlay: 20 12 8;
+    --rgb-scrollbar-track: 247 240 228;
+    --rgb-scrollbar-thumb: 214 200 180;
+    --rgb-scrollbar-thumb-hover: 190 172 148;
+
+    /* Chart.js series (Dashboard/BranchHome etc. read these) */
+    --rgb-chart-1: 242 140 40;
+    --rgb-chart-2: 13 75 102;
+    --rgb-chart-3: 201 169 106;
+    --rgb-chart-4: 123 166 141;
+    --rgb-chart-5: 200 57 47;
+    --rgb-chart-6: 140 106 58;
+
+    /* 2026-10-12: Trello board («المهام»). Column = a step darker than the page; label fills carry white text
+       (plum 6.7:1, success 6.1:1) — the other label colours reuse danger-solid / accent-600 / gold / navy.
+       Quick-edit action stack = espresso with cream text in both themes (14:1). */
+    --rgb-board-col: 239 230 214;    /* #EFE6D6 — muted 5.3:1, faint 4.7:1 on it */
+    --rgb-label-plum: 122 74 134;    /* #7A4A86 */
+    --rgb-label-success: 63 107 82;  /* #3F6B52 */
+    --rgb-qe-stack: 43 29 20;        /* #2B1D14 */
+    --rgb-qe-stack-text: 244 230 193;
+    --rgb-on-label: 255 255 255;     /* text on danger / navy / success / plum label fills */
 }
 
-:root[data-theme="light"] {
-    /* Surfaces — page stays a soft off-white (not pure white) so cards on
-       top of it (near-white, #fdfdfe) read as a visibly distinct, slightly
-       elevated layer instead of blending flat into the background. See also
-       the card elevation shadow further down, which does most of the actual
-       "lift" work since translucent card backgrounds barely darken/lighten
-       against an already-light page (unlike in dark mode, where the same
-       translucency reads as a strong highlight against a near-black page). */
-    --rgb-page: 241 245 249;        /* slate-100 — app background */
-    --rgb-surface: 253 253 254;     /* near-white cards, #fdfdfe */
-    --rgb-surface-2: 241 245 249;   /* slate-100 */
-    --rgb-surface-3: 226 232 240;   /* slate-200 */
+:root.dark {
+    --rgb-page: 21 16 13;            /* #15100D */
+    --rgb-surface: 33 23 18;         /* #211712 */
+    --rgb-surface-2: 42 31 24;
+    --rgb-surface-3: 56 43 34;
+    --page-glow: rgba(242, 140, 40, .10);
+    --card-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+    --card-shadow-hover: 0 14px 28px -8px rgba(0, 0, 0, .55);
 
-    /* Borders */
-    --rgb-border: 226 232 240;      /* slate-200 */
-    --rgb-border-strong: 203 213 225; /* slate-300 */
+    /* rgba(244,230,193,.07) / .14 blended onto the surface */
+    --rgb-border: 48 37 30;
+    --rgb-border-strong: 63 52 43;
 
-    /* Text */
-    --rgb-text-heading: 15 23 42;    /* slate-900 */
-    --rgb-text-primary: 30 41 59;    /* slate-800 */
-    --rgb-text-secondary: 51 65 85;  /* slate-700 */
-    /* 2026-10-02 (UI font switch, light-mode readability): muted/faint one step darker each.
-       faint was slate-400 (~2.6:1 on white, fails AA) yet carries real info in 150+ spots (hints,
-       dates, "منذ … يوم", empty states) — now slate-500 (~4.8:1); muted slate-500 → slate-600 so
-       muted stays visibly stronger than faint. subtle (separators/decoration) unchanged. */
-    --rgb-text-muted: 71 85 105;     /* slate-600 */
-    --rgb-text-faint: 100 116 139;   /* slate-500 */
-    --rgb-text-subtle: 148 163 184;  /* slate-400 (was slate-600 in dark — kept legible) */
+    --rgb-text-heading: 244 230 193; /* #F4E6C1 */
+    --rgb-text-primary: 238 224 190;
+    --rgb-text-secondary: 216 200 170;
+    --rgb-text-muted: 187 169 142;   /* #BBA98E */
+    --rgb-text-faint: 163 143 116;   /* #A38F74 */
+    --rgb-text-subtle: 110 96 80;
+    --rgb-h2: 244 230 193;
 
-    /* Accent text/border — darker/more saturated shades than a naive 1:1
-       swap would give, tuned specifically for light-mode contrast:
-       emerald-600 text (5,150,105 on white) sits right at ~3.6:1 contrast,
-       which reads a little washed out and fails AA for normal-size text —
-       emerald-700 clears ~5:1. The tinted "soft button"/panel borders
-       (accent-800/900) were similarly too pale (emerald-100/200 at 40-60%
-       opacity over an already-light page is nearly invisible) — bumped one
-       shade more saturated so borders actually show up. */
-    --rgb-accent-text: 4 120 87;        /* emerald-700 */
-    --rgb-accent-text-hover: 6 95 70;   /* emerald-800 */
-    --rgb-accent-900: 167 243 208;      /* emerald-200 (was emerald-100) */
-    --rgb-accent-800: 110 231 183;      /* emerald-300 (was emerald-200) */
-    --rgb-accent-950: 209 250 229;      /* emerald-100 — kept subtle, decorative gradient tint only */
+    --rgb-accent: 245 160 76;
+    --rgb-accent-600: 242 140 40;
+    --rgb-accent-text: 247 168 90;   /* #F7A85A */
+    --rgb-accent-text-hover: 250 192 132;
+    --rgb-accent-900: 84 52 26;
+    --rgb-accent-800: 112 68 28;
+    --rgb-accent-950: 46 29 16;
+    --accent-shadow: 0 6px 18px -4px rgba(242, 140, 40, .35);
 
-    /* Danger / warning — same reasoning as accent-800/900 above: the border
-       tones were a shade too pale to read against a light page. */
-    --rgb-danger-text: 185 28 28;    /* red-700 */
-    --rgb-danger-bg: 254 242 242;    /* red-50 */
-    --rgb-danger-border: 252 165 165; /* red-300 (was red-200) */
-    --rgb-danger-border-2: 252 165 165; /* red-300 */
-    --rgb-warning-text: 180 83 9;    /* amber-700 */
-    --rgb-warning-bg: 255 251 235;   /* amber-50 */
-    --rgb-warning-border: 252 211 77; /* amber-300 (was amber-200) */
-    --rgb-info: 59 130 246;          /* blue-500 */
-    --rgb-info-text: 29 78 216;      /* blue-700 */
+    --rgb-navy-chart: 95 163 194;    /* #5FA3C2 */
+    --rgb-thead: 26 41 47;           /* rgba(13,75,102,.35) on the surface */
+    --rgb-thead-text: 244 230 193;
+    --rgb-initials-bg: 44 48 50;     /* rgba(95,163,194,.18) on the surface */
+    --rgb-initials-text: 140 195 219; /* #8CC3DB */
+    --rgb-seg-on: 13 75 102;
+    --rgb-seg-on-text: 255 255 255;
 
-    /* 2026-09-29 — QualityManager dashboard */
-    --rgb-success: 22 163 74;
-    --rgb-gold: 200 150 42;
-    --rgb-sev-high: 217 54 54;
-    --rgb-sev-medium: 211 139 5;
-    --rgb-sev-low: 138 151 147;
-    --rgb-hero-from: 13 59 51;
-    --rgb-hero-to: 11 31 27;
-    --rgb-heat-good: 13 122 103;
-    --rgb-side: 11 31 27;
-    --rgb-side-2: 18 48 42;
-    --rgb-topbar: 249 250 251;       /* #F9FAFB */
-    --rgb-topbar-border: 229 231 235; /* #E5E7EB */
+    --rgb-success: 123 166 141;      /* #7BA68D */
+    --rgb-success-text: 156 196 172; /* #9CC4AC */
+    --rgb-success-bg: 47 46 38;      /* rgba(123,166,141,.16) on the surface */
+    --rgb-success-border: 64 72 58;
+    --rgb-warning: 201 169 106;
+    --rgb-warning-600: 184 148 80;
+    --rgb-warning-text: 216 188 133; /* #D8BC85 */
+    --rgb-warning-bg: 60 46 32;      /* rgba(201,169,106,.16) on the surface */
+    --rgb-warning-border: 92 75 48;
+    --rgb-danger: 226 87 76;         /* #E2574C */
+    --rgb-danger-text: 240 138 128;  /* #F08A80 */
+    --rgb-danger-bg: 62 33 27;       /* rgba(226,87,76,.15) on the surface */
+    --rgb-danger-border: 96 44 37;
+    --rgb-danger-border-2: 96 44 37;
+    --rgb-danger-solid: 184 56 46;   /* #B8382E — #E2574C is too light for white text */
+    --danger-card-bg: linear-gradient(160deg, #3B1A18, #261411);
+    --danger-card-border: rgba(226, 87, 76, .28);
+    --rgb-info: 95 163 194;
+    --rgb-info-text: 140 195 219;
 
-    /* Overlays / misc */
-    --rgb-overlay: 0 0 0;            /* neutral black scrim in light mode too (was slate-900, which tinted the page blue) */
-    --rgb-scrollbar-track: 241 245 249;
-    --rgb-scrollbar-thumb: 203 213 225;
-    --rgb-scrollbar-thumb-hover: 148 163 184;
+    --rgb-sev-high: 226 87 76;
+    --rgb-sev-low: 187 169 142;
+    --rgb-heat-good: 123 166 141;
+    --rgb-heat-bad: 226 87 76;
+
+    /* sidebar: unchanged dark espresso */
+    --side-bg: linear-gradient(180deg, #1B130F 0%, #140E0B 100%);
+    --rgb-side: 27 19 15;
+    --rgb-side-2: 44 36 29;
+    --rgb-side-card: 44 36 29;
+    --rgb-side-ink: 230 216 191;
+    --rgb-side-name: 230 216 191;
+    --rgb-side-sec: 184 165 135;
+    --rgb-side-mute: 184 165 135;
+
+    --rgb-topbar: 21 16 13;
+    --rgb-topbar-border: 44 34 27;
+
+    --rgb-overlay: 0 0 0;
+    --rgb-scrollbar-track: 21 16 13;
+    --rgb-scrollbar-thumb: 63 52 43;
+    --rgb-scrollbar-thumb-hover: 92 78 64;
+
+    --rgb-chart-2: 95 163 194;
+    --rgb-chart-5: 226 87 76;
+    --rgb-chart-6: 176 138 84;
+
+    /* 2026-10-12: Trello board — faint #A38F74 on the column 5.9:1; white on plum #8E5A9B 5.1:1. */
+    --rgb-board-col: 25 18 16;       /* #191210 — a step below the cards (#211712) */
+    --rgb-label-plum: 142 90 155;    /* #8E5A9B */
+    --rgb-label-success: 63 107 82;
+    --rgb-qe-stack: 43 29 20;
+    --rgb-qe-stack-text: 244 230 193;
+    --rgb-on-label: 255 255 255;     /* text on danger / navy / success / plum label fills */
 }
 
 * {
@@ -198,13 +258,35 @@ html, body {
    <head>; same stack as Tailwind's font-sans there. (IBM Plex Sans Arabic was tried first the same
    day and replaced — its Arabic looked disconnected.) Exceptions on purpose: the Raqib
    wordmark (Tajawal), the landing page (own <head>, Alexandria), the audit report (CairoAr). */
+/* 2026-10-12 (theme v2): body = IBM Plex Sans Arabic; headings (page/card titles, greeting) = Amiri 700
+   (.font-display / h1 / h2 below). Both loaded in _Layout/_ExamLayout <head>. */
 body {
-    font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
     line-height: 1.6;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-color: rgb(var(--rgb-page));
+    background-image: radial-gradient(900px 520px at 0% 0%, var(--page-glow), transparent 70%);
+    background-attachment: fixed;
 }
+[dir="rtl"] body {
+    background-image: radial-gradient(900px 520px at 100% 0%, var(--page-glow), transparent 70%);
+}
+.font-display,
+main h1,
+main h2.font-black, main h2.font-extrabold, main h2.font-bold,
+main h3.font-black, .bh-card-title, .bh-greet h2, .section-title {
+    font-family: 'Amiri', 'IBM Plex Sans Arabic', serif;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+/* section headings (h2) in navy (cream in dark) — only the ones written in the heading colour */
+main h2[class*="--rgb-text-heading"] { color: rgb(var(--rgb-h2)); }
+/* Amiri sits small next to Plex at the same px size — one step up for the small card titles */
+main :is(h2, h3).text-sm:is(.font-bold, .font-black, .font-display), main .font-display.text-sm { font-size: 1.0625rem; }
+main .font-display.text-base { font-size: 1.1875rem; }
+main .bh-card-title { font-size: 1.0625rem; }
 
 /* Typography polish — identical in both themes (not theme-conditional), so
    this isn't "dark mode's look" vs "light mode's look": it's one rule that
@@ -281,13 +363,18 @@ td.font-mono {
    follow the mockup (.side/.nav/.sec/.foot there). Markup: _Layout.cshtml.
    ========================================================================== */
 .app-sidebar {
-    background-color: rgb(var(--rgb-side));
+    background: var(--side-bg);
     color: rgb(var(--rgb-side-ink));
 }
+:root:not(.dark) .app-sidebar { border-inline-end: 1px solid var(--side-border); } /* inner edge, next to the content */
+:root:not(.dark) .side-head { border-bottom: 1px dashed var(--side-divider); margin-bottom: 6px; }
+/* logo: cream wordmark on dark, brown/gold on light — both <img> rendered, CSS picks one */
+:root.dark .side-brand .logo-light,
+:root:not(.dark) .side-brand .logo-dark { display: none; }
 .side-sec {
     font-size: 10.5px;
-    font-weight: 500;
-    color: rgb(var(--rgb-side-mute));
+    font-weight: 600;
+    color: rgb(var(--rgb-side-sec));
     padding: 16px 10px 6px;
 }
 .side-nav {
@@ -295,15 +382,15 @@ td.font-mono {
     align-items: center;
     gap: 11px;
     padding: 9px 10px;
-    border-radius: 9px;
+    border-radius: 10px;
     font-size: 13.5px;
     color: rgb(var(--rgb-side-ink));
     text-decoration: none;
     transition: background-color .15s ease, color .15s ease;
 }
 .side-nav:hover {
-    background-color: rgb(var(--rgb-side-2) / 60%);
-    color: #fff;
+    background-color: rgb(var(--rgb-side-2));
+    color: rgb(var(--rgb-side-ink));
 }
 .side-nav svg {
     width: 18px;
@@ -312,42 +399,30 @@ td.font-mono {
     stroke-width: 1.7;
     opacity: .85;
 }
-/* Active item: a 3px accent bar on the start edge (right in RTL, left in LTR). */
+/* 2026-10-12 (theme v2): active item = solid gold, espresso text, bold (both themes). Orange is never used here. */
 .side-nav.on {
-    background-color: rgb(var(--rgb-side-2));
-    color: #fff;
-    box-shadow: inset -3px 0 0 rgb(var(--rgb-side-accent));
+    background-color: rgb(var(--rgb-side-accent));
+    color: rgb(var(--rgb-side-on-accent));
+    font-weight: 700;
 }
-[dir="ltr"] .side-nav.on {
-    box-shadow: inset 3px 0 0 rgb(var(--rgb-side-accent));
-}
-/* 2026-09-30, dark theme only: 1px separator on the inner edge, active item = subtle teal tint on
-   the navy, teal icons on hover. Light theme keeps the rules above unchanged. */
-:root:not([data-theme="light"]) .app-sidebar {
-    border-inline-end: 1px solid rgb(var(--rgb-border));
-}
-:root:not([data-theme="light"]) .side-nav.on {
-    background-color: rgb(var(--rgb-side-accent) / 11%);
-}
-:root:not([data-theme="light"]) .side-nav:hover svg {
-    color: rgb(var(--rgb-side-accent));
-}
+.side-nav.on svg { opacity: 1; }
+.side-nav.on .side-badge { background-color: rgb(var(--rgb-side-on-accent)); color: rgb(var(--rgb-side-accent)); }
 .side-badge {
     margin-inline-start: auto;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 18px;
     padding: 0 7px;
     border-radius: 20px;
     background-color: rgb(var(--rgb-side-badge));
-    color: #fff;
+    color: rgb(var(--rgb-side-badge-text));
 }
 .side-badge.soft {
     background-color: rgb(var(--rgb-side-badge-soft));
     color: rgb(var(--rgb-side-badge-soft-text));
 }
 .side-foot {
-    background-color: rgb(var(--rgb-side-2));
+    background-color: rgb(var(--rgb-side-card));
     border-radius: 12px;
 }
 .side-avatar {
@@ -356,12 +431,22 @@ td.font-mono {
     border-radius: 9999px;
     display: grid;
     place-items: center;
-    font-weight: 600;
+    font-weight: 700;
     font-size: 13px;
-    color: #fff;
-    background: linear-gradient(135deg, #12a58b, #0b5d50);
+    color: rgb(var(--rgb-side-on-accent));
+    background: rgb(var(--rgb-side-accent));
     flex-shrink: 0;
 }
+/* 2026-10-12: sidebar logo = wwwroot/images/raqeeb-logo-onlight.png (light) / raqeeb-logo-ondark.png (dark), swapped at .side-brand above; full width, no card behind it. */
+.side-brand { display: block; text-decoration: none; }
+.side-brand img { display: block; width: 100%; max-width: 220px; height: auto; margin-inline: auto; }
+.side-tagline { margin-top: 6px; margin-bottom: 12px; text-align: center; font-size: 12px; line-height: 1.5; text-wrap: balance; color: rgb(var(--rgb-side-mute)); }
+/* 2026-10-12: login page logo panel — same logo pair + swap as the sidebar. Own class (not .side-brand): html.sidebar-collapsed hides .side-brand/.side-tagline. */
+.login-brand img { display: block; width: 100%; max-width: 220px; height: auto; margin-inline: auto; }
+:root.dark .login-brand .logo-light,
+:root:not(.dark) .login-brand .logo-dark { display: none; }
+.sidebar-collapsed .login-brand .side-tagline { display: block; }
+.side-mark { display: none; }
 
 /* ==========================================================================
    Raqib app logo (2026-09-30, docs/design/brand) — markup: Views/Shared/_RaqibLogo.cshtml +
@@ -378,11 +463,11 @@ td.font-mono {
     font-family: 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif;
     white-space: nowrap;
 }
-/* The sidebar is dark in both themes (navy in dark, green in light) → the dark-surface gold (= --rgb-gold of the dark theme). */
+/* The sidebar is espresso in both themes (2026-10-12) → gold wordmark + cream outline. */
 .app-sidebar .raqib-logo {
-    --raqib-gold: 224 176 74;
+    --raqib-gold: var(--rgb-gold);
     --raqib-mute: var(--rgb-side-mute);
-    color: #fff;
+    color: rgb(var(--rgb-side-ink));
 }
 .raqib-symbol {
     display: block;
@@ -436,7 +521,7 @@ td.font-mono {
     color: rgb(var(--rgb-side-mute));
 }
 .side-collapse:hover {
-    color: #fff;
+    color: rgb(var(--rgb-side-ink));
     background-color: rgb(var(--rgb-side-2));
 }
 [dir="ltr"] .flip-ltr {
@@ -461,7 +546,7 @@ td.font-mono {
 .side-group-btn[aria-expanded="true"] .side-group-badge { display: none; }
 .side-group-btn[aria-expanded="true"] .side-group-badge + .side-chev { margin-inline-start: auto; }
 /* collapsed group that holds the current page: lit header (the item itself is hidden) */
-.side-group.has-active .side-group-btn[aria-expanded="false"] { color: #fff; }
+.side-group.has-active .side-group-btn[aria-expanded="false"] { color: rgb(var(--rgb-side-ink)); font-weight: 700; }
 .side-group.has-active .side-group-btn[aria-expanded="false"] svg:first-child { color: rgb(var(--rgb-side-accent)); opacity: 1; }
 .side-group-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
 .side-group[data-open="true"] .side-group-panel { grid-template-rows: 1fr; }
@@ -488,7 +573,10 @@ td.font-mono {
     }
     .sidebar-collapsed .side-label,
     .sidebar-collapsed .side-chev,
-    .sidebar-collapsed .raqib-words { display: none; }
+    .sidebar-collapsed .raqib-words,
+    .sidebar-collapsed .side-brand,
+    .sidebar-collapsed .side-tagline { display: none; }
+    .sidebar-collapsed .side-mark { display: flex; justify-content: center; }
     .sidebar-collapsed .side-head { display: flex; flex-direction: column; align-items: center; gap: 10px; }
     .sidebar-collapsed .side-logo { padding-inline-end: 0; }
     .sidebar-collapsed .side-logo svg { width: 44px; height: auto; }
@@ -643,38 +731,46 @@ td.font-mono {
 }
 .topbar-tab.on {
     font-weight: 700;
-    color: rgb(var(--rgb-accent-text));
-    background-color: rgb(var(--rgb-accent) / 12%);
+    color: rgb(var(--rgb-seg-on-text));
+    background-color: rgb(var(--rgb-seg-on));
 }
+/* 2026-10-12: the orange primary action («+ تذكرة جديدة», «جدولة زيارة») — espresso text, soft orange shadow. */
 .topbar-primary {
-    height: 2.25rem;
+    height: 2.75rem;
     display: inline-flex;
     align-items: center;
     gap: .375rem;
-    padding: 0 1.125rem;
-    border-radius: .625rem;
+    padding: 0 1.25rem;
+    border-radius: .875rem;
     font-size: .8125rem;
     font-weight: 700;
     white-space: nowrap;
     text-decoration: none;
-    color: #fff;
-    background-color: rgb(var(--rgb-accent-600));   /* #059669 */
-    box-shadow: 0 1px 2px rgb(5 150 105 / 25%);
+    color: rgb(var(--rgb-on-accent));
+    background-color: rgb(var(--rgb-accent-600));
+    box-shadow: var(--accent-shadow);
+    transition: transform 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
 }
 .topbar-primary:hover {
-    background-color: #047857;                         /* emerald-700 */
-    color: #fff;
+    background-color: rgb(var(--rgb-accent));
+    color: rgb(var(--rgb-on-accent));
+    transform: translateY(-1px);
 }
 
 /* ==========================================================================
-   Theme toggle button — the sun/moon glyphs cross-fade + rotate in place
-   instead of hard-swapping via display:none, so the toggle control itself
-   feels like part of the "smooth switch" rather than an abrupt jump cut.
-   #theme-toggle needs a fixed box (.topbar-icon, set in _Layout.cshtml) since
-   both icons are pulled out of flow via position:absolute.
+   Theme toggle (2026-10-12): 44px icon button — moon in light (switch to dark),
+   sun in dark. The glyphs cross-fade + rotate; site.js flips html.dark and the
+   aria-label. Both icons are absolutely positioned inside the fixed box.
    ========================================================================== */
 #theme-toggle {
     position: relative;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: .875rem;
+    background-color: rgb(var(--rgb-surface));
+    border: 1px solid rgb(var(--rgb-border));
+    box-shadow: var(--card-shadow);
+    color: rgb(var(--rgb-text-heading));
 }
 #theme-toggle .theme-icon {
     position: absolute;
@@ -684,17 +780,21 @@ td.font-mono {
     transform: scale(.5) rotate(-90deg);
     transition: opacity 200ms ease, transform 200ms ease;
 }
-#theme-toggle .theme-toggle-icon-dark {
+:root:not(.dark) #theme-toggle .theme-toggle-icon-dark,
+:root.dark #theme-toggle .theme-toggle-icon-light {
     opacity: 1;
     transform: scale(1) rotate(0deg);
 }
-:root[data-theme="light"] #theme-toggle .theme-toggle-icon-light {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
+
+/* Header danger pill («X تذاكر عالية الخطورة») — dot with a soft ring. */
+.hdr-pill-danger {
+    display: inline-flex; align-items: center; gap: .45rem;
+    padding: .3rem .8rem; border-radius: 999px; font-size: 12px; font-weight: 700; text-decoration: none;
+    color: rgb(var(--rgb-danger-text)); background: rgb(var(--rgb-danger-bg)); border: 1px solid rgb(var(--rgb-danger-border));
 }
-:root[data-theme="light"] #theme-toggle .theme-toggle-icon-dark {
-    opacity: 0;
-    transform: scale(.5) rotate(90deg);
+.dot-danger {
+    width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0;
+    background: rgb(var(--rgb-danger)); box-shadow: 0 0 0 4px rgb(var(--rgb-danger) / 18%);
 }
 
 /* ==========================================================================
@@ -728,35 +828,25 @@ a.rounded-2xl, a.rounded-xl, button.rounded-2xl, button.rounded-xl {
 }
 a.rounded-2xl:hover, a.rounded-xl:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, .10);
+    box-shadow: var(--card-shadow-hover);
 }
 button.rounded-2xl:hover, button.rounded-xl:hover {
     transform: translateY(-1px);
 }
 
-/* Light-mode card elevation — dark mode's cards read as a distinct "glass
-   panel" layer from translucency + a visible hairline border over a
-   near-black page; neither trick works the same way in light mode (a
-   near-white card at 70-90% opacity over an off-white page is nearly
-   indistinguishable from the page, and a slate-200 border on a near-white
-   card reads as a flat, pasted-on outline rather than depth). So light mode
-   drops the border entirely and leans on a proper two-layer shadow instead
-   — a tight, dark contact shadow right under the card plus a soft, wide
-   ambient one — which is what actually reads as "floating above the page"
-   rather than "flat rectangle with a line around it". Scoped to <main> so
-   the header/sidebar chrome (already handled separately) is untouched. */
-:root[data-theme="light"] main .rounded-2xl {
-    border-color: transparent;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 28px -6px rgba(15, 23, 42, .14);
+/* 2026-10-12 (theme v2): cards = solid surface, hairline border token, soft espresso shadow, 22px radius —
+   same in both themes (was: translucent glass in dark, borderless two-layer shadow in light). The views'
+   translucent surface/70% cards are made solid here, so no view has to change. */
+main .rounded-2xl[class*="--rgb-surface)"],
+main .rounded-2xl[class*="--rgb-surface)/"] {
+    background-color: rgb(var(--rgb-surface));
+    border-color: rgb(var(--rgb-border));
+    box-shadow: var(--card-shadow);
+    border-radius: 22px;
 }
-
-/* This rule is deliberately more specific than both the generic hover-lift
-   above and the base card elevation just above it — otherwise the base
-   elevation rule (3 class-level selectors) would out-rank the generic
-   hover-lift rule (2) on cards that are both `.rounded-2xl` and `<a>`, and
-   hovering would visually shrink the shadow instead of deepening it. */
-:root[data-theme="light"] main a.rounded-2xl:hover {
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 20px 40px -8px rgba(15, 23, 42, .20);
+main a.rounded-2xl[class*="--rgb-surface)"]:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow-hover);
 }
 
 /* ==========================================================================
@@ -787,7 +877,7 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     padding: 16px;
     transform: translateY(100%);
     background: linear-gradient(160deg, rgb(var(--rgb-hero-from)) 0%, rgb(var(--rgb-hero-to)) 75%);
-    color: #fff;
+    color: rgb(var(--rgb-hero-text));
 }
 .kpi-back-title {
     display: flex;
@@ -857,28 +947,14 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     gap: .5rem;
 }
 .alert-danger {
-    background: rgb(var(--rgb-danger-bg) / 60%);
-    border-color: rgb(var(--rgb-danger-border) / 60%);
+    background: rgb(var(--rgb-danger-bg));
+    border-color: rgb(var(--rgb-danger-border));
     color: rgb(var(--rgb-danger-text));
 }
 .alert-warning {
-    background: rgb(var(--rgb-warning-bg) / 60%);
-    border-color: rgb(var(--rgb-warning-border) / 60%);
+    background: rgb(var(--rgb-warning-bg));
+    border-color: rgb(var(--rgb-warning-border));
     color: rgb(var(--rgb-warning-text));
-}
-
-/* Light mode: solid opaque backgrounds instead of the dark theme's
-   translucent-over-near-black treatment — the same 60% alpha over an
-   already-light page reads as barely-there and washed out. */
-:root[data-theme="light"] .alert-danger {
-    background: #fee2e2;
-    border-color: #fecaca;
-    color: #b91c1c;
-}
-:root[data-theme="light"] .alert-warning {
-    background: #fef3c7;
-    border-color: #fde68a;
-    color: #b45309;
 }
 
 /* 2026-10-02: password rules checklist (Views/Shared/_PasswordFields, js/password-fields.js). */
@@ -896,7 +972,7 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     flex-shrink: 0;
     border: 1.5px solid rgb(var(--rgb-text-faint));
 }
-.pw-rule[data-ok="true"] { color: rgb(var(--rgb-success)); }
+.pw-rule[data-ok="true"] { color: rgb(var(--rgb-success-text)); }
 .pw-rule[data-ok="true"] .pw-rule-dot {
     background: rgb(var(--rgb-success));
     border-color: rgb(var(--rgb-success));
@@ -911,18 +987,16 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     font-weight: 700;
     padding: 2px 8px;
     border-radius: 999px;
-    border: 1px solid rgb(var(--rgb-warning-border) / 60%);
-    background: rgb(var(--rgb-warning-bg) / 60%);
+    border: 1px solid rgb(var(--rgb-warning-border));
+    background: rgb(var(--rgb-warning-bg));
     color: rgb(var(--rgb-warning-text));
     white-space: nowrap;
 }
 .badge-access.locked {
-    border-color: rgb(var(--rgb-danger-border) / 60%);
-    background: rgb(var(--rgb-danger-bg) / 60%);
+    border-color: rgb(var(--rgb-danger-border));
+    background: rgb(var(--rgb-danger-bg));
     color: rgb(var(--rgb-danger-text));
 }
-:root[data-theme="light"] .badge-access { background: #fef3c7; border-color: #fde68a; color: #b45309; }
-:root[data-theme="light"] .badge-access.locked { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
 
 /* Ticket severity badges (SeverityLevel: Low / Medium / High) */
 .badge-severity {
@@ -934,65 +1008,53 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     border: 1px solid transparent;
     white-space: nowrap;
 }
-.badge-high {
-    background: rgba(239, 68, 68, .15);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, .3);
+/* 2026-10-12 (theme v2): every badge/status/score/visit class reads the status tokens, so one rule serves both
+   themes (the old per-theme hex overrides are gone). Mapping: high/bad → danger, medium/mid → warning,
+   low/good → success; open = accent outline, in progress = warning, resolved = success, reopened = accent
+   text, closed = muted, rejected = danger. Pills carry a leading status dot (::before). */
+.badge-high, .score-bad, .status-rejected, .visit-missed {
+    background: rgb(var(--rgb-danger-bg)); color: rgb(var(--rgb-danger-text)); border-color: rgb(var(--rgb-danger-border));
 }
-.badge-medium {
-    background: rgba(245, 158, 11, .15);
-    color: #fbbf24;
-    border-color: rgba(245, 158, 11, .3);
+.badge-medium, .score-mid, .status-inprogress {
+    background: rgb(var(--rgb-warning-bg)); color: rgb(var(--rgb-warning-text)); border-color: rgb(var(--rgb-warning-border));
 }
-.badge-low {
-    background: rgba(107, 114, 128, .15);
-    color: #9ca3af;
-    border-color: rgba(107, 114, 128, .3);
+.badge-low, .score-good, .status-resolved, .visit-completed {
+    background: rgb(var(--rgb-success-bg)); color: rgb(var(--rgb-success-text)); border-color: rgb(var(--rgb-success-border));
 }
+.status-open {
+    background: transparent; color: rgb(var(--rgb-accent-text)); border-color: rgb(var(--rgb-accent-600));
+}
+.status-reopened {
+    background: rgb(var(--rgb-accent-950)); color: rgb(var(--rgb-accent-text)); border-color: rgb(var(--rgb-accent-900));
+}
+.status-closed, .visit-upcoming {
+    background: rgb(var(--rgb-surface-2)); color: rgb(var(--rgb-text-muted)); border-color: rgb(var(--rgb-border-strong));
+}
+.visit-today {
+    background: rgb(var(--rgb-initials-bg)); color: rgb(var(--rgb-initials-text)); border-color: rgb(var(--rgb-info) / 35%);
+}
+.visit-completed, .visit-today, .visit-upcoming, .visit-missed { font-family: inherit; border-width: 1px; border-style: solid; }
 
-/* Ticket status badges (TicketStatus: Open / InProgress / Resolved / Reopened / Closed /
-   Rejected — Resolved/Reopened added 2026-09-15 for the resolve/validate workflow) */
+/* Ticket status badges (TicketStatus: Open / InProgress / Resolved / Reopened / Closed / Rejected) */
 .badge-status {
-    display: inline-block;
     font-size: .7rem;
     font-weight: 700;
     padding: 2px 10px;
     border-radius: 999px;
-    border: 1px solid transparent;
-    /* 2026-10-02: was Consolas — it has no Arabic, so the status words fell back to Segoe/Tahoma. */
+    border-width: 1px; border-style: solid;
     font-family: inherit;
     white-space: nowrap;
 }
-.status-open {
-    background: rgba(59, 130, 246, .15);
-    color: #60a5fa;
-    border-color: rgba(59, 130, 246, .3);
+
+/* status dot */
+.badge-severity, .badge-status { display: inline-flex; align-items: center; gap: .35rem; }
+.badge-severity::before, .badge-status::before {
+    content: ""; width: 6px; height: 6px; border-radius: 999px; flex-shrink: 0; background: currentColor;
 }
-.status-inprogress {
-    background: rgba(245, 158, 11, .15);
-    color: #fbbf24;
-    border-color: rgba(245, 158, 11, .3);
-}
-.status-resolved {
-    background: rgba(20, 184, 166, .15);
-    color: #2dd4bf;
-    border-color: rgba(20, 184, 166, .3);
-}
-.status-reopened {
-    background: rgba(249, 115, 22, .15);
-    color: #fb923c;
-    border-color: rgba(249, 115, 22, .3);
-}
-.status-closed {
-    background: rgba(100, 116, 139, .15);
-    color: #94a3b8;
-    border-color: rgba(100, 116, 139, .3);
-}
-.status-rejected {
-    background: rgba(239, 68, 68, .15);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, .3);
-}
+.badge-high::before, .status-rejected::before { background: rgb(var(--rgb-danger)); }
+.badge-medium::before, .status-inprogress::before { background: rgb(var(--rgb-warning)); }
+.badge-low::before, .status-resolved::before { background: rgb(var(--rgb-success)); }
+.status-open::before, .status-reopened::before { background: rgb(var(--rgb-accent-600)); }
 
 /* Score badges — class names ("score-good" / "score-mid" / "score-bad")
    come straight from C# view models, so Tailwind's JIT never sees them. */
@@ -1001,57 +1063,10 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     padding: 6px 16px;
     border-radius: 999px;
     font-weight: 700;
-    font-family: inherit; /* 2026-10-02: was Consolas (digits looked foreign next to the UI font); body has tabular-nums */
+    font-family: inherit;
     font-size: .85rem;
-    border: 1px solid transparent;
+    border-width: 1px; border-style: solid;
 }
-.score-good {
-    background: rgba(16, 185, 129, .15);
-    color: #34d399;
-    border-color: rgba(16, 185, 129, .35);
-}
-.score-mid {
-    background: rgba(245, 158, 11, .15);
-    color: #fbbf24;
-    border-color: rgba(245, 158, 11, .35);
-}
-.score-bad {
-    background: rgba(239, 68, 68, .15);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, .35);
-}
-
-/* Light-mode overrides for the badge/status/score classes above — same
-   hues, but with more opaque backgrounds and darker text so they stay
-   legible on a white card instead of the translucent-on-dark treatment. */
-:root[data-theme="light"] .badge-high { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
-:root[data-theme="light"] .badge-medium { background: #fef3c7; color: #b45309; border-color: #fde68a; }
-:root[data-theme="light"] .badge-low { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-
-:root[data-theme="light"] .status-open { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
-:root[data-theme="light"] .status-inprogress { background: #fef3c7; color: #b45309; border-color: #fde68a; }
-:root[data-theme="light"] .status-resolved { background: #ccfbf1; color: #0f766e; border-color: #99f6e4; }
-:root[data-theme="light"] .status-reopened { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
-:root[data-theme="light"] .status-closed { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-:root[data-theme="light"] .status-rejected { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
-
-:root[data-theme="light"] .score-good { background: #d1fae5; color: #047857; border-color: #a7f3d0; }
-:root[data-theme="light"] .score-mid { background: #fef3c7; color: #b45309; border-color: #fde68a; }
-:root[data-theme="light"] .score-bad { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
-
-/* 2026-10-01: Visit status (Services/VisitQueries.VisitStatus) — badges on Visits/Index and the
-   calendar chips. Class names come from C# (VisitListQuery.StatusCss), so the JIT never sees them.
-   Completed green · Today blue · Upcoming gray · Missed red. Own font: .badge-status is monospace,
-   which spaces Arabic letters apart. */
-.visit-completed, .visit-today, .visit-upcoming, .visit-missed { font-family: inherit; }
-.visit-completed { background: rgba(16, 185, 129, .15); color: #34d399; border: 1px solid rgba(16, 185, 129, .3); }
-.visit-today     { background: rgba(59, 130, 246, .15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, .3); }
-.visit-upcoming  { background: rgba(100, 116, 139, .15); color: #cbd5e1; border: 1px solid rgba(100, 116, 139, .3); }
-.visit-missed    { background: rgba(239, 68, 68, .15); color: #f87171; border: 1px solid rgba(239, 68, 68, .3); }
-:root[data-theme="light"] .visit-completed { background: #d1fae5; color: #047857; border-color: #a7f3d0; }
-:root[data-theme="light"] .visit-today     { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
-:root[data-theme="light"] .visit-upcoming  { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
-:root[data-theme="light"] .visit-missed    { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
 
 /* Toast entrance animation */
 @keyframes toast-in {
@@ -1073,9 +1088,9 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
 }
 
 /* Audit report score progress bar (2026-09-19) — same thresholds as .score-good/-mid/-bad. */
-.score-bar-good { background: #10b981; }
-.score-bar-mid { background: #f59e0b; }
-.score-bar-bad { background: #ef4444; }
+.score-bar-good { background: rgb(var(--rgb-success)); }
+.score-bar-mid { background: rgb(var(--rgb-warning)); }
+.score-bar-bad { background: rgb(var(--rgb-danger)); }
 
 /* ── Audit report print / PDF (2026-09-19) ─────────────────────────────────────────────
    Scoped to the report page only: _AuditReportScripts adds body.report-print. The light theme
@@ -1169,9 +1184,9 @@ button.rounded-2xl:hover, button.rounded-xl:hover {
     animation: bm-in 450ms cubic-bezier(.2, .8, .2, 1) backwards;
     animation-delay: calc(min(var(--i, 0), 16) * 45ms);
 }
-:root[data-theme="light"] .bm-card {
+:root:not(.dark) .bm-card {
     background: rgb(var(--rgb-surface));
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 28px -6px rgba(15, 23, 42, .12);
+    box-shadow: var(--card-shadow);
 }
 .bm-card:hover, .bm-card:focus-within {
     transform: translateY(-6px);
@@ -1224,8 +1239,8 @@ a.bm-visit:hover b { color: rgb(var(--rgb-accent-text)); text-decoration: underl
 .bm-avatar {
     width: 36px; height: 36px; border-radius: 999px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    font-size: 12px; font-weight: 700; color: #fff;
-    background: linear-gradient(135deg, rgb(var(--rgb-accent)), rgb(var(--rgb-accent-800)));
+    font-size: 12px; font-weight: 700; color: rgb(var(--rgb-initials-text));
+    background: rgb(var(--rgb-initials-bg));
 }
 .bm-avatar-empty { background: rgb(var(--rgb-surface-3)); color: rgb(var(--rgb-text-faint)); }
 .bm-call {
@@ -1259,7 +1274,7 @@ a.bm-chip:hover { border-color: rgb(var(--rgb-border-strong)); color: rgb(var(--
     height: 40px; border-radius: .75rem; font-size: .8125rem; font-weight: 700;
     transition: background-color 150ms, border-color 150ms;
 }
-.bm-btn-primary { background: rgb(var(--rgb-accent-600)); color: #fff; }
+.bm-btn-primary { background: rgb(var(--rgb-accent-600)); color: rgb(var(--rgb-on-accent)); }
 .bm-btn-primary:hover { background: rgb(var(--rgb-accent)); }
 .bm-btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 .bm-btn-ghost { border: 1px solid rgb(var(--rgb-border-strong)); color: rgb(var(--rgb-text-secondary)); }
@@ -1294,9 +1309,9 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
     padding: 1.25rem; border-radius: 1rem;
     background: rgb(var(--rgb-surface) / 70%); border: 1px solid rgb(var(--rgb-border));
 }
-:root[data-theme="light"] .bp-card {
+:root:not(.dark) .bp-card {
     background: rgb(var(--rgb-surface));
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 28px -6px rgba(15, 23, 42, .12);
+    box-shadow: var(--card-shadow);
 }
 .bm-ring.bp-ring { width: 128px; height: 128px; }
 .bp-ring .bm-ring-value { font-size: 28px; font-weight: 800; }
@@ -1309,7 +1324,7 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
     background: rgb(var(--rgb-surface) / 70%); border: 1px solid rgb(var(--rgb-border));
     transition: border-color 150ms;
 }
-:root[data-theme="light"] .bp-tile { background: rgb(var(--rgb-surface)); box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+:root:not(.dark) .bp-tile { background: rgb(var(--rgb-surface)); box-shadow: var(--card-shadow); }
 .bp-tile-link:hover { border-color: rgb(var(--rgb-border-strong)); }
 .bp-tile-link:focus-visible { outline: 2px solid rgb(var(--rgb-accent)); outline-offset: 2px; }
 .bp-tile-label { display: flex; align-items: center; gap: .375rem; font-size: 11px; font-weight: 700; color: rgb(var(--rgb-text-muted)); }
@@ -1342,34 +1357,47 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
     padding: 1.25rem; border-radius: 1rem; min-width: 0;
     background: rgb(var(--rgb-surface) / 70%); border: 1px solid rgb(var(--rgb-border));
 }
-:root[data-theme="light"] .bh-card {
+:root:not(.dark) .bh-card {
     background: rgb(var(--rgb-surface));
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 28px -6px rgba(15, 23, 42, .12);
+    box-shadow: var(--card-shadow);
 }
 .bh-card-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 .bh-card-title { display: flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 800; color: rgb(var(--rgb-text-heading)); }
 .bh-count {
     display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .375rem;
-    border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff; background: rgb(var(--rgb-danger));
+    border-radius: 999px; font-size: 11px; font-weight: 800; color: rgb(var(--rgb-danger-text)); background: rgb(var(--rgb-danger-bg)); border: 1px solid rgb(var(--rgb-danger-border));
 }
 .bh-link { font-size: 12px; font-weight: 700; color: rgb(var(--rgb-accent-text)); text-decoration: none; white-space: nowrap; }
 .bh-link:hover { color: rgb(var(--rgb-accent-text-hover)); text-decoration: underline; }
 .bh-empty { padding: 1.75rem .5rem; text-align: center; font-size: 13px; color: rgb(var(--rgb-text-muted)); }
 
-/* greeting: dark green in both themes (the hero tokens keep white text readable) */
+/* greeting (2026-10-12, theme v2 — supersedes the 2026-10-04 card): navy gradient #0D4B66 → #082E40 in both
+   themes, 24px radius, a soft blurred orange glow in one corner, cream text (Amiri heading), highlighted
+   counts in #F7A85A, score ring = orange arc on a cream 12% track. */
 .bh-greet {
+    position: relative; overflow: hidden; isolation: isolate;
     display: flex; align-items: center; gap: 1rem; min-width: 0;
-    padding: 1.25rem; border-radius: 1rem; color: #fff;
+    padding: 1.25rem; border-radius: 24px; color: rgb(var(--rgb-hero-text));
     background: linear-gradient(135deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to)));
-    border: 1px solid rgb(var(--rgb-accent) / 25%);
+    border: 1px solid rgb(var(--rgb-hero-text) / 8%);
+}
+.bh-greet::before {
+    content: ""; position: absolute; z-index: -1; width: 220px; height: 220px; border-radius: 999px;
+    inset-inline-end: -70px; bottom: -110px; background: rgb(var(--rgb-accent-600) / 45%); filter: blur(60px); pointer-events: none;
 }
 .bh-greet-muted { color: rgb(var(--rgb-hero-muted)); }
-.bh-greet-accent { color: rgb(251 191 36); }
+.bh-greet-accent { color: rgb(var(--rgb-hero-accent)); }
+.bh-greet-btn {
+    display: inline-flex; align-items: center; gap: .35rem; padding: .4rem .85rem; border-radius: .75rem;
+    font-size: 12px; font-weight: 700; text-decoration: none;
+    color: rgb(var(--rgb-hero-text)); background: rgb(var(--rgb-hero-text) / 12%);
+}
+.bh-greet-btn:hover { background: rgb(var(--rgb-hero-text) / 20%); color: rgb(var(--rgb-hero-text)); }
 .bm-ring.bh-ring { width: 84px; height: 84px; }
-.bh-ring .bm-ring-track { stroke: rgb(255 255 255 / 14%); }
-.bh-ring .bm-ring-value { color: #fff; font-size: 16px; font-weight: 800; }
+.bh-ring .bm-ring-track { stroke: rgb(var(--rgb-hero-text) / 12%); }
+.bh-ring .bm-ring-value { color: rgb(var(--rgb-hero-text)); font-size: 16px; font-weight: 800; }
 .bh-ring .bm-ring-empty { color: rgb(var(--rgb-hero-muted)); }
-.bh-greet .bm-ring-arc { animation-delay: 150ms; }
+.bh-greet .bm-ring-arc { stroke: rgb(var(--rgb-accent-600)); animation-delay: 150ms; }
 
 /* KPIs */
 .bh-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
@@ -1413,7 +1441,7 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
     animation: bm-in 420ms cubic-bezier(.2, .8, .2, 1) backwards;
     animation-delay: calc(var(--i, 0) * 70ms + 100ms);
 }
-:root[data-theme="light"] .bh-row { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .bh-row { background: rgb(var(--rgb-page)); }
 .bh-row:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgb(var(--tone) / 55%); }
 .bh-row-icon {
     width: 36px; height: 36px; border-radius: .625rem; flex-shrink: 0;
@@ -1428,8 +1456,8 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
     padding: .5rem .875rem; border-radius: .75rem; font-size: 12px; font-weight: 700; transition: background-color 150ms;
 }
 .bh-btn:focus-visible { outline: 2px solid rgb(var(--rgb-accent)); outline-offset: 2px; }
-.bh-btn-primary { background: rgb(var(--rgb-accent-600)); color: #fff; }
-.bh-btn-primary:hover { background: rgb(var(--rgb-accent)); color: #fff; }
+.bh-btn-primary { background: rgb(var(--rgb-accent-600)); color: rgb(var(--rgb-on-accent)); }
+.bh-btn-primary:hover { background: rgb(var(--rgb-accent)); color: rgb(var(--rgb-on-accent)); }
 .bh-btn-ghost { border: 1px solid rgb(var(--rgb-border-strong)); color: rgb(var(--rgb-text-secondary)); }
 .bh-btn-ghost:hover { background: rgb(var(--rgb-surface-2)); color: rgb(var(--rgb-text-heading)); }
 @media (max-width: 479px) {
@@ -1472,7 +1500,7 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
     border-radius: .875rem; background: rgb(var(--rgb-page) / 55%);
     border: 1px solid rgb(var(--rgb-border)); border-inline-start: 3px solid rgb(var(--tone));
 }
-:root[data-theme="light"] .bh-contact { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .bh-contact { background: rgb(var(--rgb-page)); }
 .bh-avatar {
     width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
@@ -1489,14 +1517,14 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
 /* 2026-10-02: WhatsApp button = brand green (same in both themes) + the real logo (Views/Shared/_WhatsAppIcon). */
 .bm-call.bm-call-wa { color: #25D366; border-color: rgb(37 211 102 / 40%); background: rgb(37 211 102 / 10%); }
 .bm-call.bm-call-wa:hover { background: rgb(37 211 102 / 20%); }
-:root[data-theme="light"] .bm-call.bm-call-wa { color: #128C7E; }
+:root:not(.dark) .bm-call.bm-call-wa { color: #128C7E; }
 
 /* ==========================================================================
    2026-10-02: Employee Assessments (التقييمات) — docs/design/assessments/*.png.
    Reuses .bh-card / .bh-btn / .bh-link / .bh-empty from the Branch Manager home.
    ========================================================================== */
 :root { --rgb-violet: 167 139 250; }                  /* violet-400 — «أكثر من إجابة» badge */
-:root[data-theme="light"] { --rgb-violet: 109 40 217; } /* violet-700 */
+:root:not(.dark) { --rgb-violet: 109 40 217; } /* violet-700 */
 
 .as-input {
     width: 100%; background: rgb(var(--rgb-page)); border: 1px solid rgb(var(--rgb-border));
@@ -1522,7 +1550,7 @@ a.bm-ring:hover .bm-ring-value { color: rgb(var(--rgb-accent-text)); }
 .as-tab { padding: .4rem .875rem; border-radius: .625rem; font-size: 12.5px; font-weight: 600; color: rgb(var(--rgb-text-muted)); text-decoration: none; white-space: nowrap; }
 .as-tab:hover { color: rgb(var(--rgb-text-heading)); }
 .as-tab.on { background: rgb(var(--rgb-surface-2)); color: rgb(var(--rgb-text-heading)); font-weight: 800; }
-:root[data-theme="light"] .as-tab.on { background: rgb(var(--rgb-surface)); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+:root:not(.dark) .as-tab.on { background: rgb(var(--rgb-surface)); box-shadow: 0 1px 3px rgba(43, 29, 20, .12); }
 
 /* ---- question bank (mockup 1) ---- */
 .as-bank { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -1616,7 +1644,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
     display: flex; align-items: center; gap: .625rem; padding: .625rem .75rem; border-radius: .75rem;
     background: rgb(var(--rgb-surface-2) / 55%); border: 1px solid rgb(var(--rgb-border));
 }
-:root[data-theme="light"] .as-pick, :root[data-theme="light"] .as-rule { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .as-pick, :root:not(.dark) .as-rule { background: rgb(var(--rgb-page)); }
 .as-pick.dragging { opacity: .5; }
 .as-pick-grip { color: rgb(var(--rgb-text-faint)); cursor: grab; }
 .as-pick-num { min-width: 1.5rem; text-align: center; font-size: 12px; font-weight: 800; color: rgb(var(--rgb-text-muted)); }
@@ -1633,15 +1661,15 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 
 /* summary: the dark green hero (white text in both themes, like .bh-greet) */
 .as-summary {
-    padding: 1.25rem; border-radius: 1rem; color: #fff;
+    padding: 1.25rem; border-radius: 1rem; color: rgb(var(--rgb-hero-text));
     background: linear-gradient(160deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to)));
-    border: 1px solid rgb(var(--rgb-accent) / 25%);
+    border: 1px solid rgb(var(--rgb-hero-text) / 8%);
 }
 .as-sum-muted { color: rgb(var(--rgb-hero-muted)); }
 .as-sum-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 0; }
 .as-sum-row dt { color: rgb(var(--rgb-hero-muted)); }
 .as-sum-row dd { font-weight: 800; }
-.as-mix { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 12%); }
+.as-mix { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: rgb(var(--rgb-hero-text) / 12%); }
 .as-mix > span { min-width: 4px; }
 
 /* ---- assign modal (mockup 3): chip multi-select ---- */
@@ -1678,7 +1706,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
     background: rgb(var(--rgb-topbar) / 92%); backdrop-filter: blur(10px); border-bottom: 1px solid rgb(var(--rgb-topbar-border));
 }
 @media (min-width: 768px) { .as-ex-bar { padding-inline: 2.5rem; } }
-.as-ex-logo { width: 42px; height: 42px; flex-shrink: 0; border-radius: .875rem; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, rgb(var(--rgb-accent)), rgb(var(--rgb-accent-teal))); }
+.as-ex-logo { width: 42px; height: 42px; flex-shrink: 0; border-radius: .875rem; display: inline-flex; align-items: center; justify-content: center; color: rgb(var(--rgb-hero-text)); background: linear-gradient(135deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to))); }
 .as-ex-timer {
     display: inline-flex; align-items: center; gap: .5rem; padding: .5rem 1.1rem; border-radius: 999px; flex-shrink: 0;
     font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums;
@@ -1691,13 +1719,13 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 .as-ex-progress > span { display: block; height: 100%; background: rgb(var(--rgb-accent)); transition: width 300ms ease; }
 .as-ex-banner {
     width: fit-content; max-width: calc(100% - 2rem); margin: 1rem auto 0; padding: .4rem .9rem; border-radius: .625rem;
-    font-size: 12px; font-weight: 700; color: #422006; background: rgb(250 204 21);
+    font-size: 12px; font-weight: 700; color: rgb(var(--rgb-warning-text)); background: rgb(var(--rgb-warning-bg));
 }
 .as-ex-main { display: grid; gap: 1.5rem; max-width: 1180px; margin: 0 auto; padding: 1.25rem 1rem 6rem; align-items: start; }
 @media (min-width: 1024px) { .as-ex-main { grid-template-columns: minmax(0, 1fr) 320px; padding: 2rem 2rem 3rem; } }
 .as-ex-card { padding: 1.25rem; border-radius: 1.25rem; background: rgb(var(--rgb-surface)); border: 1px solid rgb(var(--rgb-border)); }
 @media (min-width: 640px) { .as-ex-card { padding: 2rem; } }
-:root[data-theme="light"] .as-ex-card, :root[data-theme="light"] .as-ex-side { box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 28px -6px rgba(15, 23, 42, .12); }
+:root:not(.dark) .as-ex-card, :root:not(.dark) .as-ex-side { box-shadow: var(--card-shadow); }
 .as-ex-q.as-ex-enter { animation: as-ex-in 260ms cubic-bezier(.2, .8, .2, 1); }
 @keyframes as-ex-in { from { opacity: 0; transform: translateY(6px); } }
 .as-ex-qtext { font-size: 1.3rem; line-height: 1.6; font-weight: 800; margin: 1rem 0 1.25rem; color: rgb(var(--rgb-text-heading)); }
@@ -1722,12 +1750,12 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
     width: 40px; height: 40px; flex-shrink: 0; border-radius: .75rem; display: inline-flex; align-items: center; justify-content: center;
     font-weight: 800; color: rgb(var(--rgb-text-muted)); background: rgb(var(--rgb-surface-2));
 }
-.as-ex-opt.on .as-ex-letter { color: #fff; background: rgb(var(--rgb-accent-600)); }
+.as-ex-opt.on .as-ex-letter { color: rgb(var(--rgb-on-accent)); background: rgb(var(--rgb-accent-600)); }
 .as-ex-mark { width: 26px; height: 26px; flex-shrink: 0; border-radius: 999px; border: 2px solid rgb(var(--rgb-border-strong)); position: relative; }
 .as-ex-mark.square { border-radius: .45rem; }
 .as-ex-opt.on .as-ex-mark { border-color: rgb(var(--rgb-accent)); background: rgb(var(--rgb-accent)); }
 .as-ex-opt.on .as-ex-mark::after {
-    content: ""; position: absolute; left: 7px; top: 3px; width: 7px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+    content: ""; position: absolute; left: 7px; top: 3px; width: 7px; height: 12px; border: solid rgb(var(--rgb-on-accent)); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
 }
 .as-ex-nav { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: 1.75rem; }
 .as-ex-navbtn { min-height: 48px; padding-inline: 1.25rem; font-size: .95rem; }
@@ -1776,26 +1804,26 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
    icon + label, indented under the group header; the active one gets the same accent bar as .side-nav.on. */
 .side-sub { display: flex; align-items: center; gap: 9px; padding: 7px 10px; padding-inline-start: 22px; border-radius: 8px; font-size: 13px; color: rgb(var(--rgb-side-mute)); text-decoration: none; transition: background-color .15s ease, color .15s ease; }
 .side-sub svg { width: 15px; height: 15px; flex-shrink: 0; stroke-width: 1.7; opacity: .8; }
-.side-sub:hover { color: #fff; background-color: rgb(var(--rgb-side-2) / 60%); }
-.side-sub.on { color: #fff; font-weight: 700; background-color: rgb(var(--rgb-side-2)); box-shadow: inset -3px 0 0 rgb(var(--rgb-side-accent)); }
-[dir="ltr"] .side-sub.on { box-shadow: inset 3px 0 0 rgb(var(--rgb-side-accent)); }
-:root:not([data-theme="light"]) .side-sub.on { background-color: rgb(var(--rgb-side-accent) / 11%); }
+.side-sub:hover { color: rgb(var(--rgb-side-ink)); background-color: rgb(var(--rgb-side-2)); }
+.side-sub.on { color: rgb(var(--rgb-side-on-accent)); font-weight: 700; background-color: rgb(var(--rgb-side-accent)); }
+.side-sub.on svg { opacity: 1; }
+.side-sub.on .side-badge { background-color: rgb(var(--rgb-side-on-accent)); color: rgb(var(--rgb-side-accent)); }
 .side-sub .side-badge { margin-inline-start: auto; }
 
 /* ---- Branch Manager home «تقييماتي» card (mockup 5) ---- */
 .bh-assess { order: 2; }
 .as-home { border-color: rgb(var(--rgb-accent) / 40%); background: linear-gradient(180deg, rgb(var(--rgb-accent) / 7%), rgb(var(--rgb-surface) / 70%) 45%); }
-:root[data-theme="light"] .as-home { background: linear-gradient(180deg, rgb(var(--rgb-accent) / 7%), rgb(var(--rgb-surface)) 45%); }
+:root:not(.dark) .as-home { background: linear-gradient(180deg, rgb(var(--rgb-accent) / 7%), rgb(var(--rgb-surface)) 45%); }
 .as-home-icon { width: 48px; height: 48px; flex-shrink: 0; border-radius: .875rem; display: inline-flex; align-items: center; justify-content: center; color: rgb(var(--rgb-accent-text)); background: rgb(var(--rgb-accent) / 14%); }
 .as-mini { display: flex; flex-direction: column; align-items: center; gap: .125rem; padding: .625rem .25rem; border-radius: .75rem; background: rgb(var(--rgb-surface-2) / 60%); }
-:root[data-theme="light"] .as-mini { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .as-mini { background: rgb(var(--rgb-page)); }
 .as-mini b { font-size: 1rem; font-weight: 800; color: rgb(var(--rgb-text-heading)); }
 .as-mini span { font-size: 11px; color: rgb(var(--rgb-text-muted)); }
 .as-home-btn {
     display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; margin-top: 1rem; min-height: 50px; border-radius: .875rem;
-    font-size: .95rem; font-weight: 800; color: #fff; background: rgb(var(--rgb-accent-600)); text-decoration: none; transition: background-color 150ms, transform 150ms;
+    font-size: .95rem; font-weight: 800; color: rgb(var(--rgb-on-accent)); background: rgb(var(--rgb-accent-600)); text-decoration: none; transition: background-color 150ms, transform 150ms;
 }
-.as-home-btn:hover { background: rgb(var(--rgb-accent)); color: #fff; transform: translateY(-1px); }
+.as-home-btn:hover { background: rgb(var(--rgb-accent)); color: rgb(var(--rgb-on-accent)); transform: translateY(-1px); }
 .as-home-btn:focus-visible { outline: 2px solid rgb(var(--rgb-accent)); outline-offset: 2px; }
 .as-home-btn.waiting { color: rgb(var(--rgb-warning-text)); background: rgb(var(--rgb-warning) / 12%); border: 1px dashed rgb(var(--rgb-warning) / 50%); }
 @media (prefers-reduced-motion: reduce) { .as-home-btn:hover { transform: none; } }
@@ -1806,22 +1834,22 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 @media (min-width: 1024px) { .as-result.with-review { grid-template-columns: minmax(0, 520px) minmax(0, 1fr); } }
 .as-result-side { display: flex; flex-direction: column; gap: 1.25rem; }
 .as-hero {
-    position: relative; overflow: hidden; text-align: center; padding: 2rem 1.5rem 1.5rem; border-radius: 1.25rem; color: #fff;
-    background: linear-gradient(160deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to))); border: 1px solid rgb(var(--rgb-accent) / 25%);
+    position: relative; overflow: hidden; text-align: center; padding: 2rem 1.5rem 1.5rem; border-radius: 1.25rem; color: rgb(var(--rgb-hero-text));
+    background: linear-gradient(160deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to))); border: 1px solid rgb(var(--rgb-hero-text) / 8%);
 }
-.as-hero.fail { background: linear-gradient(160deg, rgb(74 26 30), rgb(32 14 18)); border-color: rgb(var(--rgb-danger) / 30%); }
-.as-hero.wait { background: linear-gradient(160deg, rgb(64 46 12), rgb(30 22 8)); border-color: rgb(var(--rgb-warning) / 30%); }
-.as-hero-wait { display: inline-flex; width: 88px; height: 88px; border-radius: 999px; align-items: center; justify-content: center; color: rgb(251 191 36); background: rgb(255 255 255 / 8%); }
+.as-hero.fail { background: linear-gradient(160deg, #3B1A18, #261411); border-color: rgb(var(--rgb-danger) / 30%); }
+.as-hero.wait { background: linear-gradient(160deg, #3C2E20, #241A10); border-color: rgb(var(--rgb-warning) / 30%); }
+.as-hero-wait { display: inline-flex; width: 88px; height: 88px; border-radius: 999px; align-items: center; justify-content: center; color: rgb(var(--rgb-hero-accent)); background: rgb(var(--rgb-hero-text) / 8%); }
 .as-ring { position: relative; width: 190px; height: 190px; margin: 0 auto; }
 .as-ring svg { width: 100%; height: 100%; display: block; }
-.as-ring-track { fill: none; stroke: rgb(255 255 255 / 12%); }
-.as-ring-arc { fill: none; stroke: rgb(52 211 153); animation: as-ring 1200ms cubic-bezier(.2, .8, .2, 1) backwards 150ms; }
-.as-hero.fail .as-ring-arc { stroke: rgb(248 113 113); }
+.as-ring-track { fill: none; stroke: rgb(var(--rgb-hero-text) / 12%); }
+.as-ring-arc { fill: none; stroke: rgb(var(--rgb-success)); animation: as-ring 1200ms cubic-bezier(.2, .8, .2, 1) backwards 150ms; }
+.as-hero.fail .as-ring-arc { stroke: rgb(var(--rgb-danger)); }
 @keyframes as-ring { from { stroke-dasharray: 0 999; } }
 .as-ring-value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; font-weight: 800; }
-.as-hero-pill { display: inline-flex; align-items: center; gap: .375rem; margin-top: 1rem; padding: .45rem 1.25rem; border-radius: 999px; font-weight: 800; color: #fff; background: rgb(16 185 129 / 75%); }
-.as-hero.fail .as-hero-pill { background: rgb(239 68 68 / 70%); }
-.as-hero-tile { display: flex; flex-direction: column; gap: .25rem; padding: .875rem .5rem; border-radius: .875rem; background: rgb(255 255 255 / 7%); }
+.as-hero-pill { display: inline-flex; align-items: center; gap: .375rem; margin-top: 1rem; padding: .45rem 1.25rem; border-radius: 999px; font-weight: 800; color: rgb(var(--rgb-on-accent)); background: rgb(var(--rgb-success)); }
+.as-hero.fail .as-hero-pill { background: rgb(var(--rgb-danger)); color: #fff; }
+.as-hero-tile { display: flex; flex-direction: column; gap: .25rem; padding: .875rem .5rem; border-radius: .875rem; background: rgb(var(--rgb-hero-text) / 7%); }
 .as-hero-tile b { font-size: 1.35rem; font-weight: 800; }
 .as-hero-tile span { font-size: 11.5px; color: rgb(var(--rgb-hero-muted)); }
 .as-confetti { position: absolute; inset: 0; pointer-events: none; }
@@ -1835,7 +1863,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 .as-review[data-filter="wrong"] .as-rev-item.correct { display: none; }
 .as-review[data-filter="all"] [data-review-empty] { display: none; }
 .as-rev-item { padding: 1.1rem; border-radius: 1rem; border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-page) / 35%); }
-:root[data-theme="light"] .as-rev-item { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .as-rev-item { background: rgb(var(--rgb-page)); }
 .as-rev-line { display: flex; align-items: center; gap: .5rem; margin-top: .75rem; padding: .7rem .9rem; border-radius: .75rem; font-size: 13.5px; font-weight: 700; }
 .as-rev-line.bad { color: rgb(var(--rgb-danger-text)); background: rgb(var(--rgb-danger) / 10%); }
 .as-rev-line.ok { color: rgb(var(--rgb-accent-text)); background: rgb(var(--rgb-accent) / 10%); }
@@ -1848,7 +1876,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
     background: rgb(var(--rgb-surface) / 70%); border: 1px solid rgb(var(--rgb-border)); border-inline-start: 3px solid rgb(var(--tone));
     animation: bm-in 420ms cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 60ms);
 }
-:root[data-theme="light"] .as-hcard { background: rgb(var(--rgb-surface)); box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 10px 24px -8px rgba(15, 23, 42, .12); }
+:root:not(.dark) .as-hcard { background: rgb(var(--rgb-surface)); box-shadow: var(--card-shadow); }
 .as-hcard.open { border-color: rgb(var(--tone) / 55%); background: linear-gradient(90deg, rgb(var(--tone) / 8%), rgb(var(--rgb-surface) / 70%)); }
 [dir="rtl"] .as-hcard.open { background: linear-gradient(270deg, rgb(var(--tone) / 8%), rgb(var(--rgb-surface) / 70%)); }
 .as-hcard-icon { width: 56px; height: 56px; flex-shrink: 0; border-radius: 1rem; display: inline-flex; align-items: center; justify-content: center; color: rgb(var(--tone)); background: rgb(var(--tone) / 13%); }
@@ -1869,14 +1897,14 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 /* ---- results dashboard (mockup 4) ---- */
 .as-results { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1280px) { .as-results { grid-template-columns: minmax(0, 1fr) 380px; } }
-.as-avatar { width: 34px; height: 34px; flex-shrink: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, rgb(var(--rgb-accent)), rgb(var(--rgb-accent-teal))); }
+.as-avatar { width: 34px; height: 34px; flex-shrink: 0; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: rgb(var(--rgb-initials-text)); background: rgb(var(--rgb-initials-bg)); }
 
 /* ==========================================================================
    2026-10-02 (v2): Employee Assessments — part-based questions, sections, bands, manual grading
    (docs/design/assessments/question-types/*.png). Theme tokens only; light + dark.
    ========================================================================== */
 .alert-info { background: rgb(var(--rgb-info) / 10%); border-color: rgb(var(--rgb-info) / 35%); color: rgb(var(--rgb-info-text)); }
-:root[data-theme="light"] .alert-info { background: #e0f2fe; border-color: #bae6fd; color: #075985; }
+:root:not(.dark) .alert-info { background: rgb(var(--rgb-initials-bg)); border-color: rgb(var(--rgb-info) / 25%); color: rgb(var(--rgb-initials-text)); }
 .as-switch.danger:checked { background: rgb(var(--rgb-danger)); }
 .as-circle.square { border-radius: .4rem; }
 .as-opt.on .as-circle.square::after { border-radius: .2rem; }
@@ -1895,7 +1923,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 .as-ed-type.on { border-color: rgb(var(--rgb-accent)); background: rgb(var(--rgb-accent) / 10%); color: rgb(var(--rgb-accent-text)); }
 .as-ed-type:focus-visible { outline: 2px solid rgb(var(--rgb-accent)); outline-offset: 2px; }
 .as-ed-part { padding: 1rem; border-radius: 1rem; border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-page) / 40%); }
-:root[data-theme="light"] .as-ed-part { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .as-ed-part { background: rgb(var(--rgb-page)); }
 .as-ed-part.redline { border-color: rgb(var(--rgb-danger) / 45%); }
 .as-ed-label { width: 30px; height: 30px; flex-shrink: 0; border-radius: .6rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: rgb(var(--rgb-accent-text)); background: rgb(var(--rgb-accent) / 14%); }
 .as-ed-prompt, .as-ed-prompt-en { width: 100%; background: transparent; border: 0; border-bottom: 1px solid rgb(var(--rgb-border)); padding: .25rem .125rem; color: rgb(var(--rgb-text-heading)); resize: vertical; }
@@ -1910,7 +1938,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 .as-ed-tf { padding: .45rem 1rem; border-radius: .7rem; font-weight: 800; font-size: 13px; border: 1px solid rgb(var(--rgb-border)); color: rgb(var(--rgb-text-muted)); }
 .as-ed-tf.on { color: rgb(var(--rgb-accent-text)); border-color: rgb(var(--rgb-accent)); background: rgb(var(--rgb-accent) / 10%); }
 .as-ed-rubric { padding: .5rem .625rem; border-radius: .75rem; background: rgb(var(--rgb-surface-2) / 55%); border: 1px solid rgb(var(--rgb-border)); }
-:root[data-theme="light"] .as-ed-rubric { background: rgb(var(--rgb-surface)); }
+:root:not(.dark) .as-ed-rubric { background: rgb(var(--rgb-surface)); }
 .as-ed-rubric-pts { width: 4.5rem; text-align: center; padding: .3rem; border-radius: .5rem; font-weight: 800; color: rgb(var(--rgb-accent-text)); background: rgb(var(--rgb-page)); border: 1px solid rgb(var(--rgb-border)); }
 .as-ed-rubric-model { width: 100%; margin-top: .25rem; font-size: 12px; background: transparent; border: 0; border-bottom: 1px dashed rgb(var(--rgb-border)); color: rgb(var(--rgb-text-secondary)); resize: vertical; }
 .as-ed-rubric-model:focus { outline: none; border-bottom-color: rgb(var(--rgb-accent)); }
@@ -1920,15 +1948,15 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 .as-seg label { flex: 1; }
 .as-seg span { display: block; text-align: center; padding: .5rem .25rem; border-radius: .65rem; font-size: 12.5px; font-weight: 700; color: rgb(var(--rgb-text-muted)); cursor: pointer; }
 .as-seg input:checked + span { background: rgb(var(--rgb-surface-2)); color: rgb(var(--rgb-text-heading)); font-weight: 800; }
-:root[data-theme="light"] .as-seg input:checked + span { background: rgb(var(--rgb-surface)); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+:root:not(.dark) .as-seg input:checked + span { background: rgb(var(--rgb-surface)); box-shadow: 0 1px 3px rgba(43, 29, 20, .12); }
 .as-seg input:focus-visible + span { outline: 2px solid rgb(var(--rgb-accent)); }
 .as-redline-card { padding: 1rem; border-radius: 1rem; border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-page) / 40%); }
 .as-redline-card.on { border-color: rgb(var(--rgb-danger) / 50%); background: rgb(var(--rgb-danger) / 8%); }
 
 /* ---- builder: sections + bands ---- */
 .as-sec { padding: 1rem; border-radius: 1rem; border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-page) / 35%); }
-:root[data-theme="light"] .as-sec { background: rgb(var(--rgb-page)); }
-.as-sec-num { width: 32px; height: 32px; flex-shrink: 0; border-radius: .7rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: rgb(var(--rgb-accent-600)); }
+:root:not(.dark) .as-sec { background: rgb(var(--rgb-page)); }
+.as-sec-num { width: 32px; height: 32px; flex-shrink: 0; border-radius: .7rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; color: rgb(var(--rgb-on-accent)); background: rgb(var(--rgb-accent-600)); }
 .as-sec-name { width: 100%; background: transparent; border: 0; border-bottom: 1px solid rgb(var(--rgb-border)); padding: .25rem .125rem; font-size: 1rem; font-weight: 800; color: rgb(var(--rgb-text-heading)); }
 .as-sec-name:focus { outline: none; border-bottom-color: rgb(var(--rgb-accent)); }
 .as-sec-name:disabled, .as-band-num:disabled { opacity: .75; }
@@ -2026,7 +2054,7 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
 .as-grade-dot { width: 9px; height: 9px; flex-shrink: 0; border-radius: 999px; background: rgb(var(--rgb-warning)); }
 .as-grade-dot.done { background: rgb(var(--rgb-accent)); }
 .as-grade-dot.current { background: rgb(var(--rgb-info)); }
-.as-grade-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; border-radius: 1rem; color: #fff; background: linear-gradient(160deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to))); }
+.as-grade-total { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; border-radius: 1rem; color: rgb(var(--rgb-hero-text)); background: linear-gradient(160deg, rgb(var(--rgb-hero-from)), rgb(var(--rgb-hero-to))); }
 .as-grade-stem { padding: .9rem 1rem; border-radius: .875rem; background: rgb(var(--rgb-surface-2) / 45%); }
 .as-grade-answer, .as-grade-model { padding: .8rem 1rem; border-radius: .875rem; font-size: 14px; line-height: 1.8; color: rgb(var(--rgb-text-secondary)); }
 .as-grade-answer { background: rgb(var(--rgb-info) / 10%); }
@@ -2041,10 +2069,10 @@ fieldset:disabled .as-source-card { cursor: not-allowed; opacity: .75; }
    scrolling <main> its box escapes the scroller, and focusing it on click made the page jump to top/bottom. */
 .as-grade-step { position: relative; }
 .as-grade-step span { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; padding: 0 .5rem; border-radius: .7rem; cursor: pointer; font-weight: 800; font-size: 13px; color: rgb(var(--rgb-text-muted)); border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-page) / 50%); }
-.as-grade-step.on span, .as-grade-step input:checked + span { color: #fff; border-color: transparent; background: rgb(var(--rgb-accent-600)); }
+.as-grade-step.on span, .as-grade-step input:checked + span { color: rgb(var(--rgb-on-accent)); border-color: transparent; background: rgb(var(--rgb-accent-600)); }
 .as-grade-step input:focus-visible + span { outline: 2px solid rgb(var(--rgb-accent)); outline-offset: 2px; }
 fieldset:disabled .as-grade-step span { cursor: not-allowed; opacity: .8; }
-.side-sub-badge { margin-inline-start: .4rem; padding: 0 .4rem; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: #422006; background: rgb(250 204 21); }
+.side-sub-badge { margin-inline-start: .4rem; padding: 0 .4rem; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: rgb(var(--rgb-side-badge-text)); background: rgb(var(--rgb-side-badge)); }
 
 /* ==========================================================================
    2026-10-07: «صندوق القرارات» (Views/Shared/_DecisionInbox.cshtml — Operations Manager + QualityManager homes).
@@ -2052,24 +2080,127 @@ fieldset:disabled .as-grade-step span { cursor: not-allowed; opacity: .8; }
    .dbx-item.late = waiting longer than DecisionInboxService.LateHours (start bar + tint).
    ========================================================================== */
 .dbx-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 9999px; background: rgb(var(--rgb-page) / 60%); border: 1px solid rgb(var(--rgb-border)); overflow-x: auto; scrollbar-width: none; }
-:root[data-theme="light"] .dbx-tabs { background: rgb(var(--rgb-surface-2)); }
+:root:not(.dark) .dbx-tabs { background: rgb(var(--rgb-surface-2)); }
 .dbx-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; height: 2.25rem; padding: 0 1rem; border-radius: 9999px; font-size: .8125rem; font-weight: 600; color: rgb(var(--rgb-text-muted)); white-space: nowrap; cursor: pointer; border: 0; background: none; font-family: inherit; }
 .dbx-tab:hover { color: rgb(var(--rgb-text-heading)); }
 .dbx-tab.on { font-weight: 800; color: rgb(var(--rgb-accent-text)); background: rgb(var(--rgb-accent) / 14%); }
 .dbx-tab:focus-visible { outline: 2px solid rgb(var(--rgb-accent)); outline-offset: 2px; }
 .dbx-n { min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; background: rgb(var(--rgb-surface-3)); color: rgb(var(--rgb-text-secondary)); }
-.dbx-tab.on .dbx-n { background: rgb(var(--rgb-accent-600)); color: #fff; }
-.dbx-tab:not(.on) .dbx-n.hot { background: rgb(var(--rgb-danger)); color: #fff; }
+.dbx-tab.on .dbx-n { background: rgb(var(--rgb-accent-600)); color: rgb(var(--rgb-on-accent)); }
+.dbx-tab:not(.on) .dbx-n.hot { background: rgb(var(--rgb-danger-bg)); color: rgb(var(--rgb-danger-text)); }
 .dbx-item { border-radius: .875rem; border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-page) / 45%); padding: 1rem; }
-:root[data-theme="light"] .dbx-item { background: rgb(var(--rgb-page)); }
+:root:not(.dark) .dbx-item { background: rgb(var(--rgb-page)); }
 .dbx-item.late { border-inline-start: 3px solid rgb(var(--rgb-warning)); background: rgb(var(--rgb-warning) / 6%); }
 .dbx-wait { display: inline-flex; align-items: center; gap: .25rem; font-size: 11px; font-weight: 700; color: rgb(var(--rgb-text-muted)); white-space: nowrap; }
 .dbx-item.late .dbx-wait { color: rgb(var(--rgb-warning-text)); }
 .dbx-chip { display: inline-flex; align-items: center; gap: .25rem; border-radius: 999px; padding: .125rem .55rem; font-size: 10.5px; font-weight: 700; white-space: nowrap; background: rgb(var(--tone) / 14%); color: rgb(var(--tone)); }
 .dbx-quote { position: relative; border-radius: .75rem; border: 1px solid rgb(var(--rgb-border)); background: rgb(var(--rgb-surface) / 60%); padding: .875rem; display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
-:root[data-theme="light"] .dbx-quote { background: rgb(var(--rgb-surface)); }
+:root:not(.dark) .dbx-quote { background: rgb(var(--rgb-surface)); }
 .dbx-quote.nominated { border-color: rgb(var(--rgb-accent) / 70%); box-shadow: 0 0 0 1px rgb(var(--rgb-accent) / 35%) inset; }
 .dbx-photo { width: 44px; height: 44px; border-radius: .5rem; flex-shrink: 0; object-fit: cover; background: rgb(var(--rgb-surface-2)); border: 1px solid rgb(var(--rgb-border)); }
 .dbx-pay-confirm { display: none; }
 .dbx-paying .dbx-pay-btn { display: none; }
 .dbx-paying .dbx-pay-confirm { display: inline-flex; }
+
+/* ==========================================================================
+   2026-10-12 — UI theme v2 «Raqib Espresso»: shared component rules
+   (tables, inputs, segmented filters, KPI cards, branches table). Colors are
+   tokens only; see the token block at the top of this file.
+   ========================================================================== */
+
+/* Tables: navy-tinted header, cream hover rows (the views' translucent surface classes become solid tones) */
+main table thead {
+    background-color: rgb(var(--rgb-thead));
+    color: rgb(var(--rgb-thead-text));
+}
+main table thead th { color: rgb(var(--rgb-thead-text)); }
+main table tbody tr[class*="hover:bg-"]:hover { background-color: rgb(var(--rgb-surface-2)); }
+
+/* Form inputs: surface background, border token, orange focus ring */
+/* :where() = zero specificity: only inputs without their own bg/border utility pick these up */
+main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea) {
+    background-color: rgb(var(--rgb-surface));
+    border-color: rgb(var(--rgb-border-strong));
+    color: rgb(var(--rgb-text-heading));
+}
+main :is(input, select, textarea)::placeholder { color: rgb(var(--rgb-text-faint)); }
+:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
+    border-color: rgb(var(--rgb-accent-600));
+    box-shadow: 0 0 0 3px rgb(var(--rgb-accent-600) / 22%);
+    outline: none;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: rgb(var(--rgb-accent-600)); }
+/* inputs that sit inside a search box (.bm-search) draw no box of their own */
+main .bm-search input, main .bm-search input:focus { background: transparent; border: 0; box-shadow: none; }
+
+/* Segmented filters: active = navy + white */
+.bm-seg button.on {
+    background: rgb(var(--rgb-seg-on));
+    color: rgb(var(--rgb-seg-on-text));
+}
+.seg {
+    display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: .875rem;
+    background: rgb(var(--rgb-surface-2)); border: 1px solid rgb(var(--rgb-border));
+}
+.seg button {
+    padding: .375rem .875rem; border-radius: .625rem; font-size: .75rem; font-weight: 600;
+    color: rgb(var(--rgb-text-muted)); transition: background-color 150ms, color 150ms;
+}
+.seg button:hover { color: rgb(var(--rgb-text-heading)); }
+.seg button.on { background: rgb(var(--rgb-seg-on)); color: rgb(var(--rgb-seg-on-text)); font-weight: 700; }
+.seg button:focus-visible { outline: 2px solid rgb(var(--rgb-accent-600)); outline-offset: 2px; }
+
+/* KPI cards: 22px radius, 40px icon chip, lift on hover */
+.kpi-card {
+    border-radius: 22px;
+    transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+.kpi-card:hover { transform: translateY(-3px); box-shadow: var(--card-shadow-hover); }
+.kpi-chip {
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: rgb(var(--tone, var(--rgb-accent-600)));
+    background: rgb(var(--tone, var(--rgb-accent-600)) / 14%);
+}
+.kpi-chip svg { width: 20px; height: 20px; }
+/* high-severity KPI: danger card */
+main .kpi-danger, main .rounded-2xl.kpi-danger[class*="--rgb-surface)"] {
+    background: var(--danger-card-bg);
+    border-color: var(--danger-card-border);
+}
+.kpi-danger .kpi-value { color: rgb(var(--rgb-danger-text)); }
+.bh-kpi { border-radius: 22px; }
+.bh-kpi-link { transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease; }
+.bh-kpi-link:hover { transform: translateY(-3px); box-shadow: var(--card-shadow-hover); }
+
+/* Section card with an Amiri heading + 34×3 orange underline bar */
+main .rounded-2xl.section-card[class*="--rgb-surface)"] { border-radius: 24px; }
+[data-seg-row][hidden] { display: none; }
+/* 2026-10-12: permission matrix «محدش ماسك الصلاحية دي» — its Tailwind `block` class beat the [hidden] attribute, so it showed on every row. */
+[data-nobody][hidden] { display: none; }
+.section-card { border-radius: 24px; background: rgb(var(--rgb-surface)); border: 1px solid rgb(var(--rgb-border)); box-shadow: var(--card-shadow); }
+.section-title { font-family: 'Amiri', 'IBM Plex Sans Arabic', serif; font-weight: 700; color: rgb(var(--rgb-h2)); }
+.section-title::after {
+    content: ""; display: block; width: 34px; height: 3px; margin-top: 6px; border-radius: 3px;
+    background: rgb(var(--rgb-accent-600));
+}
+
+/* Initials avatar (branch rows) */
+.initials {
+    width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    color: rgb(var(--rgb-initials-text)); background: rgb(var(--rgb-initials-bg));
+}
+
+/* Score progress bar 96×7 in the status colour + bold % */
+.score-track { width: 96px; height: 7px; border-radius: 999px; overflow: hidden; background: rgb(var(--rgb-surface-3)); flex-shrink: 0; }
+.score-track > span { display: block; height: 100%; border-radius: 999px; background: rgb(var(--st, var(--rgb-text-faint))); }
+
+/* Status pill with a dot (tone from --st) */
+.st-pill {
+    display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .65rem; border-radius: 999px;
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+    color: rgb(var(--st-text, var(--rgb-text-muted))); background: rgb(var(--st-bg, var(--rgb-surface-2)));
+}
+.st-pill::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: rgb(var(--st, var(--rgb-text-faint))); }

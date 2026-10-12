@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using BranchAudit.Domain.Entities;
 using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
@@ -12,8 +13,9 @@ namespace BranchAudit.WebApi.Services;
 /// TicketsController.CanResolveTicket enforces for the signed-in user:
 ///   - ticket routed to a department (AssignedToDepartmentId) → that department's manager
 ///     (ApplicationUser.ManagedDepartmentId);
-///   - otherwise → the BranchManager of the ticket's branch (ApplicationUser.ManagedBranchId,
-///     which is exactly a BranchManager's branch access in BranchAccessService).
+///   - otherwise → 2026-10-10 (phase 5): every ResolveTickets holder whose «فروعه» contains the branch (was the
+///     BranchManager of the branch, ApplicationUser.ManagedBranchId,
+///     which was exactly a BranchManager's branch access in BranchAccessService).
 /// This class states that rule from the other two directions the notification and "مهامي"
 /// features need ("who handles this ticket" / "which tickets does this user handle"). If the
 /// rule in CanResolveTicket ever changes, change it here too.
@@ -30,10 +32,14 @@ public interface ITicketHandlerService
 public class TicketHandlerService : ITicketHandlerService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IPermissionService _permissions;
+    private readonly IHierarchyResolver _hierarchy;
 
-    public TicketHandlerService(UserManager<ApplicationUser> userManager)
+    public TicketHandlerService(UserManager<ApplicationUser> userManager, IPermissionService permissions, IHierarchyResolver hierarchy)
     {
         _userManager = userManager;
+        _permissions = permissions;
+        _hierarchy = hierarchy;
     }
 
     public async Task<List<string>> GetHandlerUserIdsAsync(Ticket ticket, CancellationToken cancellationToken = default)
@@ -47,22 +53,19 @@ public class TicketHandlerService : ITicketHandlerService
                 .ToListAsync(cancellationToken);
         }
 
-        var branchManagers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
-        return branchManagers
-            .Where(u => u.IsActive && u.ManagedBranchId == ticket.BranchId)
-            .Select(u => u.Id)
-            .ToList();
+        // 2026-10-10 (positions plan, phase 5): EVERY ResolveTickets holder whose «فروعه» contains the branch (was
+        // ViewBranchHome + ManagedBranchId only). Several → the first one to resolve wins (TicketsController.Resolve).
+        return (await _hierarchy.BranchActorsAsync(ticket.BranchId, Policies.ResolveTickets)).Select(u => u.Id).ToList();
     }
 
     public async Task<IQueryable<Ticket>> WhereHandledByAsync(IQueryable<Ticket> tickets, ApplicationUser user)
     {
         var managedDepartmentId = user.ManagedDepartmentId;
-        var managedBranchId = await _userManager.IsInRoleAsync(user, nameof(UserRole.BranchManager))
-            ? user.ManagedBranchId
-            : null;
+        // 2026-10-10 (phase 5): the «فروعه» branches the user resolves tickets for (was ManagedBranchId only).
+        var branchIds = await _hierarchy.ActorBranchIdsAsync(user, Policies.ResolveTickets);
 
         return tickets.Where(t =>
             (t.AssignedToDepartmentId != null && t.AssignedToDepartmentId == managedDepartmentId)
-            || (t.AssignedToDepartmentId == null && managedBranchId != null && t.BranchId == managedBranchId));
+            || (t.AssignedToDepartmentId == null && branchIds.Contains(t.BranchId)));
     }
 }

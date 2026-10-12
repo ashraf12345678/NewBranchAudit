@@ -51,7 +51,7 @@
     @if (Model.CanCreateTasks)
     {
         <a asp-controller="Tasks" asp-action="Create" asp-route-target="AllBranches"
-           class="inline-flex items-center gap-1.5 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2.5 rounded-xl no-underline">
+           class="inline-flex items-center gap-1.5 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2.5 rounded-xl no-underline">
             <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة لعدة فروع"]
         </a>
     }

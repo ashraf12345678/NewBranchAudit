@@ -1,3 +1,4 @@
+using BranchAudit.Domain.Permissions;
 using BranchAudit.Application.Common.Exceptions;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Common;
@@ -56,7 +57,7 @@ public class CloseVisitGroupCommandHandler : IRequestHandler<CloseVisitGroupComm
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        await _notifications.NotifyRoleAsync(UserRole.QualityManager, VisitGroupResults.ResultMessage(group),
+        await _notifications.NotifyPermissionHoldersAsync(PermissionCatalog.DecideVisitGroups, VisitGroupResults.ResultMessage(group),
             NotificationEntityType.VisitGroup, group.Id, excludeUserId: userId, cancellationToken);
         return Unit.Value;
     }

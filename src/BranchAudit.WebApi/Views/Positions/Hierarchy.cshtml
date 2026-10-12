@@ -1,0 +1,90 @@
+@model HierarchyViewModel
+@{
+    // 2026-10-09 (positions plan, phase 3): «الهيكل التنظيمي» — design docs/design/positions-permissions/03.
+    ViewData["Title"] = L["الهيكل التنظيمي"].Value;
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl";
+    var parentName = Model.SelectedParentName ?? L["الأعلى"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["الإعدادات"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الهيكل التنظيمي"]</span>
+</div>
+
+<div>
+    <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الهيكل التنظيمي"]</h1>
+    <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["مين فوق مين. اللي فوق بيشوف شغل اللي تحته، والمتأخر بيتصعّد له، وطلباتهم بتروح له للاعتماد. الحسابات نفسها بيديرها مسؤول النظام بس."]</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_19rem] gap-5 items-start">
+    <div class="@card p-5 space-y-2.5 overflow-x-auto">
+        @foreach (var n in Model.Nodes)
+        {
+            var selected = n.Id == Model.SelectedId;
+            var tone = n.IsRootLike ? "bg-[rgb(var(--rgb-accent-600))] border-transparent text-[rgb(var(--rgb-on-accent))]"
+                : n.IsVacant ? "border-dashed border-[rgb(var(--rgb-warning)/60%)] bg-[rgb(var(--rgb-warning)/6%)]"
+                : n.IsManager ? "border-[rgb(var(--rgb-accent)/35%)] bg-[rgb(var(--rgb-accent)/8%)]"
+                : "border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-surface))]";
+            <a asp-action="Hierarchy" asp-route-id="@n.Id" style="margin-inline-start:@(n.Depth * 2)rem"
+               class="flex items-center gap-2 rounded-xl border px-4 py-3 no-underline transition max-w-md @tone @(selected ? "ring-2 ring-[rgb(var(--rgb-accent-600))]" : "hover:border-[rgb(var(--rgb-border-strong))]")"
+               aria-current="@(selected ? "true" : null)">
+                <span class="text-sm font-bold @(n.IsRootLike ? "text-[rgb(var(--rgb-on-accent))]" : "text-[rgb(var(--rgb-text-heading))]")">@n.Name</span>
+                @if (n.IsManager) { <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))]">@L["مدير قسم"]</span> }
+                <span class="ms-auto text-[11px] @(n.IsVacant ? "text-[rgb(var(--rgb-warning-text))]" : n.IsRootLike ? "text-[rgb(var(--rgb-on-accent)/75%)]" : "text-[rgb(var(--rgb-text-muted))]")">
+                    @(n.DepartmentName ?? L["الإدارة العليا"].Value) · @(n.IsVacant ? L["مفيش حد على المسمى"].Value : n.HolderCount.ToString())
+                </span>
+            </a>
+        }
+        @if (!Model.Nodes.Any())
+        {
+            <p class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش مسميات لسه — ضيفها من شاشة الأقسام والمسميات."]</p>
+        }
+    </div>
+
+    @if (Model.SelectedId is int sid)
+    {
+        <div class="space-y-4">
+            <div class="@card p-5 space-y-4">
+                <div>
+                    <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["المسمى المحدد"]</div>
+                    <div class="text-lg font-black text-[rgb(var(--rgb-text-heading))]">@Model.SelectedName</div>
+                </div>
+                <form asp-action="SetParent" asp-route-id="@sid" method="post" class="space-y-2">
+                    <label class="block text-[11px] font-bold text-[rgb(var(--rgb-text-muted))]" for="h-parent">@L["يتبع"]</label>
+                    <select id="h-parent" name="reportsToPositionId" class="w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))]" onchange="this.form.querySelector('button').hidden = false">
+                        <option value="">@L["لا يتبع حد (الأعلى)"]</option>
+                        @foreach (var o in Model.ParentOptions)
+                        {
+                            <option value="@o.Id" selected="@(o.Id == Model.SelectedParentId)">@o.Name@(o.DepartmentName is null ? "" : " — " + o.DepartmentName)</option>
+                        }
+                    </select>
+                    <button type="submit" hidden class="w-full text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition">@L["حفظ «يتبع»"]</button>
+                </form>
+                <div>
+                    <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-muted))] mb-1">@L["تحته"]</div>
+                    @if (Model.Children.Any())
+                    {
+                        <ul class="text-xs text-[rgb(var(--rgb-text-secondary))] space-y-1">
+                            @foreach (var c in Model.Children) { <li>@c.Name · @L["{0} موظف", c.HolderCount]</li> }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["مفيش مسميات تحته."]</p>
+                    }
+                </div>
+            </div>
+
+            <div class="@card p-5 space-y-3">
+                <h3 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["{0} بالنسبة للي تحته", Model.SelectedName ?? ""]</h3>
+                <dl class="text-xs space-y-3">
+                    <div class="grid grid-cols-[4.5rem_1fr] gap-2"><dt class="font-bold text-[rgb(var(--rgb-accent-text))]">@L["الرؤية"]</dt><dd class="text-[rgb(var(--rgb-text-secondary))]">@L["بيشوف شغل المسميات اللي تحته، في حدود صلاحياته."]</dd></div>
+                    <div class="grid grid-cols-[4.5rem_1fr] gap-2"><dt class="font-bold text-[rgb(var(--rgb-accent-text))]">@L["التصعيد"]</dt><dd class="text-[rgb(var(--rgb-text-secondary))]">@L["المتأخر عند اللي تحته (زيارة فاتت، تذكرة أو مهمة متأخرة) بيوصله، ولو اتأخر هو كمان بيطلع لـ{0}.", parentName]</dd></div>
+                    <div class="grid grid-cols-[4.5rem_1fr] gap-2"><dt class="font-bold text-[rgb(var(--rgb-accent-text))]">@L["الاعتماد"]</dt><dd class="text-[rgb(var(--rgb-text-secondary))]">@L["طلبات اللي تحته بتروح لأقرب حد فوقهم عنده صلاحية الاعتماد."]</dd></div>
+                </dl>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["الهيكل بيحدد مين يشوف شغل اللي تحته (جوه نطاقه بس)، ومين يوصله التصعيد والاعتماد — أقرب مسؤول فوق نطاقه بيغطي الفرع أو القسم. وما بيديش أي حد إدارة حسابات الموظفين — ده لمسؤول النظام بس."]</p>
+            </div>
+        </div>
+    }
+</div>

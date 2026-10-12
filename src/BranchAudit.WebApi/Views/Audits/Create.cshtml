@@ -107,7 +107,7 @@
                             }
                             @if (q.RequiresPhotoOnNegative)
                             {
-                                var hint = q.QuestionType == "Count" ? L["لازم صورة لو العدد أكبر من صفر (ومينفعش صورة لو العدد صفر)"] : L["لازم صورة لو الإجابة \"لا\" (ومينفعش صورة مع \"نعم\")"];
+                                var hint = q.QuestionType == "Count" ? L["لازم صورة لو العدد أكبر من صفر (ومينفعش صورة لو العدد صفر)"] : L["لازم صورة لو الإجابة \"غير مطابق\" (ومينفعش صورة مع \"مطابق\")"];
                                 <div class="text-[11px] text-[rgb(var(--rgb-danger-text))] flex items-center gap-1"><i data-lucide="camera" class="w-3.5 h-3.5"></i> @hint</div>
                             }
                             @* 2026-10-01: كمان لو المشرف كان رافع صور على السؤال ده (حتى لو مش إجبارية) — أي صورة اتبعتت في المحاولة اللي فشلت لازم تتضاف تاني. *@
@@ -132,7 +132,7 @@
                             <div data-correction class="@(answerWasNegative ? "" : "hidden") space-y-2 rounded-xl border border-[rgb(var(--rgb-accent-900)/40%)] bg-[rgb(var(--rgb-accent-950)/15%)] px-3 py-2">
                                 <label class="flex items-center gap-2 text-xs font-semibold text-[rgb(var(--rgb-accent-text))] cursor-pointer w-fit">
                                     <input type="checkbox" name="Answers[@i].CorrectedOnSite" value="true" data-correction-check
-                                           checked="@correctedChecked" disabled="@(!answerWasNegative)" class="accent-emerald-500 w-4 h-4" />
+                                           checked="@correctedChecked" disabled="@(!answerWasNegative)" class="w-4 h-4" />
                                     @L["تم التصحيح فورًا"]
                                 </label>
                                 <input type="text" name="Answers[@i].CorrectionNote" maxlength="500" data-correction-note
@@ -158,7 +158,7 @@
                                                 <img src="@photo.Url" alt="@L["صورة محفوظة"]" class="w-full h-full object-cover"
                                                      data-lightbox data-lightbox-type="image" data-lightbox-group="audit-saved-@i" tabindex="0" role="button" />
                                                 <button type="button" data-kept-remove title="@L["حذف الصورة"]" aria-label="@L["حذف الصورة"]"
-                                                        class="absolute top-0.5 end-0.5 w-5 h-5 rounded-full flex items-center justify-center text-sm leading-none font-bold text-white bg-[rgb(var(--rgb-danger)/85%)] hover:bg-[rgb(var(--rgb-danger))] shadow">×</button>
+                                                        class="absolute top-0.5 end-0.5 w-5 h-5 rounded-full flex items-center justify-center text-sm leading-none font-bold text-white bg-[rgb(var(--rgb-danger-solid))] hover:bg-[rgb(var(--rgb-danger-solid)/90%)] shadow">×</button>
                                             </div>
                                         }
                                     </div>
@@ -187,12 +187,12 @@
                             {
                                 var isYesChecked = existingAnswer is null || existingAnswer.IsChecked;
                                 <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-accent-text))]">
-                                    <input type="radio" name="Answers[@i].IsChecked" value="true" checked="@isYesChecked" class="accent-emerald-500 w-4 h-4" />
-                                    @L["نعم"]
+                                    <input type="radio" name="Answers[@i].IsChecked" value="true" checked="@isYesChecked" class="w-4 h-4" />
+                                    @L["مطابق"]
                                 </label>
                                 <label class="flex items-center gap-1.5 cursor-pointer text-[rgb(var(--rgb-danger-text))]">
-                                    <input type="radio" name="Answers[@i].IsChecked" value="false" checked="@(!isYesChecked)" class="accent-red-500 w-4 h-4" />
-                                    @L["لا"]
+                                    <input type="radio" name="Answers[@i].IsChecked" value="false" checked="@(!isYesChecked)" class="accent-[rgb(var(--rgb-danger))] w-4 h-4" />
+                                    @L["غير مطابق"]
                                 </label>
                             }
                         </div>
@@ -210,7 +210,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-white text-sm font-bold px-6 py-3 rounded-xl transition flex items-center gap-2">
+        <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-6 py-3 rounded-xl transition flex items-center gap-2">
             <i data-lucide="send" class="w-4 h-4"></i> <span data-submit-label>@(Model.IsRevisit ? L["إرسال التعديل"] : L["إرسال التقرير"])</span>
         </button>
         @if (Model.IsRevisit)
@@ -303,7 +303,7 @@
                 del.title = photoText.remove;
                 del.setAttribute('aria-label', photoText.remove);
                 del.textContent = '×';
-                del.className = 'absolute top-0.5 end-0.5 w-5 h-5 rounded-full flex items-center justify-center text-sm leading-none font-bold text-white bg-[rgb(var(--rgb-danger)/85%)] hover:bg-[rgb(var(--rgb-danger))] shadow';
+                del.className = 'absolute top-0.5 end-0.5 w-5 h-5 rounded-full flex items-center justify-center text-sm leading-none font-bold text-white bg-[rgb(var(--rgb-danger-solid))] hover:bg-[rgb(var(--rgb-danger-solid)/90%)] shadow';
                 del.addEventListener('click', function () {
                     URL.revokeObjectURL(it.url);
                     items.splice(index, 1);
@@ -409,7 +409,7 @@
             var hasPhoto = photos.length + (picker && picker.keptCount ? picker.keptCount() : 0) > 0;
             var text = row.dataset.questionText;
             if (!negative && hasPhoto)
-                problems.push('"' + text + '": ' + @Json.Serialize(L["لا يمكن إرفاق صورة مع إجابة \"نعم\" — الصورة دليل على وجود مخالفة."].Value));
+                problems.push('"' + text + '": ' + @Json.Serialize(L["لا يمكن إرفاق صورة مع إجابة \"مطابق\" — الصورة دليل على وجود مخالفة."].Value));
             else if (required && negative && !hasPhoto)
                 problems.push('"' + text + '": ' + @Json.Serialize(L["لازم تُرفق صورة مع المخالفة."].Value));
         });

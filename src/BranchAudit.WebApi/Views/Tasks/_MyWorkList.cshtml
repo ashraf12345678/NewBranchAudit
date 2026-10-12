@@ -1,0 +1,80 @@
+@model MyWorkViewModel
+@using BranchAudit.Domain.Enums
+@* 2026-10-12: the «قائمة» view of «المهام» — the unified «مهامي» inbox (MyWorkService, unchanged source: open tasks +
+   tickets you handle + upcoming visits + exams), restyled with the theme tokens. Tasks are grouped by status; the
+   chips above it (الكل / متأخرة / من تدقيق / فيها مرفقات) filter rows client-side via data-*. Task rows open the
+   details window on the board page (data-task-id), or Tasks/Details without JavaScript. *@
+@{
+    var groups = new List<(string Title, string Dot, List<MyWorkItemViewModel> Items)>
+    {
+        (L["قيد التنفيذ"].Value, "InProgress", Model.Items.Where(i => i.Type == NotificationEntityType.Task && i.TaskStatus == WorkTaskStatus.InProgress).ToList()),
+        (L["جديدة"].Value, "Pending", Model.Items.Where(i => i.Type == NotificationEntityType.Task && i.TaskStatus != WorkTaskStatus.InProgress).ToList()),
+        (L["تذاكر وزيارات وامتحانات"].Value, "Done", Model.Items.Where(i => i.Type != NotificationEntityType.Task).ToList())
+    };
+}
+@if (Model.Items.Count == 0)
+{
+    <div class="section-card text-center py-10 mt-4">
+        <i data-lucide="check-circle-2" class="w-10 h-10 mx-auto text-[rgb(var(--rgb-success))]"></i>
+        <p class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] mt-3">@L["مفيش حاجة مطلوبة منك دلوقتي"]</p>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["المهام والتذاكر والزيارات اللي تخصك هتظهر هنا."]</p>
+    </div>
+}
+@foreach (var g in groups.Where(g => g.Items.Count > 0))
+{
+    <section class="tb-list-group" data-list-group>
+        <h3><span class="tb-dot tb-dot-@g.Dot"></span>@g.Title <span class="tb-count">@g.Items.Count</span></h3>
+        <div class="section-card !p-0 overflow-hidden divide-y divide-[rgb(var(--rgb-border))]">
+            @foreach (var item in g.Items)
+            {
+                var typeClass = item.Type switch
+                {
+                    NotificationEntityType.Task => "bg-[rgb(var(--rgb-initials-bg))] text-[rgb(var(--rgb-initials-text))]",
+                    NotificationEntityType.Ticket => "bg-[rgb(var(--rgb-warning-bg))] text-[rgb(var(--rgb-warning-text))]",
+                    NotificationEntityType.AssessmentAssignment => "bg-[rgb(var(--rgb-violet)/12%)] text-[rgb(var(--rgb-violet))]",
+                    _ => "bg-[rgb(var(--rgb-success-bg))] text-[rgb(var(--rgb-success-text))]"
+                };
+                <a href="@item.Url" class="flex items-start gap-3 p-4 hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline"
+                   data-list-row data-overdue="@(item.IsOverdue ? "1" : "0")" data-audit="@(item.FromAudit ? "1" : "0")" data-files="@(item.HasAttachments ? "1" : "0")"
+                   data-task-id="@(item.Type == NotificationEntityType.Task ? item.Id.ToString() : null)">
+                    <span class="shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg @typeClass">
+                        <i data-lucide="@item.TypeIcon" class="w-3.5 h-3.5"></i>@item.TypeLabel
+                    </span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@item.Title</div>
+                        @if (!string.IsNullOrWhiteSpace(item.Description))
+                        {
+                            <div class="text-xs text-[rgb(var(--rgb-text-secondary))] mt-0.5 line-clamp-2">@item.Description</div>
+                        }
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                            @if (item.FromAudit)
+                            {
+                                <span class="tb-pill tl-accent">@L["من تدقيق"]</span>
+                            }
+                            @if (item.HasAttachments)
+                            {
+                                <span class="text-[11px] text-[rgb(var(--rgb-text-faint))] inline-flex items-center gap-1"><i data-lucide="paperclip" class="w-3 h-3"></i>@L["فيها مرفقات"]</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(item.Meta))
+                            {
+                                <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@item.Meta</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="shrink-0 text-end">
+                        @if (item.DueDate.HasValue)
+                        {
+                            <span class="tb-due @(item.IsOverdue ? "is-overdue" : item.IsToday ? "is-soon" : "is-later")">
+                                <i data-lucide="clock"></i>@TaskBoardService.DateText(item.DueDate.Value, AppClock.Today)
+                            </span>
+                        }
+                        else
+                        {
+                            <div class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["بدون موعد"]</div>
+                        }
+                    </div>
+                </a>
+            }
+        </div>
+    </section>
+}

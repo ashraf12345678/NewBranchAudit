@@ -11,25 +11,8 @@
     <meta name="robots" content="noindex" />
     <title>@ViewData["Title"] - @L["رقيب"]</title>
     <link rel="icon" href="~/favicon.ico" sizes="any" asp-append-version="true">
-    <script>
-        (function () {
-            try { if (localStorage.getItem('theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) { }
-        })();
-    </script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: { extend: {
-                fontFamily: { sans: ['Cairo', '"Segoe UI"', 'Tahoma', 'Arial', 'sans-serif'], mono: ['ui-monospace', 'Consolas', 'Cairo', 'monospace'] },
-                fontWeight: { black: '700' }
-            } }
-        }
-    </script>
+    <partial name="_ThemeHead" />
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/lightbox.css" asp-append-version="true" />
 </head>

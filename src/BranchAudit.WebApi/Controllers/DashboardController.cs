@@ -47,11 +47,12 @@ public class DashboardController : Controller
     // Home page, which CEO also needs to reach (CEO never gets ViewDashboard, the admin hub).
     [Authorize(Policy = Policies.ViewExecutiveDashboard)]
     [HttpGet]
-    public async Task<IActionResult> Index(string? range, string? city, string? dtab)
+    public async Task<IActionResult> Index(string? range, string? city, string? dtab, [FromServices] IAuthorizationService authorization)
     {
         // 2026-09-29: QualityManager gets the redesigned dashboard (docs/design/qm-dashboard) —
         // its own view model + view. CEO/Operations/Maintenance keep everything below unchanged.
-        if (User.IsInRole(nameof(UserRole.QualityManager)))
+        // 2026-10-09 (positions plan, phase 2): the variant comes from a permission, not the role.
+        if ((await authorization.AuthorizeAsync(User, Policies.ViewQualityDashboard)).Succeeded)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user is null)
@@ -66,8 +67,8 @@ public class DashboardController : Controller
         }
 
         // 2026-10-07: the Operations Manager's own home («لوحة مدير التشغيل», docs/design/operations-manager). Same
-        // route/landing page as before (RoleLandingPage → Dashboard/Index); CEO/MaintenanceManager keep the page below.
-        if (User.IsInRole(nameof(UserRole.OperationsManager)))
+        // route/landing page as before (LandingPage → Dashboard/Index); CEO/MaintenanceManager keep the page below.
+        if ((await authorization.AuthorizeAsync(User, Policies.ViewOperationsDashboard)).Succeeded)
         {
             var user = await _userManager.GetUserAsync(User);
             if (user is null)
@@ -174,9 +175,9 @@ public class DashboardController : Controller
     /// </summary>
     [Authorize(Policy = Policies.ViewExecutiveDashboard)]
     [HttpGet]
-    public async Task<IActionResult> QualityPart(string? part, string? range, string? city)
+    public async Task<IActionResult> QualityPart(string? part, string? range, string? city, [FromServices] IAuthorizationService authorization)
     {
-        if (!User.IsInRole(nameof(UserRole.QualityManager)))
+        if (!(await authorization.AuthorizeAsync(User, Policies.ViewQualityDashboard)).Succeeded)
             return Forbid();
 
         return part switch
@@ -290,7 +291,7 @@ public class DashboardController : Controller
             .Select(a => new { a.Id, a.VisitDate })
             .FirstOrDefaultAsync(ct);
 
-        var manager = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager)))
+        var manager = (await PermissionHolders.UsersAsync(_context, _userManager, Policies.ViewBranchHome))
             .FirstOrDefault(u => u.ManagedBranchId == id);
 
         var vm = new BranchProfileViewModel
@@ -319,7 +320,7 @@ public class DashboardController : Controller
             OpenTicketsCount = await _context.Tickets
                 .CountAsync(t => t.BranchId == id && t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected, ct),
             OpenTasksCount = await _context.WorkTasks
-                .CountAsync(t => t.BranchId == id && t.Status != WorkTaskStatus.Done, ct),
+                .CountAsync(t => t.BranchId == id && t.Status != WorkTaskStatus.Done && !t.IsArchived, ct),
             Trend = recentScored
                 .AsEnumerable().Reverse()
                 .Select(a => new PerformancePoint { Date = a.VisitDate, Score = a.TotalScore })
@@ -346,12 +347,12 @@ public class DashboardController : Controller
     [HttpGet]
     public async Task<IActionResult> Admin()
     {
-        var supervisors = await _userManager.GetUsersInRoleAsync(nameof(UserRole.Supervisor));
+        var supervisors = await PermissionHolders.UsersAsync(_context, _userManager, Policies.SubmitVisits);
 
         // 2026-09-19: كل فرع لازم يكون له مدير من دلوقتي (BranchesController.Create/Update)، لكن
         // فرع اتعمل قبل القاعدة دي ممكن يكون لسه من غيره — نحسب العدد هنا عشان نظهر تنبيه بدل ما
         // نخفي الفجوة دي بصمت.
-        var branchManagers = await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager));
+        var branchManagers = await PermissionHolders.UsersAsync(_context, _userManager, Policies.ViewBranchHome);
         var managedBranchIds = branchManagers
             .Where(u => u.ManagedBranchId.HasValue)
             .Select(u => u.ManagedBranchId!.Value)

@@ -71,7 +71,7 @@
                     byDay.TryGetValue(date, out var dayVisits);
                     <div class="@cell @(isToday ? "bg-[rgb(var(--rgb-info)/6%)]" : "")">
                         <div class="flex justify-end mb-1">
-                            <span class="text-[11px] font-bold w-6 h-6 inline-flex items-center justify-center rounded-full @(isToday ? "bg-[rgb(var(--rgb-info))] text-white" : "text-[rgb(var(--rgb-text-muted))]")">@dayNumber</span>
+                            <span class="text-[11px] font-bold w-6 h-6 inline-flex items-center justify-center rounded-full @(isToday ? "bg-[rgb(var(--rgb-navy))] text-white" : "text-[rgb(var(--rgb-text-muted))]")">@dayNumber</span>
                         </div>
                         @if (dayVisits is not null)
                         {

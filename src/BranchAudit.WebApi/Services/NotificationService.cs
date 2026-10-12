@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Entities;
 using BranchAudit.Domain.Enums;
@@ -21,14 +22,16 @@ public class NotificationService : INotificationService
     private readonly ITicketHandlerService _ticketHandlers;
     private readonly ILogger<NotificationService> _logger;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IPermissionService _permissions;
 
     public NotificationService(IApplicationDbContext context, ITicketHandlerService ticketHandlers, ILogger<NotificationService> logger,
-        UserManager<ApplicationUser> userManager)
+        UserManager<ApplicationUser> userManager, IPermissionService permissions)
     {
         _context = context;
         _ticketHandlers = ticketHandlers;
         _logger = logger;
         _userManager = userManager;
+        _permissions = permissions;
     }
 
     /// <summary>
@@ -39,7 +42,11 @@ public class NotificationService : INotificationService
     private async Task<Func<string, int, (NotificationEntityType Type, int Id)?>> TicketTargetsAsync(
         IReadOnlyCollection<int> ticketIds, CancellationToken cancellationToken)
     {
-        var maintenanceManagers = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.MaintenanceManager)))
+        // 2026-10-09 (positions plan, phase 2): "the MaintenanceManager" = whoever sees maintenance but not tickets
+        // (holds ViewMaintenance, not ViewTickets) — seeded: only «مدير الصيانة». Was the role.
+        var ticketViewers = (await _permissions.UsersHoldingAsync(Policies.ViewTickets, cancellationToken)).Select(u => u.Id).ToHashSet();
+        var maintenanceManagers = (await _permissions.UsersHoldingAsync(Policies.ViewMaintenance, cancellationToken))
+            .Where(u => !ticketViewers.Contains(u.Id))
             .Select(u => u.Id).ToHashSet();
         var workOrderByTicket = maintenanceManagers.Count == 0
             ? new Dictionary<int, int>()
@@ -80,18 +87,18 @@ public class NotificationService : INotificationService
         }
     }
 
-    public async Task NotifyRoleAsync(UserRole role, string message, NotificationEntityType type, int relatedEntityId, string? excludeUserId = null, CancellationToken cancellationToken = default)
+    public async Task NotifyPermissionHoldersAsync(string permissionKey, string message, NotificationEntityType type, int relatedEntityId, string? excludeUserId = null, CancellationToken cancellationToken = default)
     {
         try
         {
-            var users = await _userManager.GetUsersInRoleAsync(role.ToString());
+            var users = await _permissions.UsersHoldingAsync(permissionKey, cancellationToken);
             foreach (var user in users.Where(u => u.IsActive && u.Id != excludeUserId))
                 Add(user.Id, message, type, relatedEntityId);
             await _context.SaveChangesAsync(cancellationToken);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not create {Type} notifications for role {Role}", type, role);
+            _logger.LogError(ex, "Could not create {Type} notifications for holders of {Key}", type, permissionKey);
         }
     }
 

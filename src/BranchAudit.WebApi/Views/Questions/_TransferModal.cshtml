@@ -22,10 +22,10 @@
 
             <div class="flex items-center gap-4">
                 <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                    <input type="radio" name="mode" value="copy" checked class="accent-emerald-500 w-4 h-4" onchange="refreshTransferTargets()" /> @L["نسخ"]
+                    <input type="radio" name="mode" value="copy" checked class="w-4 h-4" onchange="refreshTransferTargets()" /> @L["نسخ"]
                 </label>
                 <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                    <input type="radio" name="mode" value="move" class="accent-emerald-500 w-4 h-4" onchange="refreshTransferTargets()" /> @L["نقل"]
+                    <input type="radio" name="mode" value="move" class="w-4 h-4" onchange="refreshTransferTargets()" /> @L["نقل"]
                 </label>
             </div>
 
@@ -48,7 +48,7 @@
                 <button type="button" onclick="closeTransferModal()"
                         class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition">@L["إلغاء"]</button>
                 <button type="submit" id="transfer-submit"
-                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition disabled:opacity-50">@L["تنفيذ"]</button>
+                        class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition disabled:opacity-50">@L["تنفيذ"]</button>
             </div>
         </form>
     </div>

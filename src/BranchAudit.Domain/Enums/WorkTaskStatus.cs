@@ -8,5 +8,9 @@ namespace BranchAudit.Domain.Enums;
 public enum WorkTaskStatus
 {
     Pending = 0,
-    Done = 1
+    Done = 1,
+
+    /// <summary>2026-10-12 (Trello board): «قيد التنفيذ». Appended at the end so the stored Pending/Done
+    /// values never change. Columns of the board: Pending = «جديدة», InProgress, Done = «تمت».</summary>
+    InProgress = 2
 }

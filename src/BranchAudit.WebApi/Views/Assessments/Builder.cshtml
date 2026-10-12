@@ -205,7 +205,7 @@
     <aside class="as-builder-side">
         <section class="as-summary" aria-labelledby="as-sum-title">
             <h2 id="as-sum-title" class="flex items-center gap-2 text-base font-black mb-3"><i data-lucide="graduation-cap" class="w-4 h-4"></i> @L["ملخص الامتحان"]</h2>
-            <dl class="divide-y divide-white/10 text-sm">
+            <dl class="divide-y divide-[rgb(var(--rgb-hero-text)/10%)] text-sm">
                 <div class="as-sum-row"><dt>@L["عدد الأسئلة"]</dt><dd data-sum-out="count">0</dd></div>
                 <div class="as-sum-row"><dt>@L["الدرجة الكلية"]</dt><dd data-sum-out="max2" dir="ltr">0</dd></div>
                 <div class="as-sum-row"><dt>@L["الوقت"]</dt><dd data-sum-out="time"></dd></div>
@@ -219,8 +219,8 @@
 
             @if (Model.SuggestionText is not null)
             {
-                <div class="mt-4 rounded-xl bg-black/20 p-3 text-xs leading-relaxed flex gap-2">
-                    <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 text-[rgb(251_191_36)]"></i>
+                <div class="mt-4 rounded-xl bg-[rgb(var(--rgb-hero-text)/8%)] p-3 text-xs leading-relaxed flex gap-2">
+                    <i data-lucide="lightbulb" class="w-4 h-4 shrink-0 text-[rgb(var(--rgb-hero-accent))]"></i>
                     <span><b>@L["اقتراح:"]</b> @Model.SuggestionText</span>
                 </div>
             }

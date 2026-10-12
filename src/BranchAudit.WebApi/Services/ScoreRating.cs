@@ -55,8 +55,9 @@ public readonly record struct ScoreRating(ScoreTier Tier)
     /// <summary>site.css --rgb-* token, for inline <c>rgb(var(...))</c> styles.</summary>
     public string CssVar => IsGreen ? "--rgb-success" : Tier == ScoreTier.Good ? "--rgb-warning" : "--rgb-danger";
 
+    // 2026-10-12 (theme v2): green = success text (the accent is orange now, reserved for actions)
     /// <summary>Tailwind text color for a big standalone number.</summary>
-    public string TextCssClass => IsGreen ? "text-[rgb(var(--rgb-accent-text))]"
+    public string TextCssClass => IsGreen ? "text-[rgb(var(--rgb-success-text))]"
         : Tier == ScoreTier.Good ? "text-[rgb(var(--rgb-warning-text))]" : "text-[rgb(var(--rgb-danger-text))]";
 
     // Report ring / % text / pill colors (live report + PDF — always light). Same hues as the

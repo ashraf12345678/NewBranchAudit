@@ -1,0 +1,202 @@
+@model PermissionMatrixViewModel
+@using BranchAudit.Domain.Enums
+@{
+    // 2026-10-09 (positions plan, phase 3): «مصفوفة الصلاحيات» — design docs/design/positions-permissions/02.
+    ViewData["Title"] = L["مصفوفة الصلاحيات"].Value;
+    const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl";
+    var scopes = new (string? Value, string Label)[]
+    {
+        (null, "—"),
+        (nameof(PermissionScope.Own), L["خاص"].Value),
+        (nameof(PermissionScope.Department), L["قسمه"].Value),
+        (nameof(PermissionScope.Branches), L["فروعه"].Value),
+        (nameof(PermissionScope.All), L["الكل"].Value)
+    };
+    var cssByScope = new Dictionary<string, string>
+    {
+        [""] = ScopeLabels.Css(null),
+        [nameof(PermissionScope.Own)] = ScopeLabels.Css(PermissionScope.Own),
+        [nameof(PermissionScope.Department)] = ScopeLabels.Css(PermissionScope.Department),
+        [nameof(PermissionScope.Branches)] = ScopeLabels.Css(PermissionScope.Branches),
+        [nameof(PermissionScope.All)] = ScopeLabels.Css(PermissionScope.All)
+    };
+    // 2026-10-12: Flag keys — round on/off toggle (stored as All), blue = has it, dashed empty = doesn't.
+    var flagCss = new Dictionary<string, string>
+    {
+        [""] = "border border-dashed border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-faint))]",
+        [nameof(PermissionScope.All)] = "border border-[rgb(var(--rgb-info))] bg-[rgb(var(--rgb-info))] text-white"
+    };
+    const string checkSvg = "<svg viewBox=\"0 0 24 24\" class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>";
+    const string tagBase = "inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold border";
+    const string scopeTag = tagBase + " border-[rgb(var(--rgb-success-border))] bg-[rgb(var(--rgb-success-bg))] text-[rgb(var(--rgb-success-text))]";
+    const string flagTag = tagBase + " border-[rgb(var(--rgb-info)/35%)] bg-[rgb(var(--rgb-info)/12%)] text-[rgb(var(--rgb-info-text))]";
+    var hasText = L["عنده"].Value;
+    var hasNotText = L["مش عنده"].Value;
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-controller="Dashboard" asp-action="Admin" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline">@L["الإعدادات"]</a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["الصلاحيات"]</span>
+</div>
+
+<form asp-action="Save" method="post" id="matrix-form" class="space-y-5">
+    <input type="hidden" name="changes" id="matrix-changes" value="[]" />
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["مصفوفة الصلاحيات"]</h1>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["كل مسمى وظيفي ياخد الصلاحيات اللي تختارها، وبالنطاق اللي تحدده. اضغط على أي خانة لتغيير النطاق."]</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <span id="matrix-count" class="text-xs font-bold text-[rgb(var(--rgb-warning-text))]" hidden></span>
+            <button type="button" id="matrix-undo" class="text-xs font-bold px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-secondary))] hover:bg-[rgb(var(--rgb-surface-2))] transition disabled:opacity-50" disabled>@L["تراجع"]</button>
+            <button type="submit" id="matrix-save" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition disabled:opacity-50" disabled>@L["حفظ التغييرات"]</button>
+        </div>
+    </div>
+
+    @* 2026-10-12: two kinds of permission — «تشغيل/إيقاف» (round toggle) and «بنطاق» (scope chips). *@
+    <div class="@card p-4 space-y-3 text-[11px] text-[rgb(var(--rgb-text-muted))]">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span class="@flagTag">@L["تشغيل/إيقاف"]</span>
+            <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@L["صلاحية يا عنده يا مش عنده:"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-8 h-8 rounded-full @flagCss["All"]">@Html.Raw(checkSvg)</span>@L["عنده"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-8 h-8 rounded-full @flagCss[""]">—</span>@L["مش عنده"]</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span class="@scopeTag">@L["بنطاق"]</span>
+            <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@L["يشوف قد إيه:"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-12 h-7 rounded-lg text-[11px] font-bold @cssByScope[""]">—</span>@L["مفيش صلاحية"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-12 h-7 rounded-lg text-[11px] font-bold @cssByScope["Own"]">@L["خاص"]</span>@L["اللي يخصه هو بس"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-12 h-7 rounded-lg text-[11px] font-bold @cssByScope["Department"]">@L["قسمه"]</span>@L["قسمه كله"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-12 h-7 rounded-lg text-[11px] font-bold @cssByScope["Branches"]">@L["فروعه"]</span>@L["الفروع المسؤول عنها"]</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-12 h-7 rounded-lg text-[11px] font-bold @cssByScope["All"]">@L["الكل"]</span>@L["الشركة كلها"]</span>
+        </div>
+    </div>
+
+    <div class="@card overflow-x-auto">
+        <table class="text-xs w-full" style="min-width: @(16 + Model.Columns.Count * 7)rem">
+            <thead class="bg-[rgb(var(--rgb-surface-2)/60%)]">
+                <tr>
+                    <th class="p-3.5 text-start text-[11px] text-[rgb(var(--rgb-text-muted))] font-semibold sticky start-0 bg-[rgb(var(--rgb-surface))] z-10 min-w-[14rem]">@L["الصلاحية"]</th>
+                    @foreach (var c in Model.Columns)
+                    {
+                        <th class="p-3 text-center @(c.PositionId == Model.FocusPositionId ? "bg-[rgb(var(--rgb-accent)/10%)]" : "")">
+                            <span class="block text-xs font-bold text-[rgb(var(--rgb-text-heading))]">@c.Name</span>
+                            <span class="block text-[10px] font-normal text-[rgb(var(--rgb-text-faint))] mt-0.5">@c.DepartmentName</span>
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var g in Model.Groups)
+                {
+                    <tr><td colspan="@(Model.Columns.Count + 1)" class="px-3.5 py-2.5 text-[11px] font-bold text-[rgb(var(--rgb-accent-text))] bg-[rgb(var(--rgb-surface-2)/40%)] sticky start-0">@g.Label</td></tr>
+                    @foreach (var r in g.Rows)
+                    {
+                        var anyone = Model.Columns.Any(c => Model.Cells.ContainsKey((c.PositionId, r.Key)));
+                        var isFlag = r.Kind == BranchAudit.Domain.Permissions.PermissionKind.Flag;
+                        <tr class="border-t border-[rgb(var(--rgb-border))]" data-row="@r.Key">
+                            <th scope="row" class="p-3.5 text-start font-bold text-[rgb(var(--rgb-text-heading))] sticky start-0 bg-[rgb(var(--rgb-surface))] z-10">
+                                <span class="inline-flex flex-wrap items-center gap-1.5">
+                                    <span>@r.Label</span>
+                                    <span class="@(isFlag ? flagTag : scopeTag)">@(isFlag ? L["تشغيل/إيقاف"] : L["بنطاق"])</span>
+                                </span>
+                                <span class="block text-[10px] font-normal text-[rgb(var(--rgb-text-faint))] mt-1">@r.Hint</span>
+                                <span data-nobody class="block text-[10px] font-semibold text-[rgb(var(--rgb-warning-text))] mt-0.5" @(anyone ? "hidden" : null)>@L["محدش ماسك الصلاحية دي"]</span>
+                            </th>
+                            @foreach (var c in Model.Columns)
+                            {
+                                var scope = Model.Cells.TryGetValue((c.PositionId, r.Key), out var sc) ? sc.ToString() : "";
+                                var text = scope == "" ? "—" : scopes.First(x => x.Value == scope).Label;
+                                <td class="p-2 text-center @(c.PositionId == Model.FocusPositionId ? "bg-[rgb(var(--rgb-accent)/6%)]" : "")">
+                                    @if (isFlag)
+                                    {
+                                        // Any stored row = has it (older rows may still carry a non-All scope until
+                                        // sql/NormalizeFlagPermissionScopes.sql runs); a toggle saves All / none.
+                                        var on = scope == "" ? "" : nameof(PermissionScope.All);
+                                        <button type="button" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-[11px] font-bold transition @flagCss[on]"
+                                                data-cell data-flag data-p="@c.PositionId" data-k="@r.Key" data-s="@on" data-orig="@on"
+                                                aria-label="@($"{r.Label} — {c.Name}: {(on == "" ? hasNotText : hasText)}")">@Html.Raw(on == "" ? "—" : checkSvg)</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="w-16 h-9 rounded-lg text-[11px] font-bold transition @cssByScope[scope]"
+                                                data-cell data-p="@c.PositionId" data-k="@r.Key" data-s="@scope" data-orig="@scope"
+                                                aria-label="@($"{r.Label} — {c.Name}: {text}")">@text</button>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="@card p-4 text-xs text-[rgb(var(--rgb-text-secondary))]">
+        <b class="text-[rgb(var(--rgb-text-heading))]">@L["لمسؤول النظام بس:"]</b>
+        @L["إدارة الأقسام والمسميات والصلاحيات والهيكل التنظيمي والموظفين والفروع وأنواع التذاكر. الصلاحيات دي ثابتة ليه، ومش بتتدي لأي مسمى تاني، علشان كده مش ظاهرة في الجدول."]
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            var order = ['', 'Own', 'Department', 'Branches', 'All'];
+            var labels = { '': '—', Own: @Json.Serialize(L["خاص"].Value), Department: @Json.Serialize(L["قسمه"].Value), Branches: @Json.Serialize(L["فروعه"].Value), All: @Json.Serialize(L["الكل"].Value) };
+            var css = @Json.Serialize(cssByScope);
+            // 2026-10-12: Flag cells toggle '' ↔ 'All' only (round button, check icon).
+            var flagCss = @Json.Serialize(flagCss);
+            var checkSvg = @Json.Serialize(checkSvg);
+            var flagLabels = { '': @Json.Serialize(hasNotText), All: @Json.Serialize(hasText) };
+            var allCss = Object.values(css).concat(Object.values(flagCss)).join(' ').split(' ');
+            var countText = @Json.Serialize(L["{0} تغيير مش محفوظ"].Value);
+            var form = document.getElementById('matrix-form');
+            var cells = Array.prototype.slice.call(form.querySelectorAll('[data-cell]'));
+            var dirty = false;
+
+            function paint(btn) {
+                var s = btn.dataset.s;
+                var flag = btn.hasAttribute('data-flag');
+                btn.className = btn.className.split(' ').filter(function (c) { return allCss.indexOf(c) < 0; }).join(' ') + ' ' + (flag ? flagCss : css)[s];
+                if (flag) btn.innerHTML = s === '' ? '—' : checkSvg;
+                else btn.textContent = labels[s];
+                var head = btn.getAttribute('aria-label').split(':')[0];
+                btn.setAttribute('aria-label', head + ': ' + (flag ? flagLabels : labels)[s]);
+                btn.classList.toggle('ring-2', s !== btn.dataset.orig);
+                btn.classList.toggle('ring-[rgb(var(--rgb-warning))]', s !== btn.dataset.orig);
+            }
+            function refresh() {
+                var changed = cells.filter(function (b) { return b.dataset.s !== b.dataset.orig; });
+                document.getElementById('matrix-changes').value = JSON.stringify(changed.map(function (b) {
+                    return { p: parseInt(b.dataset.p, 10), k: b.dataset.k, s: b.dataset.s || null };
+                }));
+                var count = document.getElementById('matrix-count');
+                count.hidden = changed.length === 0;
+                count.textContent = countText.replace('{0}', changed.length);
+                document.getElementById('matrix-undo').disabled = changed.length === 0;
+                document.getElementById('matrix-save').disabled = changed.length === 0;
+                dirty = changed.length > 0;
+                form.querySelectorAll('[data-row]').forEach(function (row) {
+                    var any = Array.prototype.some.call(row.querySelectorAll('[data-cell]'), function (b) { return b.dataset.s !== ''; });
+                    row.querySelector('[data-nobody]').hidden = any;
+                });
+            }
+            cells.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    btn.dataset.s = btn.hasAttribute('data-flag')
+                        ? (btn.dataset.s === '' ? 'All' : '')
+                        : order[(order.indexOf(btn.dataset.s) + 1) % order.length];
+                    paint(btn);
+                    refresh();
+                });
+            });
+            document.getElementById('matrix-undo').addEventListener('click', function () {
+                cells.forEach(function (b) { b.dataset.s = b.dataset.orig; paint(b); });
+                refresh();
+            });
+            form.addEventListener('submit', function () { dirty = false; });
+            window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+        })();
+    </script>
+}

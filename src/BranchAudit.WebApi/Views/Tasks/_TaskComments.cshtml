@@ -1,14 +1,17 @@
 @model TaskDetailsViewModel
-@* 2026-09-27: the task conversation thread (header + messages). Rendered inside Details, and on
+@* 2026-09-27: the task conversation thread (header + messages). Rendered inside the card (_TaskCard), and on
    its own by TasksController.CommentsThread when the page re-syncs after a real-time reconnect.
-   wwwroot/js/task-comments.js builds new messages with the SAME markup — keep the two in sync. *@
-<div class="flex items-center justify-between gap-3">
-    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
-        <i data-lucide="messages-square" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i>
-        @L["التعليقات"]
-        <span class="text-[11px] font-semibold text-[rgb(var(--rgb-text-faint))]">(<span data-comment-count>@Model.Comments.Count(c => !c.IsSystem)</span>)</span>
-    </h2>
-    <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["{0} مشارك في المحادثة", Model.ParticipantCount]</span>
+   wwwroot/js/task-comments.js builds new messages with the SAME markup — keep the two in sync.
+   2026-10-12: comment images (lightbox, group task-{batch}) / files (download chips); system lines get an icon
+   per kind (done / reopened / moved). *@
+@{
+    string FileUrl(int id) => Url.Action("AttachmentDownload", "Tasks", new { id })!;
+    var group = $"task-{Model.BatchId:N}";
+    string SystemIcon(string body) => body.StartsWith("نفذ") ? "check-circle-2" : body.StartsWith("أعاد") ? "rotate-ccw" : "arrow-left-right";
+}
+<div class="flex items-center justify-between gap-3 text-[11px] text-[rgb(var(--rgb-text-faint))]">
+    <span>@L["التعليقات"] (<span data-comment-count>@Model.Comments.Count(c => !c.IsSystem)</span>)</span>
+    <span>@L["{0} مشارك في المحادثة", Model.ParticipantCount]</span>
 </div>
 
 @if (Model.Comments.Count == 0)
@@ -18,30 +21,50 @@
 else
 {
     <div class="space-y-3" data-comment-list>
-        @foreach (var c in Model.Comments)
+        @foreach (var c in Model.Comments.AsEnumerable().Reverse())
         {
             if (c.IsSystem)
             {
-                <div data-comment-id="@c.Id" class="flex items-center justify-center gap-2 text-[11px] text-[rgb(var(--rgb-text-faint))]" title="@c.CreatedAtText">
-                    <span class="h-px flex-1 bg-[rgb(var(--rgb-border))]"></span>
-                    <span class="inline-flex items-center gap-1 font-semibold text-[rgb(var(--rgb-accent-text))]"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>@c.AuthorName @c.Body</span>
-                    <span>· @c.TimeAgo</span>
-                    <span class="h-px flex-1 bg-[rgb(var(--rgb-border))]"></span>
+                <div data-comment-id="@c.Id" class="flex items-center gap-2 text-xs text-[rgb(var(--rgb-text-muted))] ps-10" title="@c.CreatedAtText">
+                    <i data-lucide="@SystemIcon(c.Body)" class="w-4 h-4 shrink-0"></i>
+                    <span>@c.AuthorName @c.Body · @c.TimeAgo</span>
                 </div>
             }
             else
             {
-                <div data-comment-id="@c.Id" class="flex @(c.IsMine ? "justify-start" : "justify-end")">
-                    <div class="max-w-[85%] rounded-2xl px-4 py-2.5 border @(c.IsMine ? "bg-[rgb(var(--rgb-accent-600)/15%)] border-[rgb(var(--rgb-accent)/30%)]" : "bg-[rgb(var(--rgb-surface-2))] border-[rgb(var(--rgb-border))]")">
-                        <div class="flex items-center gap-2 text-[11px]">
-                            <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@(c.IsMine ? L["أنت"] : c.AuthorName)</span>
+                <div data-comment-id="@c.Id" class="flex items-start gap-2">
+                    <span class="tb-av !w-8 !h-8 !text-xs mt-1">@ITaskBoardService.Initials(c.AuthorName)</span>
+                    <div class="flex-1 min-w-0 tc-box !whitespace-normal @(c.IsMine ? "!border-[rgb(var(--rgb-accent-800))]" : "")">
+                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span class="font-bold text-[rgb(var(--rgb-text-heading))] text-xs">@(c.IsMine ? L["أنت"] : c.AuthorName)</span>
                             @if (c.AuthorTag is not null)
                             {
                                 <span class="px-1.5 py-0.5 rounded-md bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-secondary))] text-[10px] font-semibold">@c.AuthorTag</span>
                             }
                             <span class="text-[rgb(var(--rgb-text-faint))]" title="@c.CreatedAtText">@c.TimeAgo</span>
                         </div>
-                        <p class="text-sm text-[rgb(var(--rgb-text-primary))] mt-1 whitespace-pre-line break-words">@c.Body</p>
+                        @if (c.Body.Length > 0)
+                        {
+                            <p class="text-sm text-[rgb(var(--rgb-text-primary))] mt-1 whitespace-pre-line break-words">@c.Body</p>
+                        }
+                        @if (c.Attachments.Count > 0)
+                        {
+                            <div class="tc-comment-files">
+                                @foreach (var a in c.Attachments)
+                                {
+                                    if (a.IsImage)
+                                    {
+                                        <a href="@FileUrl(a.Id)" target="_blank" data-lightbox data-lightbox-type="image" data-lightbox-group="@group" data-lightbox-caption="@a.FileName">
+                                            <img src="@FileUrl(a.Id)" alt="@a.FileName" loading="lazy" />
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <a href="@FileUrl(a.Id)" class="tc-file-chip" download="@a.FileName"><b>@a.Kind</b><span dir="auto">@a.FileName</span><span class="text-[rgb(var(--rgb-accent-text))]">@L["تحميل"]</span></a>
+                                    }
+                                }
+                            </div>
+                        }
                     </div>
                 </div>
             }

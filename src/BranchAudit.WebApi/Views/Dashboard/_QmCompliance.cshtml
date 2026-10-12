@@ -16,7 +16,7 @@
         ? L["حالة الشبكة في آخر كل أسبوع — آخر {0} أسبوع", Model.ComplianceTrend.Count].Value
         : L["حالة الشبكة في آخر كل يوم — آخر {0} يوم", Model.ComplianceTrend.Count].Value;
 }
-        <div data-qm-part="compliance" class="lg:col-span-5 rounded-2xl p-5 text-white relative overflow-hidden"
+        <div data-qm-part="compliance" class="lg:col-span-5 rounded-[24px] p-5 text-[rgb(var(--rgb-hero-text))] relative overflow-hidden"
              style="background: linear-gradient(160deg, rgb(var(--rgb-hero-from)) 0%, rgb(var(--rgb-hero-to)) 75%);">
             <div class="flex items-start justify-between gap-4">
                 <div>
@@ -28,7 +28,8 @@
                             @if (Model.ComplianceDelta.HasValue)
                             {
                                 var up = Model.ComplianceDelta >= 0;
-                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md" style="background: rgb(var(@(up ? "--rgb-success" : "--rgb-danger")) / 22%); color: rgb(var(@(up ? "--rgb-success" : "--rgb-sev-high")))"
+                                @* 2026-10-12: light text on a 30% tint — red/green text on the navy card failed contrast. *@
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md" style="background: rgb(var(@(up ? "--rgb-delta-up-bg" : "--rgb-delta-down-bg")) / 30%); color: rgb(var(@(up ? "--rgb-delta-up-text" : "--rgb-delta-down-text")))"
                                       title="@L["الفرق عن بداية المدة ({0})", periodText]">
                                     <span dir="ltr" class="inline-block">@(up ? "▲" : "▼") @Math.Abs(Model.ComplianceDelta.Value).ToString("0.#", CultureInfo.InvariantCulture)</span>
                                 </span>
@@ -66,6 +67,6 @@
             }
             else
             {
-                <div class="mt-6 text-xs text-center py-10 rounded-xl border border-white/10" style="color: rgb(var(--rgb-hero-muted))">@L["مفيش تدقيقات كفاية لرسم المنحنى في المدة دي"]</div>
+                <div class="mt-6 text-xs text-center py-10 rounded-xl border border-[rgb(var(--rgb-hero-text)/10%)]" style="color: rgb(var(--rgb-hero-muted))">@L["مفيش تدقيقات كفاية لرسم المنحنى في المدة دي"]</div>
             }
         </div>

@@ -35,6 +35,13 @@ public class ApplicationUser : IdentityUser
     /// </summary>
     public int? ManagedDepartmentId { get; set; }
 
+    /// <summary>
+    /// 2026-10-09 (positions plan, phase 1): the employee's «المسمى الوظيفي» (Position) — what they may do
+    /// comes from its PositionPermission rows (PermissionAuthorizationHandler). Nullable only during the
+    /// transition: a user without one falls back to the old role rule (with a logged warning).
+    /// </summary>
+    public int? PositionId { get; set; }
+
     // ── 2026-10-02: password onboarding (invite link / temporary password) ──
 
     /// <summary>

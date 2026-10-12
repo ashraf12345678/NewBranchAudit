@@ -83,7 +83,7 @@
             @if (Model.RevisitAllowed && Model.ViewerCanRevisit)
             {
                 <a asp-controller="Audits" asp-action="Revisit" asp-route-visitId="@Model.VisitId"
-                   class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+                   class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
                     <i data-lucide="rotate-ccw" class="w-4 h-4"></i> @L["إعادة الزيارة / تعديل"]
                 </a>
             }

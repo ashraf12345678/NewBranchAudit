@@ -17,7 +17,7 @@
     @* 2026-09-19: كانت بتروح لـ SelectBranch (اختيار فرع حر) — اتشالت؛ التدقيق الجاي لازم يبدأ من
        زيارة مخصصة ومستحقة، فالزرار بيوديك لقائمة زياراتك بدل ما "يبدأ زيارة" مباشرة. *@
     <div class="no-print flex flex-wrap items-center gap-3">
-        <a asp-controller="Visits" asp-action="Calendar" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+        <a asp-controller="Visits" asp-action="Calendar" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
             <i data-lucide="calendar-clock" class="w-4 h-4"></i> @L["زياراتي"]
         </a>
         @* 2026-10-09 — TEMPORARY «إعادة الزيارة»: set only when allowed right now (AuditsController.Report). *@

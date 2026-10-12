@@ -45,6 +45,12 @@ public class MyWorkItemViewModel
     /// <summary>2026-10-02: exam assignment with an attempt running («كمّل الامتحان» instead of «ابدأ»).</summary>
     public bool AssessmentInProgress { get; set; }
 
+    /// <summary>2026-10-12 (list view): task only — Pending / InProgress (the list groups tasks by it), auto-created
+    /// from an audit answer, and whether its batch has attachments.</summary>
+    public WorkTaskStatus? TaskStatus { get; set; }
+    public bool FromAudit { get; set; }
+    public bool HasAttachments { get; set; }
+
     public string TypeLabel => Type switch
     {
         NotificationEntityType.Task => UiText.T("مهمة"),
@@ -112,7 +118,13 @@ public class TaskCreateViewModel
     public string? Title { get; set; }
     public string? Description { get; set; }
     public string? AssigneeId { get; set; }
+
+    /// <summary>2026-10-12: «شخص» with several people selected (posted back after a validation error).</summary>
+    public List<string> AssigneeIds { get; set; } = new();
     public DateOnly? DueDate { get; set; }
+
+    /// <summary>2026-10-12: «عاجلة» (WorkTaskPriority.Urgent → the «عاجل» label on the card).</summary>
+    public bool Urgent { get; set; }
 
     public List<string> ErrorMessages { get; set; } = new();
 }
@@ -150,6 +162,47 @@ public class TaskDetailsViewModel
 
     /// <summary>Creator + distinct recipients — shown as "N مشارك في المحادثة".</summary>
     public int ParticipantCount { get; set; }
+
+    // ---- 2026-10-12: card details window (Trello board) ----
+    public Guid BatchId { get; set; }
+    public WorkTaskStatus Status { get; set; }
+    public string StatusName { get; set; } = string.Empty;
+    public WorkTaskPriority Priority { get; set; }
+    public bool IsArchived { get; set; }
+    public string BoardName { get; set; } = string.Empty;
+
+    /// <summary>«من تدقيق 9 أكتوبر» → the audit (SourceAuditAnswerId set).</summary>
+    public int? SourceAuditId { get; set; }
+    public string? SourceAuditText { get; set; }
+
+    public int? CoverAttachmentId { get; set; }
+    public List<CardLabel> Labels { get; set; } = new();
+    public List<CardPerson> Assignees { get; set; } = new();
+    public List<TaskChecklistItemViewModel> Checklist { get; set; } = new();
+    public List<TaskAttachmentViewModel> Attachments { get; set; } = new();
+    public string? DueText { get; set; }
+
+    /// <summary>The viewer created the batch (edits title, description, due date, labels, cover, archive).</summary>
+    public bool CanEditBatch { get; set; }
+
+    /// <summary>The viewer is this copy's assignee (moves it, «تم التنفيذ» / «إعادة فتح»).</summary>
+    public bool CanMove { get; set; }
+
+    /// <summary>Creator or recipient: comments, checklist ticks/items, uploads. False = read-only viewer (a manager
+    /// above the assignee, or the manager of the assignee's department).</summary>
+    public bool IsParticipant { get; set; }
+
+    /// <summary>«تغيير المسؤول»: the creator of a single-copy batch who may send tasks to others.</summary>
+    public bool CanChangeAssignee { get; set; }
+
+    /// <summary>Rendered as the full page (Tasks/Details) rather than inside the board's modal.</summary>
+    public bool IsFullPage { get; set; }
+
+    /// <summary>The viewer created the batch (archive / restore — also while archived, when CanEditBatch is false).</summary>
+    public bool IsCreator { get; set; }
+
+    /// <summary>The viewer's initials (comment composer avatar).</summary>
+    public string ViewerInitials { get; set; } = string.Empty;
 }
 
 public class TaskCommentViewModel
@@ -166,6 +219,9 @@ public class TaskCommentViewModel
     public bool IsSystem { get; set; }
     public string TimeAgo { get; set; } = string.Empty;
     public string CreatedAtText { get; set; } = string.Empty;
+
+    /// <summary>2026-10-12: images/files sent with the comment (TaskAttachment.CommentId).</summary>
+    public List<TaskAttachmentViewModel> Attachments { get; set; } = new();
 }
 
 /// <summary>

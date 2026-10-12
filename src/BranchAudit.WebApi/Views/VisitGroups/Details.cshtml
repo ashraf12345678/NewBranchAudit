@@ -140,7 +140,7 @@
             @if (Model.CompletedParts > 0)
             {
                 <form asp-action="Close" asp-route-id="@Model.Id" method="post" onsubmit="return confirm(@Json.Serialize(L["تقفل الزيارة بالأجزاء المكتملة؟ الأجزاء الناقصة هتتلغي والنتيجة هتتسجل جزئية."].Value));">
-                    <button type="submit" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition">
+                    <button type="submit" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition">
                         <i data-lucide="lock" class="w-4 h-4"></i> @L["إقفال بالأجزاء المكتملة"]
                     </button>
                 </form>
@@ -226,7 +226,7 @@
                                             <option value="@s.Id" selected="@(s.Id == p.SupervisorId)">@s.FullName</option>
                                         }
                                     </select>
-                                    <button type="submit" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition">@L["تأجيل الجزء"]</button>
+                                    <button type="submit" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition">@L["تأجيل الجزء"]</button>
                                 </form>
                             }
                         </td>

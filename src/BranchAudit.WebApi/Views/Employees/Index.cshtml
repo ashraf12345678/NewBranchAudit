@@ -30,7 +30,7 @@
         <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الموظفون"]</h1>
         <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["{0} موظف", Model.Employees.Count] · @L["{0} نشط", Model.Employees.Count(e => e.IsActive)]</p>
     </div>
-    <a asp-controller="Employees" asp-action="Create" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+    <a asp-controller="Employees" asp-action="Create" class="inline-flex items-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
         <i data-lucide="user-plus" class="w-4 h-4"></i> @L["إضافة موظف"]
     </a>
 </div>
@@ -52,7 +52,7 @@
                     <th class="p-3.5 text-start">@L["الاسم"]</th>
                     <th class="p-3.5 text-start">@L["البريد الإلكتروني"]</th>
                     <th class="p-3.5 text-start">@L["الهاتف"]</th>
-                    <th class="p-3.5 text-start">@L["الدور"]</th>
+                    <th class="p-3.5 text-start">@L["المسمى الوظيفي"]</th>
                     <th class="p-3.5 text-start">@L["الفرع الذي يديره"]</th>
                     <th class="p-3.5 text-start">@L["القسم"]</th>
                     <th class="p-3.5 text-start">@L["الحالة"]</th>
@@ -66,7 +66,7 @@
                         <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@e.FullName</td>
                         <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@e.Email</td>
                         <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono" dir="ltr">@(e.PhoneNumber ?? "-")</td>
-                        <td class="p-3.5"><span class="badge-status status-open">@e.RoleLabel</span></td>
+                        <td class="p-3.5"><span class="badge-status status-open">@(e.PositionName ?? e.RoleLabel)</span></td>
                         <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@(e.ManagedBranchName ?? "-")</td>
                         <td class="p-3.5 text-[rgb(var(--rgb-text-muted))]">@(e.DepartmentName ?? "-")</td>
                         <td class="p-3.5">

@@ -1,0 +1,65 @@
+@*
+    2026-10-12: UI theme v2 «Raqib Espresso» — the shared <head> pieces of _Layout and _ExamLayout.
+    1. Theme before first paint: html.dark from localStorage "raqib-theme" ("dark"/"light"), else the OS
+       preference (prefers-color-scheme). Runs before the CSS so the page never flashes the wrong theme.
+       site.js (#theme-toggle) flips the class and saves the choice.
+    2. Tailwind CDN config: darkMode 'class'; semantic colour names mapped to the site.css tokens
+       (rgb(var(--rgb-…) / <alpha-value>)), so `bg-surface`, `text-muted`, `bg-accent/20` work. Views must use
+       tokens only — no raw hex, no dark: colour overrides (the variables switch with the theme).
+    3. Fonts: IBM Plex Sans Arabic (body), Amiri 700 (font-display: page/card titles, greeting), Tajawal (logo wordmark only).
+*@
+<script>
+    (function () {
+        var root = document.documentElement;
+        try {
+            var saved = localStorage.getItem('raqib-theme');
+            var dark = saved ? saved === 'dark'
+                : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            if (dark) root.classList.add('dark');
+            // 2026-09-30: desktop sidebar collapsed by the user (site.js #sidebar-collapse).
+            if (localStorage.getItem('sidebar') === 'collapsed') root.classList.add('sidebar-collapsed');
+        } catch (e) {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) root.classList.add('dark');
+        }
+    })();
+</script>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+    (function () {
+        var t = function (name) { return 'rgb(var(--rgb-' + name + ') / <alpha-value>)'; };
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"IBM Plex Sans Arabic"', '"Segoe UI"', 'Tahoma', 'Arial', 'sans-serif'],
+                        display: ['Amiri', '"IBM Plex Sans Arabic"', 'serif'],
+                        mono: ['ui-monospace', 'Consolas', '"IBM Plex Sans Arabic"', 'monospace']
+                    },
+                    fontWeight: { black: '700' },
+                    colors: {
+                        page: t('page'),
+                        surface: { DEFAULT: t('surface'), 2: t('surface-2'), 3: t('surface-3') },
+                        line: { DEFAULT: t('border'), strong: t('border-strong') },
+                        ink: { DEFAULT: t('text-heading'), 2: t('text-secondary') },
+                        muted: t('text-muted'),
+                        faint: t('text-faint'),
+                        accent: { DEFAULT: t('accent-600'), hover: t('accent'), text: t('accent-text'), on: t('on-accent') },
+                        gold: t('gold'),
+                        navy: t('navy'),
+                        thead: t('thead'),
+                        success: { DEFAULT: t('success'), text: t('success-text'), bg: t('success-bg') },
+                        warning: { DEFAULT: t('warning'), text: t('warning-text'), bg: t('warning-bg') },
+                        danger: { DEFAULT: t('danger'), text: t('danger-text'), bg: t('danger-bg') },
+                        info: { DEFAULT: t('info'), text: t('info-text') }
+                    }
+                }
+            }
+        };
+    })();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@500;800&display=swap" />

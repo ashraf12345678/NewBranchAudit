@@ -41,5 +41,18 @@ public class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
             .HasForeignKey(t => t.BranchId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(t => t.BatchId);
+
+        // 2026-10-10: tasks auto-created from an audit answer (AuditQuestion.IsTaskTrigger). Answers are
+        // never deleted, so Restrict (no cascade path through Audits).
+        builder.HasOne(t => t.SourceAuditAnswer)
+            .WithMany()
+            .HasForeignKey(t => t.SourceAuditAnswerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // 2026-10-12: Trello board — card order per column, priority, archive (soft), chosen cover.
+        builder.Property(t => t.Position).HasDefaultValue(0d);
+        builder.Property(t => t.Priority).HasConversion<string>().HasMaxLength(20).HasDefaultValue(WorkTaskPriority.Normal);
+        builder.Property(t => t.IsArchived).HasDefaultValue(false);
+        builder.HasIndex(t => new { t.AssignedToUserId, t.Status, t.Position });
     }
 }

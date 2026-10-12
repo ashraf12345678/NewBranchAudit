@@ -30,18 +30,10 @@ public class EmployeesViewModel
     /// <summary>Values to re-fill the create form with after a validation error (never the password).</summary>
     public EmployeeCreateInput? CreateInput { get; set; }
 
-    /// <summary>2026-10-09, «إضافة موظف» page only: the department step — one group per department type
-    /// (Quality / Operations / Maintenance / none), each with the roles that belong to it
-    /// (RoleDepartmentMapping.RolesFor — fixed by type, not editable). Picking a group filters the role
-    /// cards; only the role is posted, and the server derives the department from it as before. Empty on Index.</summary>
-    public List<DepartmentRoleGroup> DepartmentGroups { get; set; } = new();
+    /// <summary>2026-10-09 (positions plan, phase 3): the department → position steps (_PositionPicker). Replaces
+    /// the role cards (_DepartmentRolePicker, removed) on Create and Edit.</summary>
+    public BranchAudit.WebApi.Services.PositionPickerModel PositionPicker { get; set; } = new();
 }
-
-/// <param name="Key">DepartmentSystemRole name ("Quality", "Operations", "Maintenance", "None").</param>
-/// <param name="Name">The active flagged department's name; the type label («قسم جودة»…) when none is flagged; «بدون قسم» for None.</param>
-/// <param name="Missing">A type with no active flagged department — its employees are saved without one (+ warning), as before.</param>
-/// <param name="Roles">UserRole names in this group.</param>
-public sealed record DepartmentRoleGroup(string Key, string Name, string Icon, bool Missing, List<string> Roles);
 
 /// <summary>2026-10-02: the create form's non-secret fields, echoed back after a validation error.</summary>
 public class EmployeeCreateInput
@@ -100,6 +92,9 @@ public class EmployeeRow
     /// <summary>ApplicationUser.PhoneNumber (2026-09-19) — built into IdentityUser already, this
     /// just exposes it in the Employees UI. Null when never set.</summary>
     public string? PhoneNumber { get; set; }
+
+    /// <summary>2026-10-09: the employee's position («المسمى الوظيفي») name — shown instead of the role.</summary>
+    public string? PositionName { get; set; }
 
     /// <summary>First (only, in practice — this app never assigns more than one role per user) role name.</summary>
     public string Role { get; set; } = string.Empty;
@@ -173,18 +168,9 @@ public class EmployeeEditViewModel
 
     public IReadOnlyList<BranchAudit.WebApi.Services.PasswordRules.Rule> PasswordRules { get; set; } = Array.Empty<BranchAudit.WebApi.Services.PasswordRules.Rule>();
 
-    /// <summary>2026-10-02: the role is editable now (UserRole name). Not for your own account.</summary>
-    public string Role { get; set; } = string.Empty;
-
-    public List<string> RoleOptions { get; set; } = new();
-
-    // ---- 2026-10-09: Edit page redesign (header + department → role steps) ----
-
-    /// <summary>Department types with their roles — the same list as the Create page.</summary>
-    public List<DepartmentRoleGroup> DepartmentGroups { get; set; } = new();
-
-    /// <summary>The saved role, kept separately because Role holds the posted choice when the page re-renders after an error.</summary>
-    public string CurrentRole { get; set; } = string.Empty;
+    /// <summary>2026-10-09 (positions plan, phase 3): the department → position steps (_PositionPicker). Replaces
+    /// the role cards (_DepartmentRolePicker, removed) on Create and Edit.</summary>
+    public BranchAudit.WebApi.Services.PositionPickerModel PositionPicker { get; set; } = new();
 
     public bool IsActive { get; set; }
     public bool MustChangePassword { get; set; }
@@ -192,38 +178,6 @@ public class EmployeeEditViewModel
     public string? ManagedBranchName { get; set; }
     public string? DepartmentName { get; set; }
 
-    /// <summary>Why the role can't be changed on this page (own account, SystemAdmin, a branch's manager), or null.</summary>
-    public string? RoleLockedReason { get; set; }
+    /// <summary>2026-10-09: the saved position's name (header).</summary>
+    public string? PositionName { get; set; }
 }
-
-/// <summary>2026-10-09: what each role does, for the role cards on Employees/Create + Edit. Label/Desc are the
-/// Arabic resource keys (the views localize them with L[...]); Icon is a Lucide name.</summary>
-public static class EmployeeRoleInfo
-{
-    public static (string Label, string Icon, string Desc) Meta(string role) => role switch
-    {
-        nameof(UserRole.Supervisor) => ("مشرف", "clipboard-check", "ينفّذ الزيارات المجدولة له ويملأ قائمة الفحص بالصور."),
-        nameof(UserRole.BranchManager) => ("مدير فرع", "store", "يتابع تذاكر فرعه ويحلّها، ويأكد استلام أعمال الصيانة."),
-        nameof(UserRole.QualityManager) => ("مدير جودة", "shield-check", "يجدول الزيارات، ويدير القوالب، ويعتمد حل التذاكر."),
-        nameof(UserRole.OperationsManager) => ("مدير التشغيل", "activity", "يتابع لوحة التشغيل، ويعتمد مصروفات الصيانة ويسجّل الدفع."),
-        nameof(UserRole.MaintenanceManager) => ("مدير الصيانة", "wrench", "يدير أوامر العمل والموردين والأصول."),
-        nameof(UserRole.CEO) => ("الرئيس التنفيذي", "line-chart", "اطّلاع فقط على اللوحات والتقارير."),
-        nameof(UserRole.SystemAdmin) => ("مسؤول النظام", "settings", "يدير الفروع والموظفين والأقسام والقوالب فقط."),
-        _ => (role, "user", "")
-    };
-}
-
-/// <summary>2026-10-09: model of Views/Employees/_DepartmentRolePicker.cshtml.</summary>
-/// <param name="Groups">Department types with their roles (EmployeesController.BuildDepartmentGroupsAsync).</param>
-/// <param name="SelectedRole">The role checked when the page opens.</param>
-/// <param name="FirstStep">Step number shown on the department section (the role section is +1).</param>
-/// <param name="CurrentRole">Edit only: the saved role (marked «الحالي»; a different pick shows the change warning).</param>
-/// <param name="LockedReason">Edit only: why the role can't change here — renders a read-only card, no inputs.</param>
-/// <param name="LockedDepartmentName">Edit only, locked: the employee's current department name.</param>
-public sealed record DepartmentRolePickerModel(
-    List<DepartmentRoleGroup> Groups,
-    string SelectedRole,
-    int FirstStep,
-    string? CurrentRole = null,
-    string? LockedReason = null,
-    string? LockedDepartmentName = null);

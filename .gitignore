@@ -361,3 +361,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# 2026-10-06: Data Protection key ring (Program.cs) — secrets, never commit
+**/App_Data/DataProtection-Keys/
+# 2026-10-12: private uploads (task attachments) — served only through TasksController
+**/App_Data/uploads/

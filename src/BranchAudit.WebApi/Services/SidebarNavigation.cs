@@ -7,7 +7,7 @@ namespace BranchAudit.WebApi.Services;
 // 2026-10-07: data-driven sidebar. ONE definition (SidebarNavigation.Groups: groups → items) rendered
 // by Views/Shared/_SidebarNav.cshtml for every role, instead of one hard-coded block per role in
 // _Layout. An item is shown when the user passes its Policy (the same policy the page itself enforces)
-// and, where set, is in one of its Roles — so the sidebar never offers a page the server would refuse.
+// and (2026-10-09) nothing else — the role filter was removed in positions plan phase 2.
 // Labels are the Arabic resource keys (localized with L[] in the partial).
 
 /// <summary>Which SidebarData count an item shows as its badge.</summary>
@@ -18,7 +18,7 @@ public sealed record NavMatch(string Controller, params string[] Actions);
 
 public sealed record NavItemDef(
     string Key, string Label, string Icon, string Controller, string Action, NavMatch[] Match,
-    string? Policy = null, string[]? Roles = null, SidebarBadge Badge = SidebarBadge.None, bool SoftBadge = false);
+    string? Policy = null, SidebarBadge Badge = SidebarBadge.None, bool SoftBadge = false);
 
 public sealed record NavGroupDef(string Key, string Label, string Icon, NavItemDef[] Items);
 
@@ -36,7 +36,7 @@ public static class SidebarNavigation
         new("dashboard", "لوحة القيادة", "house", new NavItemDef[]
         {
             new("dash-exec", "لوحة القيادة", "house", "Dashboard", "Index", M(C("Dashboard", "Index")), Policies.ViewExecutiveDashboard),
-            new("dash-branch", "لوحة القيادة", "house", "Dashboard", "BranchHome", M(C("Dashboard", "BranchHome")), Policies.ViewTickets, Roles: new[] { "BranchManager" }),
+            new("dash-branch", "لوحة القيادة", "house", "Dashboard", "BranchHome", M(C("Dashboard", "BranchHome")), Policies.ViewBranchHome), // 2026-10-09: was ViewTickets + Roles: BranchManager
             new("dash-supervisor", "لوحة القيادة", "house", "Dashboard", "SupervisorHome", M(C("Dashboard", "SupervisorHome")), Policies.ViewOwnDashboard),
         }),
         new("monitor", "مراقبة الفروع", "eye", new NavItemDef[]
@@ -83,9 +83,16 @@ public static class SidebarNavigation
             new("admin-branches", "الفروع", "building", "Branches", "Index", M(C("Branches")), Policies.ManageBranches),
             new("admin-employees", "الموظفون", "users", "Employees", "Index", M(C("Employees")), Policies.ManageEmployees),
             new("admin-supervisors", "المشرفون", "user-check", "Supervisors", "Index", M(C("Supervisors")), Policies.ManageSupervisors),
-            new("admin-departments", "الأقسام", "network", "Departments", "Index", M(C("Departments")), Policies.ManageDepartments),
+            new("admin-departments", "الأقسام والمسميات", "network", "Departments", "Index", M(C("Departments")), Policies.ManageDepartments),
+            // 2026-10-09 (positions plan, phase 3): the permission matrix + the hierarchy (SystemAdmin only).
+            new("admin-permissions", "الصلاحيات", "shield-check", "Permissions", "Index", M(C("Permissions")), Policies.ManagePositions),
+            new("admin-hierarchy", "الهيكل التنظيمي", "git-fork", "Positions", "Hierarchy", M(C("Positions")), Policies.ManagePositions),
+            new("admin-tickettypes", "أنواع التذاكر", "tags", "TicketTypes", "Index", M(C("TicketTypes")), Policies.ManageTicketTypes), // 2026-10-09: SystemAdmin only
+        }),
+        // 2026-10-10: moved out of «الإدارة» into its own group at the very end (one item → renders as a plain link).
+        new("templates", "الأسئلة والقوالب", "list-tree", new NavItemDef[]
+        {
             new("admin-questions", "الأسئلة والقوالب", "list-tree", "Questions", "Index", M(C("Questions"), C("Templates")), Policies.ManageTemplates),
-            new("admin-tickettypes", "أنواع التذاكر", "tags", "TicketTypes", "Index", M(C("TicketTypes")), Policies.ManageTemplates),
         }),
     };
 }
@@ -146,8 +153,6 @@ public class SidebarNavigationService : ISidebarNavigationService
             var resolved = new SidebarNavGroup { Key = group.Key, Label = group.Label, Icon = group.Icon };
             foreach (var item in group.Items)
             {
-                if (item.Roles is { Length: > 0 } roles && !roles.Any(user.IsInRole))
-                    continue;
                 if (item.Policy is not null)
                 {
                     if (!policyCache.TryGetValue(item.Policy, out var allowed))

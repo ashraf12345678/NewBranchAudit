@@ -1,4 +1,6 @@
 @model TicketDetailsViewModel
+@using Microsoft.AspNetCore.Authorization
+@inject IAuthorizationService AuthorizationService
 @{
     ViewData["Title"] = L["تفاصيل التذكرة"].Value;
     // 2026-09-15: resolve/validate split — see Tickets/Index.cshtml for the same flags.
@@ -8,7 +10,8 @@
     // 2026-09-16, later same day: OperationsManager/MaintenanceManager share QualityManager's
     // validation rights (Policies.ValidateTickets); CEO (read-only) stays excluded.
     // 2026-10-06: MaintenanceManager removed (security fix — no longer in Policies.ValidateTickets).
-    var canValidate = User.IsInRole("QualityManager") || User.IsInRole("OperationsManager");
+    // 2026-10-09 (positions plan, phase 2): the policy itself, not role names.
+    var canValidate = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ValidateTickets)).Succeeded;
 }
 @functions {
     string SeverityBadgeClass(string severity) => severity switch
@@ -157,8 +160,7 @@
        shows only to roles that can open it (ViewMaintenance = Maintenance/Operations/Quality/CEO). *@
     @if (Model.WorkOrderId is int woId)
     {
-        var canViewMaintenance = User.IsInRole("MaintenanceManager") || User.IsInRole("OperationsManager")
-            || User.IsInRole("QualityManager") || User.IsInRole("CEO");
+        var canViewMaintenance = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ViewMaintenance)).Succeeded; // 2026-10-09: was the 4 role names of that policy
         <div class="flex flex-wrap items-center gap-2 rounded-xl border border-[rgb(var(--rgb-info)/40%)] bg-[rgb(var(--rgb-info)/10%)] px-4 py-3 text-xs text-[rgb(var(--rgb-text-secondary))]">
             <i data-lucide="wrench" class="w-4 h-4 text-[rgb(var(--rgb-info-text))]"></i>
             <span>@L["التذكرة دي محولة للصيانة وبتتنفذ كأمر عمل — بتتقفل من خلال مراحل أمر العمل."]</span>
@@ -183,7 +185,7 @@
                     <form asp-controller="MaintenanceConfirmations" asp-action="Confirm" method="post"
                           onsubmit="return confirm(@Json.Serialize(L["تأكيد استلام أعمال الصيانة؟"].Value));">
                         <input type="hidden" name="workOrderId" value="@woId" />
-                        <button type="submit" class="text-xs font-bold bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white px-4 py-2 rounded-lg transition inline-flex items-center gap-1.5">
+                        <button type="submit" class="text-xs font-bold bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] px-4 py-2 rounded-lg transition inline-flex items-center gap-1.5">
                             <i data-lucide="check" class="w-4 h-4"></i> @L["تم الاستلام"]
                         </button>
                     </form>

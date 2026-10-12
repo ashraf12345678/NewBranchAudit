@@ -71,14 +71,15 @@
                 </select>
             </div>
             <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer mt-5">
-                <input type="checkbox" name="requiresPhotoOnNegative" value="true" class="accent-emerald-500 w-4 h-4" checked="@Model.RequiresPhotoOnNegative" />
+                <input type="checkbox" name="requiresPhotoOnNegative" value="true" class="w-4 h-4" checked="@Model.RequiresPhotoOnNegative" />
                 @L["صورة إجبارية عند وجود مشكلة"]
             </label>
         </div>
 
         <div class="flex flex-wrap gap-2 items-center">
             <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                <input type="checkbox" name="isTicketTrigger" value="true" class="accent-emerald-500 w-4 h-4" checked="@Model.IsTicketTrigger" />
+                <input type="checkbox" name="isTicketTrigger" value="true" class="w-4 h-4" checked="@Model.IsTicketTrigger"
+                       onchange="if (this.checked) this.form.querySelector('[name=isTaskTrigger]').checked = false" />
                 @L["يفتح تذكرة لو فيه مشكلة"]
             </label>
             <select name="defaultTicketTypeId"
@@ -89,11 +90,17 @@
                     <option value="@tt.Id" selected="@(tt.Id == Model.DefaultTicketTypeId)">@UiLanguage.Pick(tt.Name, tt.NameEn)@(tt.IsActive ? "" : " (" + L["غير نشط"].Value + ")")</option>
                 }
             </select>
+            @* 2026-10-10: بديل التذكرة — «غير مطابق» بيفتح مهمة لمدير الفرع (واحد من الاتنين بس). *@
+            <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
+                <input type="checkbox" name="isTaskTrigger" value="true" class="w-4 h-4" checked="@Model.IsTaskTrigger"
+                       onchange="if (this.checked) this.form.querySelector('[name=isTicketTrigger]').checked = false" />
+                @L["يفتح مهمة لمدير الفرع لو فيه مشكلة"]
+            </label>
         </div>
 
         <div class="flex flex-wrap gap-2 items-center pt-3 border-t border-[rgb(var(--rgb-border))]">
             <label class="flex items-center gap-1.5 text-xs text-[rgb(var(--rgb-text-muted))] cursor-pointer">
-                <input type="checkbox" name="isCountQuestion" value="true" class="accent-emerald-500 w-4 h-4 count-toggle" checked="@Model.IsCountQuestion"
+                <input type="checkbox" name="isCountQuestion" value="true" class="w-4 h-4 count-toggle" checked="@Model.IsCountQuestion"
                        onchange="var isChecked = this.checked; this.closest('form').querySelectorAll('.count-fields').forEach(function (el) { el.classList.toggle('hidden', !isChecked); })" />
                 @L["هل هذا السؤال من نوع عدّاد (Count)؟"]
             </label>
@@ -107,7 +114,7 @@
         </div>
 
         <div class="flex items-center gap-3 pt-2">
-            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
                 <i data-lucide="save" class="w-4 h-4"></i> @L["حفظ التعديلات"]
             </button>
             <a asp-controller="Questions" asp-action="Index" asp-route-templateId="@Model.TemplateId" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline">@L["إلغاء"]</a>

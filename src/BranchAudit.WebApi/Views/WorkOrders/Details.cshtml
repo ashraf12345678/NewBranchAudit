@@ -11,7 +11,7 @@
     const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3 py-2 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
     const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
     const string card = "bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5";
-    const string primaryBtn = "bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
+    const string primaryBtn = "bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
     const string ghostBtn = "border border-[rgb(var(--rgb-border-strong))] hover:border-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-text-secondary))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2";
     var sla = MaintenanceText.Sla(Model.SlaDueAt, Model.Stage);
     var priorityTone = MaintenanceText.PriorityTone(Model.Priority);
@@ -191,7 +191,7 @@
                                         <form asp-action="RemoveAfterPhoto" asp-route-id="@Model.Id" method="post" class="absolute top-1 end-1"
                                               onsubmit="return confirm(@Json.Serialize(L["حذف الصورة دي؟"].Value));">
                                             <input type="hidden" name="attachmentId" value="@p.Id" />
-                                            <button type="submit" class="w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center" title="@L["حذف"]"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                                            <button type="submit" class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-overlay)/60%)] text-white flex items-center justify-center" title="@L["حذف"]"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                                         </form>
                                     }
                                 </div>
@@ -629,7 +629,7 @@
                     var last = i == Model.Timeline.Count - 1;
                     var dotClass = t.State switch
                     {
-                        TimelineState.Done => "bg-[rgb(var(--rgb-accent))] text-white",
+                        TimelineState.Done => "bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))]",
                         TimelineState.Current => "bg-[rgb(var(--rgb-warning))] text-black ring-4 ring-[rgb(var(--rgb-warning)/25%)]",
                         TimelineState.Skipped => "bg-[rgb(var(--rgb-surface-3))] text-[rgb(var(--rgb-text-muted))]",
                         _ => "bg-[rgb(var(--rgb-surface-2))] text-[rgb(var(--rgb-text-faint))]"

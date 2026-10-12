@@ -29,7 +29,7 @@
     </div>
     @if (Model.CanUpload)
     {
-        <button type="button" data-open-invoice-drawer class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
+        <button type="button" data-open-invoice-drawer class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2">
             <i data-lucide="upload" class="w-4 h-4"></i> @L["رفع فاتورة"]
         </button>
     }
@@ -91,7 +91,7 @@
                 <input type="date" name="to" value="@(Model.To?.ToString("yyyy-MM-dd"))" class="@field" />
             </div>
             <div class="lg:col-span-6 flex items-center gap-3">
-                <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="filter" class="w-4 h-4"></i> @L["تصفية"]</button>
+                <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2"><i data-lucide="filter" class="w-4 h-4"></i> @L["تصفية"]</button>
                 <a asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] no-underline">@L["مسح"]</a>
             </div>
         </form>
@@ -201,7 +201,7 @@
 @if (Model.CanUpload)
 {
     @* ---- Upload / resubmit drawer (design 5). Opens from the end side (left in RTL). ---- *@
-    <div id="invoice-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-black/50"></div>
+    <div id="invoice-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-[rgb(var(--rgb-overlay)/50%)]"></div>
     <aside id="invoice-drawer" class="hidden fixed inset-y-0 end-0 z-50 w-full max-w-md overflow-y-auto bg-[rgb(var(--rgb-surface))] border-s border-[rgb(var(--rgb-border))] p-5 space-y-4"
            data-vat-rate="@s.VatRatePercent.ToString(System.Globalization.CultureInfo.InvariantCulture)"
            data-threshold="@WorkOrderService.VarianceReasonThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)"
@@ -265,7 +265,7 @@
                 <input type="file" name="File" id="inv-file" accept="image/*,application/pdf" class="text-xs text-[rgb(var(--rgb-text-muted))]" />
             </div>
             <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i> @L["بنتأكد إن رقم الفاتورة مش متكرر لنفس المورد"]</p>
-            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-4 py-2.5 rounded-xl transition">@L["حفظ وإرسال للاعتماد"]</button>
+            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2.5 rounded-xl transition">@L["حفظ وإرسال للاعتماد"]</button>
         </form>
     </aside>
 }

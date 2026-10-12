@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using BranchAudit.Application.Assessments;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Common;
@@ -58,7 +59,8 @@ public class AssessmentAssignmentService : IAssessmentAssignmentService
     }
 
     public async Task<List<ApplicationUser>> AssignableUsersAsync() =>
-        (await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager)))
+        // 2026-10-09 (positions plan, phase 2): exam takers = holders of TakeAssessments with a branch (was the BranchManager role).
+        (await PermissionHolders.UsersAsync(_context, _userManager, Policies.TakeAssessments))
             .Where(u => u.IsActive && u.ManagedBranchId != null)
             .ToList();
 

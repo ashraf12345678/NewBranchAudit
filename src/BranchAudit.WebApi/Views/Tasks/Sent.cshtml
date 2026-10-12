@@ -23,7 +23,7 @@
     @if (Model.CanCreateTasks)
     {
         <a asp-controller="Tasks" asp-action="Create"
-           class="inline-flex items-center justify-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
+           class="inline-flex items-center justify-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
             <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
         </a>
     }
@@ -72,7 +72,7 @@ else
                         <span class="text-[rgb(var(--rgb-text-faint))]" dir="ltr">@row.Percent%</span>
                     </div>
                     <div class="h-2 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden">
-                        <div class="h-full @(row.IsComplete ? "bg-[rgb(var(--rgb-accent))]" : row.IsOverdue ? "bg-red-500" : "bg-amber-500")" style="width:@(row.Percent)%"></div>
+                        <div class="h-full @(row.IsComplete ? "bg-[rgb(var(--rgb-accent))]" : row.IsOverdue ? "bg-[rgb(var(--rgb-danger))]" : "bg-[rgb(var(--rgb-warning))]")" style="width:@(row.Percent)%"></div>
                     </div>
                 </div>
             </a>

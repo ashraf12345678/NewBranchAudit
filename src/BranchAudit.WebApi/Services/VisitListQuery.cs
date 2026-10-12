@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using System.Globalization;
 using System.Text;
 using BranchAudit.Application.Common.Interfaces;
@@ -29,11 +30,11 @@ public static class VisitListQuery
 
     public static async Task<VisitsIndexViewModel> BuildIndexAsync(
         IApplicationDbContext context, UserManager<ApplicationUser> userManager, VisitListFilter filter,
-        CancellationToken ct = default)
+        CancellationToken ct = default, ScopeSpec? scope = null)
     {
         var today = AppClock.Today;
         var vm = new VisitsIndexViewModel { Filter = filter, Today = today };
-        var filtered = await FilteredAsync(context, userManager, filter, ct);
+        var filtered = await FilteredAsync(context, userManager, filter, ct, scope);
 
         await LoadKpisAsync(vm, filtered, today, ct);
 
@@ -71,10 +72,10 @@ public static class VisitListQuery
     /// <summary>The CSV export: exactly the list view's rows (filters + period + tab), every page.</summary>
     public static async Task<byte[]> BuildCsvAsync(
         IApplicationDbContext context, UserManager<ApplicationUser> userManager, VisitListFilter filter,
-        CancellationToken ct = default)
+        CancellationToken ct = default, ScopeSpec? scope = null)
     {
         var today = AppClock.Today;
-        var filtered = await FilteredAsync(context, userManager, filter, ct);
+        var filtered = await FilteredAsync(context, userManager, filter, ct, scope);
         var rows = await ToRowsAsync(
             NewestFirst(WithTab(InPeriod(filtered, filter.EffectivePeriod, today), filter.Status, today)),
             context, userManager, today, withFollowingCount: false, ct);
@@ -105,7 +106,7 @@ public static class VisitListQuery
         VisitsIndexViewModel vm, IApplicationDbContext context, UserManager<ApplicationUser> userManager,
         CancellationToken ct = default)
     {
-        var supervisors = (await userManager.GetUsersInRoleAsync(nameof(UserRole.Supervisor)))
+        var supervisors = (await PermissionHolders.UsersAsync(context, userManager, Policies.SubmitVisits, ct))
             .OrderBy(s => s.FullName)
             .Select(s => new SupervisorOption { Id = s.Id, FullName = s.FullName })
             .ToList();
@@ -167,11 +168,21 @@ public static class VisitListQuery
     // ---- building blocks ----
 
     private static async Task<IQueryable<Visit>> FilteredAsync(
-        IApplicationDbContext context, UserManager<ApplicationUser> userManager, VisitListFilter f, CancellationToken ct)
+        IApplicationDbContext context, UserManager<ApplicationUser> userManager, VisitListFilter f, CancellationToken ct, ScopeSpec? scope = null)
     {
         // 2026-10-09: one entry per «زيارة مجمّعة» (its lead part); the supervisor/template filters and the
         // search match a group when ANY of its parts matches.
         var q = context.Visits.AsNoTracking().NotCancelled().OneEntryPerGroup();
+
+        // 2026-10-10 (positions plan, phase 4): the caller's ManageVisits scope (null = no limit, e.g. the branch
+        // profile, which is already branch-checked) — the «فروعه» branches or the people it covers (any part of a group).
+        if (scope is { IsAll: false })
+        {
+            var scopeBranches = scope.BranchIds;
+            var scopeUsers = scope.UserIds;
+            q = q.Where(v => scopeBranches.Contains(v.BranchId) || scopeUsers.Contains(v.SupervisorId)
+                             || (v.VisitGroupId != null && v.VisitGroup!.Parts.Any(p => scopeUsers.Contains(p.SupervisorId))));
+        }
 
         if (!string.IsNullOrEmpty(f.SupervisorId))
             q = q.Where(v => v.VisitGroupId == null

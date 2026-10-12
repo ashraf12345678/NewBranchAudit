@@ -53,6 +53,13 @@ public class AuditQuestion : BaseEntity
     /// </summary>
     public bool IsTicketTrigger { get; set; }
 
+    /// <summary>
+    /// 2026-10-10: the alternative to IsTicketTrigger (never both) — a negative answer creates a
+    /// WorkTask («مهمة») for the visited branch's manager(s) instead of a ticket. Same exception as
+    /// tickets: an answer marked CorrectedOnSite creates nothing. See SubmitAuditCommandHandler.
+    /// </summary>
+    public bool IsTaskTrigger { get; set; }
+
     public int? DefaultTicketTypeId { get; set; }
     public TicketType? DefaultTicketType { get; set; }
 

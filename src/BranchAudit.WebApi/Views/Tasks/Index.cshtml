@@ -1,98 +1,221 @@
-@model MyWorkViewModel
+@model TaskBoardViewModel
+@using BranchAudit.Domain.Enums
 @{
-    ViewData["Title"] = L["مهامي"].Value;
+    ViewData["Title"] = L["المهام"].Value;
+    string BoardUrl(string key, bool? archived = null) =>
+        Url.Action("Index", "Tasks", new { board = key == "mine" ? null : key, archived = (archived ?? Model.ShowArchived) ? true : (bool?)null })!;
+    var others = new List<string>();
+    if (Model.Others.Tickets > 0) others.Add(L["{0} تذاكر", Model.Others.Tickets].Value);
+    if (Model.Others.Visits > 0) others.Add(L["{0} زيارة", Model.Others.Visits].Value);
+    if (Model.Others.Assessments > 0) others.Add(L["{0} امتحان", Model.Others.Assessments].Value);
+    var quickChips = Model.Boards.Where(b => b.Key is "mine" or "sent" or "team").ToList();
 }
 
-@* 2026-09-26: unified work inbox — pending tasks + active tickets you handle + your upcoming
-   visits, soonest first (MyWorkService). Each row links to that item's existing page. *@
-@if (Model.ShowSentTab)
-{
-    <partial name="_TasksTabs" model="@("mine")" />
+@section Styles {
+    <link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
 }
-<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-    <div class="flex items-center gap-4">
-        <div class="w-12 h-12 rounded-xl bg-[rgb(var(--rgb-accent-600)/20%)] border border-[rgb(var(--rgb-accent)/30%)] text-[rgb(var(--rgb-accent-text))] flex items-center justify-center shrink-0">
-            <i data-lucide="list-todo" class="w-6 h-6"></i>
-        </div>
-        <div>
-            <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["مهامي"]</h1>
-            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-0.5">
-                @* 2026-10-07: the MaintenanceManager has no tickets (or visits) — no "0 تذكرة" in its summary. *@
-                @if (User.IsInRole("MaintenanceManager"))
-                {
-                    @L["{0} مهمة — مرتبة حسب الأقرب موعدًا", Model.TaskCount]
-                }
-                else if (Model.AssessmentCount > 0)
-                {
-                    @L["{0} مهمة · {1} تذكرة · {2} زيارة · {3} امتحان — مرتبة حسب الأقرب موعدًا", Model.TaskCount, Model.TicketCount, Model.VisitCount, Model.AssessmentCount]
-                }
-                else
-                {
-                    @L["{0} مهمة · {1} تذكرة · {2} زيارة — مرتبة حسب الأقرب موعدًا", Model.TaskCount, Model.TicketCount, Model.VisitCount]
-                }
-            </p>
-        </div>
-    </div>
-    @if (Model.CanCreateTasks)
-    {
-        <a asp-controller="Tasks" asp-action="Create"
-           class="inline-flex items-center justify-center gap-2 bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white text-sm font-bold px-5 py-2.5 rounded-xl transition no-underline">
-            <i data-lucide="plus" class="w-4 h-4"></i> @L["مهمة جديدة"]
-        </a>
-    }
-</div>
 
-@if (Model.Items.Count == 0)
-{
-    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-10 text-center">
-        <i data-lucide="check-circle-2" class="w-10 h-10 mx-auto text-[rgb(var(--rgb-accent-text))]"></i>
-        <p class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] mt-3">@L["مفيش حاجة مطلوبة منك دلوقتي"]</p>
-        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["المهام والتذاكر والزيارات اللي تخصك هتظهر هنا."]</p>
-    </div>
-}
-else
-{
-    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl divide-y divide-[rgb(var(--rgb-border))] overflow-hidden">
-        @foreach (var item in Model.Items)
+@* 2026-10-12: «المهام» as a Trello board (docs/design/tasks/05–07). Columns = WorkTaskStatus (جديدة / قيد التنفيذ /
+   تمت). The «قائمة» view = the unified «مهامي» inbox (Tasks/List, loaded on demand). Everything the scripts change goes
+   through a POST that re-checks access; the page is re-rendered from the server after edits (Tasks/Tile, Tasks/Card). *@
+<div id="task-board" data-board="@Model.BoardKey" data-my-board="@(Model.IsMyBoard ? "1" : "0")"
+     data-can-assign="@(Model.CanAssignOthers ? "1" : "0")" data-archived="@(Model.ShowArchived ? "1" : "0")"
+     data-board-name="@Model.BoardName" data-today="@AppClock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+     data-week-end="@AppClock.WeekStart.AddDays(6).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">
+
+    <div class="tb-head">
+        <h1 class="tb-title font-display">@L["المهام"]</h1>
+
+        <div class="relative" data-dropdown>
+            <button type="button" class="tb-btn" data-dropdown-toggle aria-expanded="false" aria-haspopup="true">
+                <i data-lucide="kanban" class="w-4 h-4"></i>
+                <span>@L["لوحة:"] @Model.BoardName</span>
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            </button>
+            <div data-dropdown-panel hidden class="tb-menu" style="inset-inline-end:auto; inset-inline-start:0;">
+                @foreach (var b in Model.Boards)
+                {
+                    <a href="@BoardUrl(b.Key)" class="tb-pop-row no-underline text-[rgb(var(--rgb-text-primary))] @(b.Key == Model.BoardKey ? "font-bold" : "")">
+                        <i data-lucide="@b.Icon" class="w-4 h-4"></i><span class="flex-1">@b.Name</span>
+                        <span data-fav-mark="@b.Key" hidden><i data-lucide="star" class="w-3.5 h-3.5 text-[rgb(var(--rgb-gold))]"></i></span>
+                    </a>
+                }
+            </div>
+        </div>
+
+        <button type="button" class="tb-btn tb-icon-btn tb-star" id="tb-star" aria-pressed="false"
+                title="@L["لوحة مفضلة"]" aria-label="@L["لوحة مفضلة"]"><i data-lucide="star" class="w-4 h-4"></i></button>
+
+        @if (Model.Members.Count > 0)
         {
-            var typeClass = item.Type switch
-            {
-                BranchAudit.Domain.Enums.NotificationEntityType.Task => "bg-sky-500/15 text-sky-500 border-sky-500/30",
-                BranchAudit.Domain.Enums.NotificationEntityType.Ticket => "bg-amber-500/15 text-amber-500 border-amber-500/30",
-                BranchAudit.Domain.Enums.NotificationEntityType.AssessmentAssignment => "bg-violet-500/15 text-violet-500 border-violet-500/30",
-                _ => "bg-emerald-500/15 text-emerald-500 border-emerald-500/30"
-            };
-            <a href="@item.Url" class="flex items-start gap-3 p-4 hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">
-                <span class="shrink-0 inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border @typeClass">
-                    <i data-lucide="@item.TypeIcon" class="w-3.5 h-3.5"></i>@item.TypeLabel
-                </span>
-                <div class="flex-1 min-w-0">
-                    <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] truncate">@item.Title</div>
-                    @if (!string.IsNullOrWhiteSpace(item.Description))
+            <span class="tb-avatars" aria-label="@L["الأعضاء"]">
+                @foreach (var m in Model.Members.Take(4))
+                {
+                    <span class="tb-av" title="@m.Name">@m.Initials</span>
+                }
+                @if (Model.Members.Count > 4)
+                {
+                    <span class="tb-av tb-av-more">+@(Model.Members.Count - 4)</span>
+                }
+            </span>
+        }
+
+        <div class="tb-seg" role="group" aria-label="@L["طريقة العرض"]">
+            <button type="button" data-view="board" aria-pressed="true"><i data-lucide="kanban" class="w-4 h-4"></i>@L["لوحة"]</button>
+            <button type="button" data-view="list" aria-pressed="false"><i data-lucide="list" class="w-4 h-4"></i>@L["قائمة"]</button>
+        </div>
+
+        <label class="tb-search">
+            <i data-lucide="search"></i>
+            <input type="search" id="tb-search" placeholder="@L["ابحث في المهام"]" aria-label="@L["ابحث في المهام"]" />
+        </label>
+
+        <div class="relative" data-dropdown>
+            <button type="button" class="tb-btn" data-dropdown-toggle aria-expanded="false" id="tb-filter-btn">
+                <i data-lucide="filter" class="w-4 h-4"></i>@L["تصفية"]<span id="tb-filter-count" class="tb-count" hidden></span>
+            </button>
+            <div data-dropdown-panel hidden class="tb-menu" style="width:280px; padding:12px;" id="tb-filter">
+                <label class="tb-field text-xs font-bold text-[rgb(var(--rgb-text-muted))]" for="tb-f-assignee">@L["المسؤول"]</label>
+                <select id="tb-f-assignee" class="w-full h-9 rounded-lg text-sm mt-1">
+                    <option value="">@L["الكل"]</option>
+                    @foreach (var m in Model.Members)
                     {
-                        <div class="text-xs text-[rgb(var(--rgb-text-secondary))] mt-0.5 line-clamp-2">@item.Description</div>
+                        <option value="@m.Id">@m.Name</option>
                     }
-                    @if (!string.IsNullOrWhiteSpace(item.Meta))
+                </select>
+                <label class="tb-field text-xs font-bold text-[rgb(var(--rgb-text-muted))] block mt-3" for="tb-f-label">@L["الوسم"]</label>
+                <select id="tb-f-label" class="w-full h-9 rounded-lg text-sm mt-1">
+                    <option value="">@L["الكل"]</option>
+                    @foreach (var l in Model.Labels)
                     {
-                        <div class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@item.Meta</div>
+                        <option value="@l.Id">@l.Name</option>
                     }
+                </select>
+                <div class="tb-menu-label mt-3 px-0">@L["الموعد"]</div>
+                <div class="flex flex-wrap gap-1.5" role="group">
+                    <button type="button" class="tb-chip !h-7 !text-xs" data-f-due="overdue" aria-pressed="false">@L["متأخرة"]</button>
+                    <button type="button" class="tb-chip !h-7 !text-xs" data-f-due="today" aria-pressed="false">@L["النهارده"]</button>
+                    <button type="button" class="tb-chip !h-7 !text-xs" data-f-due="week" aria-pressed="false">@L["الأسبوع ده"]</button>
                 </div>
-                <div class="shrink-0 text-end">
-                    @if (item.DueDate.HasValue)
-                    {
-                        <div class="text-xs font-bold @(item.IsOverdue ? "text-[rgb(var(--rgb-danger-text))]" : item.IsToday ? "text-[rgb(var(--rgb-accent-text))]" : "text-[rgb(var(--rgb-text-primary))]")" dir="ltr">
-                            @item.DueDate.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-                        </div>
-                        <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">
-                            @(item.IsOverdue ? L["متأخرة"] : item.IsToday ? L["اليوم"] : L["الموعد"])
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="text-[10px] text-[rgb(var(--rgb-text-faint))]">@L["بدون موعد"]</div>
-                    }
-                </div>
-            </a>
+                <label class="flex items-center gap-2 text-sm mt-3"><input type="checkbox" id="tb-f-files" /> @L["فيها مرفقات"]</label>
+                <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" id="tb-f-audit" /> @L["من تدقيق"]</label>
+                <div class="tb-menu-sep"></div>
+                <a href="@BoardUrl(Model.BoardKey, !Model.ShowArchived)" class="tb-pop-row no-underline text-[rgb(var(--rgb-text-primary))]">
+                    <i data-lucide="archive" class="w-4 h-4"></i>@(Model.ShowArchived ? L["رجوع للمهام المفتوحة"] : L["المؤرشفة"])
+                </a>
+                <button type="button" class="tb-btn w-full justify-center mt-2 !h-8" id="tb-f-clear">@L["مسح التصفية"]</button>
+            </div>
+        </div>
+
+        @if (Model.CanAssignOthers)
+        {
+            <a asp-controller="Tasks" asp-action="Create" class="tb-btn tb-btn-primary no-underline ms-auto"><i data-lucide="plus" class="w-4 h-4"></i>@L["مهمة جديدة"]</a>
+        }
+        else if (Model.IsMyBoard && !Model.ShowArchived)
+        {
+            <button type="button" class="tb-btn tb-btn-primary ms-auto" data-action="compose" data-status="Pending"><i data-lucide="plus" class="w-4 h-4"></i>@L["مهمة جديدة"]</button>
         }
     </div>
+
+    <div class="tb-sub">
+        @if (quickChips.Count > 1)
+        {
+            @foreach (var b in quickChips)
+            {
+                <a href="@BoardUrl(b.Key)" class="tb-chip @(b.Key == Model.BoardKey ? "is-on" : "")">@b.Name</a>
+            }
+        }
+        <span class="text-sm text-[rgb(var(--rgb-text-muted))]" id="tb-summary">
+            <span data-open-count>@L["{0} مفتوحة", Model.OpenCount]</span> ·
+            <span data-overdue-count class="font-bold text-[rgb(var(--rgb-danger-text))]">@L["{0} متأخرة", Model.OverdueCount]</span>
+        </span>
+        @if (Model.ShowArchived)
+        {
+            <span class="tb-chip is-on"><i data-lucide="archive" class="w-3.5 h-3.5 me-1"></i>@L["المؤرشفة — للعرض بس"]</span>
+        }
+    </div>
+
+    @if (others.Count > 0)
+    {
+        <div class="tb-others" id="tb-others">
+            <i data-lucide="info" class="w-4 h-4"></i>
+            <span>@L["عندك كمان:"] @string.Join(" · ", others)</span>
+            <span aria-hidden="true">←</span>
+            <button type="button" data-view="list">@L["عرض القائمة"]</button>
+        </div>
+    }
+
+    <div id="tb-board-view">
+        <div class="tb-board" id="tb-board">
+            @foreach (var col in Model.Columns)
+            {
+                <section class="tb-col" data-col="@col.Status" aria-label="@col.Name">
+                    <header class="tb-col-head">
+                        <span class="tb-dot tb-dot-@col.Status"></span>
+                        <h2 class="tb-col-name">@col.Name</h2>
+                        <span class="tb-count" data-col-count>@col.Cards.Count</span>
+                        <div class="tb-col-menu" data-dropdown>
+                            <button type="button" data-dropdown-toggle aria-expanded="false" aria-label="@L["خيارات العمود"]"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                            <div data-dropdown-panel hidden class="tb-menu">
+                                @if (Model.IsMyBoard && !Model.ShowArchived)
+                                {
+                                    <button type="button" data-action="compose" data-status="@col.Status"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مهمة"]</button>
+                                    <div class="tb-menu-sep"></div>
+                                }
+                                <div class="tb-menu-label">@L["ترتيب حسب"]</div>
+                                <button type="button" data-sort="due" aria-pressed="false"><i data-lucide="calendar" class="w-4 h-4"></i>@L["الموعد"]</button>
+                                <button type="button" data-sort="created" aria-pressed="false"><i data-lucide="clock" class="w-4 h-4"></i>@L["تاريخ الإنشاء"]</button>
+                                <button type="button" data-sort="manual" aria-pressed="true"><i data-lucide="grip-vertical" class="w-4 h-4"></i>@L["يدوي"]</button>
+                                @if (col.Status == WorkTaskStatus.Done && Model.IsMyBoard && !Model.ShowArchived)
+                                {
+                                    <div class="tb-menu-sep"></div>
+                                    <button type="button" data-action="archive-done"><i data-lucide="archive" class="w-4 h-4"></i>@L["أرشفة كل المنجز"]</button>
+                                }
+                            </div>
+                        </div>
+                    </header>
+                    <div class="tb-cards" data-cards>
+                        <p class="tb-empty">@L["مفيش مهام هنا — اسحب مهمة أو أضف واحدة"]</p>
+                        @foreach (var card in col.Cards)
+                        {
+                            <partial name="_TaskCardTile" model="card" />
+                        }
+                    </div>
+                    @if (Model.IsMyBoard && !Model.ShowArchived)
+                    {
+                        <button type="button" class="tb-add" data-action="compose" data-status="@col.Status"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مهمة"]</button>
+                    }
+                </section>
+            }
+        </div>
+        <div class="tb-dots" aria-hidden="true">
+            @foreach (var col in Model.Columns)
+            {
+                <span></span>
+            }
+        </div>
+    </div>
+
+    <div id="tb-list-view" hidden>
+        <div class="flex flex-wrap gap-2 mt-4" role="group" aria-label="@L["تصفية القائمة"]">
+            <button type="button" class="tb-chip is-on" data-list-filter="all">@L["الكل"]</button>
+            <button type="button" class="tb-chip" data-list-filter="overdue">@L["متأخرة"]</button>
+            <button type="button" class="tb-chip" data-list-filter="audit">@L["من تدقيق"]</button>
+            <button type="button" class="tb-chip" data-list-filter="files">@L["فيها مرفقات"]</button>
+        </div>
+        <div id="tb-list" class="mt-2"><p class="tb-modal-loading">@L["جاري التحميل…"]</p></div>
+    </div>
+
+    <div id="tb-modal" class="tb-modal" hidden role="dialog" aria-modal="true" aria-label="@L["تفاصيل المهمة"]">
+        <div class="tb-modal-box">
+            <button type="button" class="tb-modal-close" data-action="close-modal" aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-5 h-5"></i></button>
+            <div id="tb-modal-body"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_TaskScriptsConfig" />
+    <script src="~/lib/sortablejs/Sortable.min.js" asp-append-version="true"></script>
+    <script src="~/js/task-board.js" asp-append-version="true"></script>
 }

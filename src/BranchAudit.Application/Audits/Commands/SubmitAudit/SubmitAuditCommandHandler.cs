@@ -1,3 +1,4 @@
+using BranchAudit.Domain.Permissions;
 using BranchAudit.Application.Common.Exceptions;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Application.Common.Services;
@@ -35,15 +36,17 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
     private readonly INotificationService _notifications;
     private readonly ITicketWorkOrderHook _workOrderHook;
     private readonly IFileStorageService _fileStorage;
+    private readonly IBranchManagerLookup _branchManagers;
 
     public SubmitAuditCommandHandler(IApplicationDbContext context, ICurrentUserService currentUser, INotificationService notifications,
-        ITicketWorkOrderHook workOrderHook, IFileStorageService fileStorage)
+        ITicketWorkOrderHook workOrderHook, IFileStorageService fileStorage, IBranchManagerLookup branchManagers)
     {
         _context = context;
         _currentUser = currentUser;
         _notifications = notifications;
         _workOrderHook = workOrderHook;
         _fileStorage = fileStorage;
+        _branchManagers = branchManagers;
     }
 
     public Task<SubmitAuditResult> Handle(SubmitAuditCommand request, CancellationToken cancellationToken) =>
@@ -178,7 +181,7 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
             // بس الإجبارية) — الصورة على إجابة إيجابية عمرها ما كانت بتتحفظ أصلاً، كانت بتتجاهل بصمت.
             if (!IsNegativeAnswer(question, dto) && PhotoCount(dto) > 0)
                 throw new ValidationAppException("Answers",
-                    $"السؤال \"{question.Text}\": لا يمكن إرفاق صورة مع إجابة \"نعم\" — الصورة دليل على وجود مخالفة.");
+                    $"السؤال \"{question.Text}\": لا يمكن إرفاق صورة مع إجابة \"مطابق\" — الصورة دليل على وجود مخالفة.");
         }
 
         // revisit: كل الكتابة من هنا لحد الآخر في transaction واحدة (Serializable عشان إعادة فحص التذاكر
@@ -191,6 +194,8 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
             ? await _context.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)
             : null;
         var removedPhotoUrls = new List<string>();
+        // revisit: answers that still have a task someone already worked on (Done / has comments) — no second task for them.
+        var answerIdsWithKeptTask = new HashSet<int>();
 
         // 4) بناء الـ Audit
         Audit audit;
@@ -220,12 +225,19 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
                 throw new ValidationAppException("VisitId", AuditRevisitRules.BlockedMessage);
 
             removedPhotoUrls.AddRange(await DeleteGeneratedTicketsAsync(audit, cancellationToken));
+            answerIdsWithKeptTask = await DeleteUntouchedGeneratedTasksAsync(audit, cancellationToken);
 
             audit.UpdatedAt = DateTime.UtcNow;
             audit.UpdatedBy = actorId; // who really edited it (the QM when on behalf); SupervisorId is untouched
         }
 
         var generatedTickets = new List<Ticket>();
+        var generatedTasks = new List<WorkTask>();
+
+        // 2026-10-10: مديرين الفرع (للأسئلة اللي بتفتح مهمة بدل تذكرة) — بيتجابوا مرة واحدة بس لو فيه سؤال محتاجهم.
+        var taskAssigneeIds = questions.Any(q => q.IsTaskTrigger)
+            ? await _branchManagers.BranchManagerIdsAsync(branchId)
+            : new List<string>();
 
         // 2026-10-08: تذكرة نوعها «نوع صيانة» (TicketType.IsMaintenance — مش بالاسم) بتتحول لقسم الصيانة
         // (Department.IsMaintenance) وقت الإنشاء، وأمر العمل بيتعمل بنفس hook شاشة Tickets/Create وفي نفس
@@ -354,6 +366,38 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
                         Notes = "تم إنشاء التذكرة تلقائيًا من إجابة سلبية في زيارة تدقيق."
                     });
                 }
+
+                // 2026-10-10: «يفتح مهمة لمدير الفرع» — بديل التذكرة (السؤال مايبقاش الاتنين). نسخة لكل مدير
+                // للفرع بنفس الـ BatchId (زي مهمة "فرع" من شاشة المهام). مفيش مدير فرع → مفيش مهمة، والتدقيق
+                // بيتسجل عادي (مايقعش عشان كده). revisit: لو المهمة القديمة اتشغل عليها بتفضل ومش بنعمل تانية.
+                if (question.IsTaskTrigger && !question.IsTicketTrigger && !answer.CorrectedOnSite
+                    && taskAssigneeIds.Count > 0 && !(isRevisit && answerIdsWithKeptTask.Contains(answer.Id)))
+                {
+                    var title = $"{question.Reference} — {question.Text}";
+                    if (title.Length > 200) title = title[..199] + "…";
+                    var description = BuildTicketDescription(question, dto);
+                    if (description.Length > 2000) description = description[..1999] + "…";
+                    var batchId = Guid.NewGuid();
+
+                    foreach (var assigneeId in taskAssigneeIds)
+                    {
+                        var task = new WorkTask
+                        {
+                            Title = title,
+                            Description = description,
+                            AssignedToUserId = assigneeId,
+                            CreatedByUserId = supervisorId,
+                            CreatedBy = supervisorId,
+                            Status = WorkTaskStatus.Pending,
+                            Target = WorkTaskTarget.Branch,
+                            BranchId = branchId,
+                            BatchId = batchId,
+                            SourceAuditAnswer = answer
+                        };
+                        _context.WorkTasks.Add(task);
+                        generatedTasks.Add(task);
+                    }
+                }
             }
 
             if (!isRevisit) // revisit: the row is already tracked (loaded with the audit)
@@ -450,7 +494,7 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
             await transaction.CommitAsync(cancellationToken);
 
         if (completedGroup is not null)
-            await _notifications.NotifyRoleAsync(UserRole.QualityManager, VisitGroupResults.ResultMessage(completedGroup),
+            await _notifications.NotifyPermissionHoldersAsync(PermissionCatalog.DecideVisitGroups, VisitGroupResults.ResultMessage(completedGroup),
                 NotificationEntityType.VisitGroup, completedGroup.Id, excludeUserId: actorId, cancellationToken);
 
         // revisit: ملفات الصور اللي اتشالت — بعد الـ commit بس، فلو الحفظ فشل الملفات تفضل سليمة.
@@ -461,6 +505,15 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
         // the maintenance department's manager for a maintenance-type ticket). After the save, so the tickets have ids; a
         // notification failure is logged inside the service and never fails the submission.
         await _notifications.NotifyTicketAssignedAsync(generatedTickets.Select(t => t.Id), excludeUserId: actorId, cancellationToken);
+
+        // 2026-10-10: the branch manager's audit-generated tasks (AuditQuestion.IsTaskTrigger).
+        if (generatedTasks.Count > 0)
+        {
+            var visitDate = audit.VisitDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            await _notifications.NotifyManyAsync(
+                generatedTasks.Select(t => (t.AssignedToUserId, $"مهمة جديدة من زيارة تدقيق {visitDate}: {t.Title}", t.Id)).ToList(),
+                NotificationEntityType.Task, cancellationToken);
+        }
 
         return new SubmitAuditResult
         {
@@ -576,6 +629,56 @@ public class SubmitAuditCommandHandler : IRequestHandler<SubmitAuditCommand, Sub
 
         await _context.SaveChangesAsync(cancellationToken);
         return fileUrls;
+    }
+
+    /// <summary>
+    /// 2026-10-10 — TEMPORARY «إعادة الزيارة»: deletes the tasks auto-created from this audit's answers that nobody
+    /// worked on yet (every copy of the batch still Pending, no comments in its thread), with their bell
+    /// notifications; the submit then recreates them from the new answers. A batch someone already worked on stays
+    /// as is — its answer id is returned so no second task is created for it.
+    /// </summary>
+    private async Task<HashSet<int>> DeleteUntouchedGeneratedTasksAsync(Audit audit, CancellationToken cancellationToken)
+    {
+        var auditId = audit.Id;
+        var oldTasks = await _context.WorkTasks
+            .Where(t => t.SourceAuditAnswer != null && t.SourceAuditAnswer.AuditId == auditId)
+            .ToListAsync(cancellationToken);
+        if (oldTasks.Count == 0)
+            return new HashSet<int>();
+
+        var batchIds = oldTasks.Where(t => t.BatchId.HasValue).Select(t => t.BatchId!.Value).Distinct().ToList();
+        var commentedBatchIds = (await _context.TaskComments
+            .Where(c => batchIds.Contains(c.BatchId))
+            .Select(c => c.BatchId)
+            .Distinct()
+            .ToListAsync(cancellationToken)).ToHashSet();
+        // 2026-10-12 (Trello board): attachments, labels or checklist items also mean someone worked on it.
+        commentedBatchIds.UnionWith(await _context.TaskAttachments
+            .Where(a => batchIds.Contains(a.BatchId)).Select(a => a.BatchId).Distinct().ToListAsync(cancellationToken));
+        commentedBatchIds.UnionWith(await _context.WorkTaskLabels
+            .Where(l => batchIds.Contains(l.BatchId)).Select(l => l.BatchId).Distinct().ToListAsync(cancellationToken));
+        var oldTaskIds = oldTasks.Select(t => t.Id).ToList();
+        var taskIdsWithChecklist = (await _context.TaskChecklistItems
+            .Where(i => oldTaskIds.Contains(i.WorkTaskId)).Select(i => i.WorkTaskId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+
+        var touchedAnswerIds = oldTasks
+            .Where(t => t.Status != WorkTaskStatus.Pending || t.IsArchived || taskIdsWithChecklist.Contains(t.Id)
+                        || (t.BatchId.HasValue && commentedBatchIds.Contains(t.BatchId.Value)))
+            .Select(t => t.SourceAuditAnswerId!.Value)
+            .ToHashSet();
+        var untouched = oldTasks.Where(t => !touchedAnswerIds.Contains(t.SourceAuditAnswerId!.Value)).ToList();
+        if (untouched.Count == 0)
+            return touchedAnswerIds;
+
+        var untouchedIds = untouched.Select(t => t.Id).ToList();
+        var staleNotifications = await _context.Notifications
+            .Where(n => n.RelatedEntityType == NotificationEntityType.Task && untouchedIds.Contains(n.RelatedEntityId))
+            .ToListAsync(cancellationToken);
+
+        _context.Notifications.RemoveRange(staleNotifications);
+        _context.WorkTasks.RemoveRange(untouched);
+        await _context.SaveChangesAsync(cancellationToken);
+        return touchedAnswerIds;
     }
 
     /// <summary>New photos + (revisit only) the existing photos kept — what the photo rules count.</summary>

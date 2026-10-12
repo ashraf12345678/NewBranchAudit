@@ -1,3 +1,4 @@
+using BranchAudit.Application.Tasks;
 using System.Security.Claims;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.WebApi.Localization;
@@ -18,7 +19,7 @@ namespace BranchAudit.WebApi.Services;
 ///   branches (all for the full-access roles), active branches only, which is the same number as
 ///   the QualityManager dashboard's "التذاكر المفتوحة" KPI. Null when the caller doesn't pass
 ///   Policies.ViewTickets (no التذاكر link at all then).
-/// - MyWork: the "مهامي" count (IMyWorkService.CountAsync — same rules as the inbox itself).
+/// - MyWork: the "مهامي" count. 2026-10-12: open task copies only (WorkTaskQueries.OpenTasks) — was IMyWorkService.CountAsync.
 /// </summary>
 public interface ISidebarDataService
 {
@@ -46,21 +47,23 @@ public class SidebarDataService : ISidebarDataService
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IAuthorizationService _authorization;
     private readonly IBranchAccessService _branchAccess;
-    private readonly IMyWorkService _myWork;
     private readonly IMaintenanceReportNotifier _reportNotifier;
     private readonly ILogger<SidebarDataService> _logger;
+    private readonly IEscalationService _escalations;
+    private readonly IOrgScopeService _scope;
 
     public SidebarDataService(IApplicationDbContext context, UserManager<ApplicationUser> userManager,
-        IAuthorizationService authorization, IBranchAccessService branchAccess, IMyWorkService myWork,
-        IMaintenanceReportNotifier reportNotifier, ILogger<SidebarDataService> logger)
+        IAuthorizationService authorization, IBranchAccessService branchAccess,
+        IMaintenanceReportNotifier reportNotifier, ILogger<SidebarDataService> logger, IEscalationService escalations, IOrgScopeService scope)
     {
         _context = context;
         _userManager = userManager;
         _authorization = authorization;
         _branchAccess = branchAccess;
-        _myWork = myWork;
         _reportNotifier = reportNotifier;
         _logger = logger;
+        _escalations = escalations;
+        _scope = scope;
     }
 
     public async Task<SidebarData?> GetAsync(ClaimsPrincipal principal)
@@ -72,22 +75,35 @@ public class SidebarDataService : ISidebarDataService
         var data = new SidebarData
         {
             FullName = string.IsNullOrWhiteSpace(user.FullName) ? user.Email ?? string.Empty : user.FullName,
-            RoleLabel = RoleLabel(principal),
-            MyWork = await _myWork.CountAsync(user)
+            // 2026-10-09 (positions plan, phase 2): the position name (was a label per role).
+            RoleLabel = await PositionLabels.ForUserAsync(_context, _userManager, user) ?? string.Empty,
+            // 2026-10-12 (Trello board): the «المهام» badge = my open task copies only (Pending + InProgress, not
+            // archived). Tickets have their own badge; visits/exams show on the board strip and in the list view.
+            MyWork = await _context.WorkTasks.Where(t => t.AssignedToUserId == user.Id).OpenTasks().CountAsync()
         };
         data.Initials = Initials(data.FullName);
 
+        // 2026-10-10 (positions plan, phase 4): escalation of overdue work — lazy, throttled, before the bell renders.
+        await _escalations.RunIfDueAsync();
+
         if ((await _authorization.AuthorizeAsync(principal, Policies.ViewTickets)).Succeeded)
         {
-            var branchIds = await _branchAccess.GetAccessibleBranchIdsAsync();
             var open = _context.Tickets.Where(t => t.Branch.IsActive
                 && t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected);
-            // 2026-10-06: + tickets routed to the department the user manages — the same rows
-            // Tickets/Index lists (needed for MaintenanceManager, whose branch set is now empty).
+            // 2026-10-10 (phase 4): the same rows Tickets/Index lists — the ViewTickets scope, plus (2026-10-06) the
+            // tickets routed to the department the user manages.
+            var spec = await _scope.ScopeAsync(principal, Policies.ViewTickets);
             var managedDepartmentId = user.ManagedDepartmentId;
-            if (branchIds is not null)
+            if (!spec.IsAll)
+            {
+                var branchIds = spec.BranchIds;
+                var userIds = spec.UserIds;
+                var scopeDepartmentId = spec.DepartmentId;
                 open = open.Where(t => branchIds.Contains(t.BranchId)
-                    || (managedDepartmentId != null && t.AssignedToDepartmentId == managedDepartmentId));
+                    || (managedDepartmentId != null && t.AssignedToDepartmentId == managedDepartmentId)
+                    || (scopeDepartmentId != null && t.AssignedToDepartmentId == scopeDepartmentId)
+                    || userIds.Contains(t.CreatedById));
+            }
             data.OpenTickets = await open.CountAsync();
         }
 
@@ -125,13 +141,4 @@ public class SidebarDataService : ISidebarDataService
         };
     }
 
-    private static string RoleLabel(ClaimsPrincipal user) =>
-        user.IsInRole(nameof(UserRole.Supervisor)) ? UiText.T("مشرف")
-        : user.IsInRole(nameof(UserRole.BranchManager)) ? UiText.T("مدير فرع")
-        : user.IsInRole(nameof(UserRole.QualityManager)) ? UiText.T("مدير جودة")
-        : user.IsInRole(nameof(UserRole.OperationsManager)) ? UiText.T("مدير التشغيل")
-        : user.IsInRole(nameof(UserRole.MaintenanceManager)) ? UiText.T("مدير الصيانة")
-        : user.IsInRole(nameof(UserRole.CEO)) ? UiText.T("الرئيس التنفيذي")
-        : user.IsInRole(nameof(UserRole.SystemAdmin)) ? UiText.T("مسؤول النظام")
-        : string.Empty;
 }

@@ -31,10 +31,23 @@ public interface IApplicationDbContext
     DbSet<Visit> Visits { get; }
     /// <summary>2026-10-09: «زيارة مجمّعة».</summary>
     DbSet<VisitGroup> VisitGroups { get; }
+
+    /// <summary>2026-10-09: positions («المسمى الوظيفي») + their permission grants.</summary>
+    DbSet<Position> Positions { get; }
+    DbSet<PositionPermission> PositionPermissions { get; }
+    /// <summary>2026-10-10 (phase 4): «فروعه» branches + escalation steps sent.</summary>
+    DbSet<UserBranch> UserBranches { get; }
+    DbSet<Escalation> Escalations { get; }
     DbSet<CompanySettings> CompanySettings { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<WorkTask> WorkTasks { get; }
     DbSet<TaskComment> TaskComments { get; }
+
+    // 2026-10-12: Trello board («المهام»)
+    DbSet<TaskLabel> TaskLabels { get; }
+    DbSet<WorkTaskLabel> WorkTaskLabels { get; }
+    DbSet<TaskChecklistItem> TaskChecklistItems { get; }
+    DbSet<TaskAttachment> TaskAttachments { get; }
 
     // 2026-10-02: Employee Assessments (التقييمات)
     DbSet<AssessmentCategory> AssessmentCategories { get; }

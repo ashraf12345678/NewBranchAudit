@@ -37,6 +37,7 @@ public class QuestionRowViewModel
     public string? TextEn { get; set; }
     public decimal Weight { get; set; }
     public bool IsTicketTrigger { get; set; }
+    public bool IsTaskTrigger { get; set; }
     public string? TicketTypeName { get; set; }
     public bool RequiresPhotoOnNegative { get; set; }
     public SeverityLevel? DefaultSeverity { get; set; }
@@ -67,6 +68,7 @@ public class QuestionEditViewModel
     public decimal Weight { get; set; }
     public bool RequiresPhotoOnNegative { get; set; }
     public bool IsTicketTrigger { get; set; }
+    public bool IsTaskTrigger { get; set; }
     public int? DefaultTicketTypeId { get; set; }
     public bool IsCountQuestion { get; set; }
     public decimal? PointsPerUnit { get; set; }

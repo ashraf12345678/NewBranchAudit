@@ -1,6 +1,7 @@
 using BranchAudit.Application;
 using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Enums;
+using BranchAudit.Domain.Permissions;
 using BranchAudit.Infrastructure;
 using BranchAudit.Infrastructure.Identity;
 using BranchAudit.Infrastructure.Persistence;
@@ -10,6 +11,7 @@ using BranchAudit.WebApi.Hubs;
 using BranchAudit.WebApi.Localization;
 using BranchAudit.WebApi.Persistence;
 using BranchAudit.WebApi.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -70,6 +72,11 @@ builder.Services.AddDataProtection()
 // not already register it for CurrentUserService).
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IBranchAccessService, BranchAccessService>();
+// 2026-10-10 (positions plan, phase 4): scope + hierarchy (visibility, escalation, approval routing).
+builder.Services.AddScoped<OrgScopeService>();
+builder.Services.AddScoped<IOrgScopeService>(sp => sp.GetRequiredService<OrgScopeService>());
+builder.Services.AddScoped<IHierarchyResolver>(sp => sp.GetRequiredService<OrgScopeService>());
+builder.Services.AddScoped<IEscalationService, EscalationService>();
 // 2026-09-22: audit report PDF — back to an in-process renderer (QuestPDF) after the headless-
 // Chromium attempt (2026-09-21) couldn't start on the shared host. See AuditPdfService's doc
 // comment for the full history/reasoning.
@@ -87,6 +94,8 @@ builder.Services.AddScoped<IAssessmentReportPdfService, AssessmentReportPdfServi
 builder.Services.AddScoped<AuditPdfService>();
 // 2026-10-09: one audit's report data (moved out of AuditsController) — also the «زيارة مجمّعة» PDF part sections.
 builder.Services.AddScoped<AuditReportBuilder>();
+// 2026-10-09 (positions plan, phase 3): the rules for putting a user on a position (Employees create/edit).
+builder.Services.AddScoped<PositionAssignmentService>();
 
 // 2026-09-19: visits/scheduling rework — lazy top-up for recurring Visit occurrences (see
 // VisitRecurrenceService's own doc comment for why this isn't a background job).
@@ -106,6 +115,11 @@ builder.Services.AddScoped<ISidebarDataService, SidebarDataService>();
 builder.Services.AddScoped<ISidebarNavigationService, SidebarNavigationService>();
 // 2026-09-27: real-time task comments (SignalR hub + shared conversation logic).
 builder.Services.AddScoped<ITaskConversationService, TaskConversationService>();
+// 2026-10-12: Trello board («المهام») — board/access, the one completion path, recipient rules, attachments.
+builder.Services.AddScoped<ITaskBoardService, TaskBoardService>();
+builder.Services.AddScoped<ITaskCompletionService, TaskCompletionService>();
+builder.Services.AddScoped<ITaskRecipientResolver, TaskRecipientResolver>();
+builder.Services.AddScoped<ITaskAttachmentService, TaskAttachmentService>();
 builder.Services.AddSignalR();
 // 2026-10-02: Employee Assessments (التقييمات).
 builder.Services.AddScoped<IAssessmentSuggestionService, AssessmentSuggestionService>();
@@ -119,6 +133,7 @@ builder.Services.AddScoped<IMaintenanceSettingsService, MaintenanceSettingsServi
 builder.Services.AddScoped<IWorkOrderService, WorkOrderService>();
 // 2026-10-08: the same work-order hook for audit-generated maintenance-type tickets (Application layer).
 builder.Services.AddScoped<ITicketWorkOrderHook, TicketWorkOrderHook>();
+builder.Services.AddScoped<IBranchManagerLookup, BranchManagerLookup>();
 // 2026-10-07: warnings when no department is flagged «قسم صيانة» (Departments page + maintenance home).
 builder.Services.AddScoped<IDepartmentSetupService, DepartmentSetupService>();
 // 2026-10-06 (maintenance phase 3): shared maintenance numbers (branches & assets page, later home + reports).
@@ -144,103 +159,26 @@ builder.Services.AddScoped<IdentityErrorDescriber, LocalizedIdentityErrorDescrib
 // invoices). It now keeps only what its maintenance-ticket work needs: ViewTickets + ResolveTickets
 // (added explicitly below), as the manager of the department tickets are routed to. Its data scope is
 // narrowed too (BranchAccessService). Maintenance-module policies will come with that module.
-var fullAdminRoles = new[]
-{
-    nameof(UserRole.QualityManager),
-    nameof(UserRole.OperationsManager)
-};
-// 2026-10-07: MaintenanceManager removed from ViewTickets + ResolveTickets — it works only through work
-// orders (WorkOrders/*, ViewMaintenance + ManageWorkOrders); every Tickets/* URL is AccessDenied for it.
-
-// 2026-09-19: SystemAdmin — narrowly scoped to just the admin-area resource screens (Branches/
-// Employees/Supervisors/Departments/Questions+Templates), never to Dashboard/Home, ticket
-// resolve/approve/reopen, or audit reports. adminAreaRoles = fullAdminRoles + SystemAdmin is
-// used ONLY for the 5 Manage* policies below (and ViewAdminHub, for reaching the Admin hub
-// page itself) — every other policy in this file stays on fullAdminRoles exactly as before, so
-// QualityManager/OperationsManager/MaintenanceManager's own access is unchanged and SystemAdmin
-// never picks up anything beyond this explicit list.
-var adminAreaRoles = fullAdminRoles.Append(nameof(UserRole.SystemAdmin)).ToArray();
+// 2026-10-09 (positions plan, phase 1): the role lists that used to live here (fullAdminRoles /
+// adminAreaRoles + one RequireRole per policy) moved, unchanged, into Domain/Permissions/PermissionCatalog
+// (DefaultRoles). Every catalog policy is now "the user's position holds this key"
+// (PermissionAuthorizationHandler); DefaultRoles only seeds the 7 default positions and is the safety net
+// for a user who has no position yet. The organization administration of decision 6 stays a fixed
+// SystemAdmin role rule — never in the catalog, never grantable. Full history of who had what: permissions.md.
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
 builder.Services.AddAuthorization(options =>
 {
-    options.AddPolicy(Policies.ViewTickets, p => p.RequireRole(
-        new[] { nameof(UserRole.BranchManager), nameof(UserRole.CEO) }.Concat(fullAdminRoles).ToArray()));
-    // 2026-09-15: only the Handler can resolve a ticket (hand it to QualityManager); only
-    // QualityManager can validate it — approve (close) or reject (reopen). Replaces the old
-    // single CloseTickets policy that let BranchManager close directly.
-    // 2026-09-16: broadened from BranchManager-only to every role that can plausibly be a
-    // department manager at the policy level — the actual "is this person allowed to resolve
-    // THIS ticket" check lives inside TicketsController.Resolve (see Policies.ResolveTickets'
-    // own doc comment), not in this role list. CEO excluded — read-only, never resolves.
-    options.AddPolicy(Policies.ResolveTickets, p => p.RequireRole(
-        new[] { nameof(UserRole.BranchManager), nameof(UserRole.Supervisor) }.Concat(fullAdminRoles).ToArray()));
-    options.AddPolicy(Policies.ValidateTickets, p => p.RequireRole(fullAdminRoles));
-    // 2026-09-15, later same day: manual ticket creation entry point for the Branch Manager's
-    // home dashboard quick action. Stays BranchManager-only — unrelated to the 2026-09-16 role
-    // additions, since it's tied to ManagedBranchId, which the new admin/exec roles don't have.
-    // 2026-10-07: + QualityManager / OperationsManager (fullAdminRoles) — they pick the branch on the form
-    // (TicketsController.Create); BranchManager still only for its own branch. Never MaintenanceManager/CEO/Supervisor.
-    options.AddPolicy(Policies.CreateTickets, p => p.RequireRole(
-        new[] { nameof(UserRole.BranchManager) }.Concat(fullAdminRoles).ToArray()));
-    options.AddPolicy(Policies.SubmitVisits, p => p.RequireRole(nameof(UserRole.Supervisor)));
-    options.AddPolicy(Policies.ViewAnyVisit, p => p.RequireRole(fullAdminRoles));
-    // 2026-09-19: widened to adminAreaRoles (fullAdminRoles + SystemAdmin) — these 5 Manage*
-    // policies are exactly SystemAdmin's scoped admin-area resources.
-    options.AddPolicy(Policies.ManageBranches, p => p.RequireRole(adminAreaRoles));
-    options.AddPolicy(Policies.ManageSupervisors, p => p.RequireRole(adminAreaRoles));
-    options.AddPolicy(Policies.ManageEmployees, p => p.RequireRole(adminAreaRoles));
-    options.AddPolicy(Policies.ManageTemplates, p => p.RequireRole(adminAreaRoles));
-    // Admin hub (links into the Manage* screens above) — fullAdminRoles only, CEO excluded.
-    // Deliberately NOT widened to SystemAdmin — InvoicesController also runs under this policy,
-    // and Invoices isn't one of SystemAdmin's scoped admin-area resources. See ViewAdminHub
-    // below for how SystemAdmin reaches the Admin hub page itself without this side effect.
-    options.AddPolicy(Policies.ViewDashboard, p => p.RequireRole(fullAdminRoles));
-    // 2026-09-19: DashboardController.Admin() only — adminAreaRoles (fullAdminRoles +
-    // SystemAdmin), a superset of ViewDashboard's role list so fullAdminRoles keep reaching
-    // Admin() exactly as before, while SystemAdmin gets in without touching ViewDashboard
-    // itself (which would have also opened InvoicesController to them).
-    options.AddPolicy(Policies.ViewAdminHub, p => p.RequireRole(adminAreaRoles));
-    // 2026-09-26: company logo (report header) — QualityManager only, per the request.
-    options.AddPolicy(Policies.ManageCompanySettings, p => p.RequireRole(nameof(UserRole.QualityManager)));
-    // 2026-10-09 — TEMPORARY «إعادة الزيارة» switch: QualityManager + SystemAdmin, as requested.
-    options.AddPolicy(Policies.ToggleAuditRevisit, p => p.RequireRole(nameof(UserRole.QualityManager), nameof(UserRole.SystemAdmin)));
-    options.AddPolicy(Policies.RevisitAnyVisit, p => p.RequireRole(nameof(UserRole.QualityManager))); // 2026-10-09 TEMPORARY
-    // 2026-10-09: «زيارة مجمّعة» close-partial / reschedule-part — QualityManager only.
-    options.AddPolicy(Policies.DecideVisitGroups, p => p.RequireRole(nameof(UserRole.QualityManager)));
-    // 2026-09-16: cross-branch executive Home + branch cards — every full-admin role (unchanged
-    // from before the split) plus CEO, who gets ONLY this read-only slice, never ViewDashboard.
-    options.AddPolicy(Policies.ViewExecutiveDashboard, p => p.RequireRole(
-        fullAdminRoles.Append(nameof(UserRole.CEO)).ToArray()));
-    // 2026-09-16: departments (teams) admin — create/manage them and set each one's manager.
-    // 2026-09-19: widened to adminAreaRoles — Departments is one of SystemAdmin's 5 resources.
-    options.AddPolicy(Policies.ManageDepartments, p => p.RequireRole(adminAreaRoles));
-    // 2026-09-19: create/manage Visits (assign a supervisor a branch+template+date). Stays
-    // fullAdminRoles-only — Visits is NOT one of SystemAdmin's scoped admin-area resources.
-    options.AddPolicy(Policies.ManageVisits, p => p.RequireRole(fullAdminRoles));
-    // 2026-09-16: Supervisor's own home dashboard (Dashboard/SupervisorHome) — Supervisor only.
-    options.AddPolicy(Policies.ViewOwnDashboard, p => p.RequireRole(nameof(UserRole.Supervisor)));
-    // 2026-10-02: Employee Assessments. Manage = QualityManager-tier (never SystemAdmin/CEO); Take =
-    // BranchManager only for now (+ an AssignedToUserId == caller check on every request).
-    options.AddPolicy(Policies.ManageAssessments, p => p.RequireRole(fullAdminRoles));
-    options.AddPolicy(Policies.TakeAssessments, p => p.RequireRole(nameof(UserRole.BranchManager)));
-    // 2026-10-06: Maintenance module («الصيانة»), phase 1. Listed role by role on purpose (not via
-    // fullAdminRoles): narrowing OperationsManager later must not silently change these.
-    // CEO = read-only (ViewMaintenance only). SystemAdmin gets none of them.
-    options.AddPolicy(Policies.ViewMaintenance, p => p.RequireRole(
-        nameof(UserRole.MaintenanceManager), nameof(UserRole.OperationsManager),
-        nameof(UserRole.QualityManager), nameof(UserRole.CEO)));
-    options.AddPolicy(Policies.ManageWorkOrders, p => p.RequireRole(nameof(UserRole.MaintenanceManager)));
-    // 2026-10-07: quotation/invoice approve-reject = OperationsManager OR QualityManager (whoever acts first).
-    options.AddPolicy(Policies.ApproveMaintenanceSpend, p => p.RequireRole(
-        nameof(UserRole.OperationsManager), nameof(UserRole.QualityManager)));
-    // 2026-10-07: «مدفوعة» + maintenance settings/budget stay OperationsManager-only.
-    options.AddPolicy(Policies.ManageMaintenanceFinance, p => p.RequireRole(nameof(UserRole.OperationsManager)));
-    // 2026-10-06 (maintenance phase 2): stage 7, BranchManager only (+ branch checks in the controller).
-    // Stage 8 (close/reopen) reuses ValidateTickets (QualityManager + OperationsManager).
-    options.AddPolicy(Policies.ConfirmMaintenanceWork, p => p.RequireRole(nameof(UserRole.BranchManager)));
-    // 2026-10-07: one-off «إنشاء أوامر العمل الناقصة» — QualityManager + OperationsManager only.
-    options.AddPolicy(Policies.BackfillWorkOrders, p => p.RequireRole(
-        nameof(UserRole.QualityManager), nameof(UserRole.OperationsManager)));
+    foreach (var permission in PermissionCatalog.All)
+        options.AddPolicy(permission.Key, p => p.AddRequirements(new PermissionRequirement(permission.Key)));
+
+    // Decision 6 — SystemAdmin only, fixed in code (phase 0): branches (+ branch managers), employees,
+    // supervisor accounts, departments, ticket types.
+    foreach (var systemAdminOnly in new[] { Policies.ManageBranches, Policies.ManageSupervisors, Policies.ManageEmployees,
+                                            Policies.ManageDepartments, Policies.ManageTicketTypes, Policies.ManagePositions })
+        options.AddPolicy(systemAdminOnly, p => p.RequireRole(nameof(UserRole.SystemAdmin)));
 });
 
 builder.Services.AddEndpointsApiExplorer();

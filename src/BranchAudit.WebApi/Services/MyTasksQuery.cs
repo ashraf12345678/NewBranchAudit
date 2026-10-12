@@ -22,7 +22,7 @@ public static class MyTasksQuery
         var today = AppClock.Today;
         var newSince = DateTime.UtcNow.AddHours(-24);
         var open = await context.WorkTasks.AsNoTracking()
-            .Where(t => t.AssignedToUserId == userId && t.Status == WorkTaskStatus.Pending)
+            .Where(t => t.AssignedToUserId == userId && t.Status != WorkTaskStatus.Done && !t.IsArchived) // 2026-10-12: open = Pending or InProgress, not archived
             .Select(t => new { t.Id, t.Title, t.CreatedByUserId, t.DueDate, t.CreatedAt })
             .ToListAsync(ct);
 

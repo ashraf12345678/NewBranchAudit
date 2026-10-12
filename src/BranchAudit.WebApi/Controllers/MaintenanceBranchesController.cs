@@ -68,7 +68,7 @@ public class MaintenanceBranchesController : Controller
 
         vm.SelectedBranchId = selected.BranchId;
         vm.SelectedBranchName = selected.Name;
-        vm.BranchManagerName = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager)))
+        vm.BranchManagerName = (await PermissionHolders.UsersAsync(_context, _userManager, Policies.ViewBranchHome))
             .FirstOrDefault(u => u.IsActive && u.ManagedBranchId == selected.BranchId)?.FullName;
         vm.AssetCount = await _context.Assets.CountAsync(a => a.BranchId == selected.BranchId && a.IsActive);
         vm.Stats = await _metrics.BranchStatsAsync(scope, selected.BranchId);

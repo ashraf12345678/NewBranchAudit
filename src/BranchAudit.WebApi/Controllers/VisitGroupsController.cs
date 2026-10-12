@@ -38,12 +38,13 @@ public class VisitGroupsController : Controller
     private readonly ISender _mediator;
     private readonly IAuthorizationService _authorization;
     private readonly IBranchAccessService _branchAccess;
+    private readonly IOrgScopeService _scope;
     private readonly AuditReportBuilder _reports;
     private readonly AuditPdfService _pdf;
     private readonly ILogger<VisitGroupsController> _logger;
 
     public VisitGroupsController(IApplicationDbContext context, UserManager<ApplicationUser> userManager, ISender mediator,
-        IAuthorizationService authorization, IBranchAccessService branchAccess, AuditReportBuilder reports, AuditPdfService pdf,
+        IAuthorizationService authorization, IBranchAccessService branchAccess, IOrgScopeService scope, AuditReportBuilder reports, AuditPdfService pdf,
         ILogger<VisitGroupsController> logger)
     {
         _context = context;
@@ -51,6 +52,7 @@ public class VisitGroupsController : Controller
         _mediator = mediator;
         _authorization = authorization;
         _branchAccess = branchAccess;
+        _scope = scope;
         _reports = reports;
         _pdf = pdf;
         _logger = logger;
@@ -63,7 +65,7 @@ public class VisitGroupsController : Controller
         var vm = await LoadDetailsAsync(id);
         if (vm is null)
             return NotFound();
-        if (!await _branchAccess.CanAccessBranchAsync(vm.BranchId))
+        if (!await CanAccessGroupAsync(vm.Id)) // 2026-10-10: ViewAnyVisit scope
             return Forbid();
         return View(vm);
     }
@@ -80,7 +82,7 @@ public class VisitGroupsController : Controller
         var vm = await LoadDetailsAsync(id);
         if (vm is null)
             return NotFound();
-        if (!await _branchAccess.CanAccessBranchAsync(vm.BranchId))
+        if (!await CanAccessGroupAsync(vm.Id)) // 2026-10-10: ViewAnyVisit scope
             return Forbid();
         if (vm.IsCancelled || vm.Status == VisitGroupStatus.InProgress)
         {
@@ -172,7 +174,7 @@ public class VisitGroupsController : Controller
         if (!string.IsNullOrWhiteSpace(newSupervisorId))
         {
             var supervisor = await _userManager.FindByIdAsync(newSupervisorId);
-            if (supervisor is null || !await _userManager.IsInRoleAsync(supervisor, nameof(UserRole.Supervisor)))
+            if (supervisor is null || !await PermissionHolders.UserAsync(_context, _userManager, supervisor, Policies.SubmitVisits))
             {
                 TempData["ToastError"] = UiText.T("المشرف المحدد غير صالح.");
                 return RedirectToAction(nameof(Details), new { id });
@@ -218,10 +220,17 @@ public class VisitGroupsController : Controller
     private static string ErrorText(ValidationAppException ex) =>
         string.Join(" ", ex.Errors.SelectMany(e => e.Value).Distinct().Select(m => UiText.T(m)));
 
+    /// <summary>2026-10-10 (positions plan, phase 4): the ViewAnyVisit scope — the group's branch is one of the
+    /// «فروعه» branches, or one of its parts belongs to a person the scope covers (own / department).</summary>
     private async Task<bool> CanAccessGroupAsync(int id)
     {
-        var branchId = await _context.VisitGroups.Where(g => g.Id == id).Select(g => (int?)g.BranchId).FirstOrDefaultAsync();
-        return branchId is int b && await _branchAccess.CanAccessBranchAsync(b);
+        var group = await _context.VisitGroups.Where(g => g.Id == id)
+            .Select(g => new { g.BranchId, Supervisors = g.Parts.Select(p => p.SupervisorId).ToList() })
+            .FirstOrDefaultAsync();
+        if (group is null)
+            return false;
+        var spec = await _scope.ScopeAsync(User, Policies.ViewAnyVisit);
+        return spec.IsAll || spec.BranchIds.Contains(group.BranchId) || group.Supervisors.Any(spec.UserIds.Contains);
     }
 
     private async Task<VisitGroupDetailsViewModel?> LoadDetailsAsync(int id)
@@ -315,7 +324,7 @@ public class VisitGroupsController : Controller
                 .CountAsync(g => g.RecurrenceGroupId == seriesId && g.ScheduledDate >= group.ScheduledDate);
 
         if (vm.CanDecide && !group.IsCancelled && !group.IsClosed)
-            vm.SupervisorOptions = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.Supervisor)))
+            vm.SupervisorOptions = (await PermissionHolders.UsersAsync(_context, _userManager, Policies.SubmitVisits))
                 .Where(u => u.IsActive)
                 .OrderBy(u => u.FullName)
                 .Select(u => new SupervisorOption { Id = u.Id, FullName = u.FullName })

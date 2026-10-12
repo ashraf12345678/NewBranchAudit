@@ -44,4 +44,28 @@ public class WorkTask : BaseEntity
     /// <summary>Shared by every copy created by the same "new task" submission, so the creator can
     /// see progress across all recipients (X of N done).</summary>
     public Guid? BatchId { get; set; }
+
+    /// <summary>2026-10-10: set when the task was created automatically from a «غير مطابق» answer to an
+    /// AuditQuestion with IsTaskTrigger (assignee = the branch manager). Null for manual tasks.</summary>
+    public int? SourceAuditAnswerId { get; set; }
+    public AuditAnswer? SourceAuditAnswer { get; set; }
+
+    // ---- 2026-10-12: Trello board («المهام») ----
+
+    /// <summary>Order of this copy inside its column (the assignee's cards of the same Status). Midpoint of the
+    /// neighbours on a move; the column is renumbered 1000, 2000… when a gap gets under 0.001.</summary>
+    public double Position { get; set; }
+
+    public WorkTaskPriority Priority { get; set; } = WorkTaskPriority.Normal;
+
+    /// <summary>Soft "delete": archived copies leave the board and «مهامي» (the «المؤرشفة» filter shows them).
+    /// Never hard-deleted.</summary>
+    public bool IsArchived { get; set; }
+
+    /// <summary>The TaskAttachment chosen as the card cover (batch-level, same on every copy). Null = the first
+    /// image attachment, if any. Not a FK: attachments are keyed by BatchId, not by copy.</summary>
+    public int? CoverAttachmentId { get; set; }
+
+    /// <summary>Checklist items of THIS copy (items are per copy; the creator's items are added to every copy).</summary>
+    public List<TaskChecklistItem> ChecklistItems { get; set; } = new();
 }

@@ -1,0 +1,83 @@
+@model TaskCardViewModel
+@* 2026-10-12: one card on the Trello board (Views/Tasks/Index; swapped in by Tasks/Tile after a move or quick edit).
+   data-* attributes feed the client-side search/filters and the drag rules (data-can-drag = the viewer's own copy on «مهامي»).
+   Clicking the card opens the details window; the pencil (or right-click) opens quick edit. *@
+@{
+    var c = Model;
+    var userLabels = c.Labels.Where(l => !l.IsSystem).ToList();
+    var dueIcon = c.DueState switch { "done" => "check", "later" => "calendar", _ => "clock" };
+    var tooltip = c.CanDrag ? null : (c.IsArchived ? L["مؤرشفة"].Value : L["الحالة بيغيّرها المستلم"].Value);
+}
+<article class="tb-card" tabindex="0" role="button"
+         data-card-id="@c.Id" data-status="@c.Status" data-position="@c.Position.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+         data-created="@c.CreatedAt.ToString("o")" data-due-date="@(c.DueDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))"
+         data-due="@c.DueState" data-files="@c.AttachmentCount" data-audit="@(c.FromAudit ? "1" : "0")"
+         data-assignees="@string.Join(",", c.Assignees.Select(a => a.Id))" data-labels="@string.Join(",", userLabels.Select(l => l.Id))"
+         data-search="@($"{c.Title} {c.DescriptionPreview}")"
+         data-can-drag="@(c.CanDrag ? "1" : "0")" data-can-edit="@(c.CanEdit ? "1" : "0")" data-archived="@(c.IsArchived ? "1" : "0")"
+         title="@tooltip" aria-label="@c.Title">
+    @if (c.CoverAttachmentId is int cover)
+    {
+        <img class="tb-card-cover" src="@Url.Action("AttachmentDownload", "Tasks", new { id = cover })" alt="" loading="lazy" />
+    }
+    @if (c.Labels.Count > 0)
+    {
+        <div class="tb-labels">
+            @foreach (var l in c.Labels.Where(l => l.IsSystem))
+            {
+                <span class="tb-pill tl-@l.ColorKey">@l.Text</span>
+            }
+            @foreach (var l in userLabels)
+            {
+                <span class="tb-bar tl-@l.ColorKey" title="@l.Text"></span>
+            }
+        </div>
+    }
+    <div class="tb-card-title">@c.Title</div>
+
+    @if (c.BatchTotal > 1)
+    {
+        <div class="tb-progress" title="@L["{0} من {1} نفّذوا", c.BatchDone, c.BatchTotal]">
+            <span style="width:@(100 * c.BatchDone / c.BatchTotal)%"></span>
+        </div>
+    }
+
+    <div class="tb-badges">
+        @if (c.DueText is not null)
+        {
+            <span class="tb-due is-@c.DueState"><i data-lucide="@dueIcon"></i>@c.DueText</span>
+        }
+        @if (c.BatchTotal > 1)
+        {
+            <span class="tb-badge"><i data-lucide="users"></i>@L["{0} من {1} نفّذوا", c.BatchDone, c.BatchTotal]</span>
+        }
+        @if (c.ChecklistTotal > 0)
+        {
+            <span class="tb-badge" title="@L["قائمة التنفيذ"]"><i data-lucide="square-check"></i><span dir="ltr" class="inline-block">@c.ChecklistDone/@c.ChecklistTotal</span></span>
+        }
+        @if (c.HasDescription)
+        {
+            <span class="tb-badge" title="@L["فيها وصف"]"><i data-lucide="align-right"></i></span>
+        }
+        @if (c.AttachmentCount > 0)
+        {
+            <span class="tb-badge" title="@L["المرفقات"]"><i data-lucide="paperclip"></i>@c.AttachmentCount</span>
+        }
+        @if (c.CommentCount > 0)
+        {
+            <span class="tb-badge" title="@L["التعليقات"]"><i data-lucide="message-square"></i>@c.CommentCount</span>
+        }
+        <span class="tb-badge-av tb-avatars">
+            @foreach (var p in c.Assignees.Take(3))
+            {
+                <span class="tb-av" title="@p.Name">@p.Initials</span>
+            }
+            @if (c.Assignees.Count > 3)
+            {
+                <span class="tb-av tb-av-more">+@(c.Assignees.Count - 3)</span>
+            }
+        </span>
+    </div>
+
+    <button type="button" class="tb-pencil" data-action="quick-edit" aria-label="@L["تعديل سريع"]" title="@L["تعديل سريع"]"><i data-lucide="pencil"></i></button>
+</article>

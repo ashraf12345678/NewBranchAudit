@@ -1,17 +1,40 @@
 @model QualityManagerDashboardViewModel
 @using System.Globalization
 @using static BranchAudit.WebApi.Models.QmDashboardFormat
-@* 2026-09-30: branch performance table, follows ?city — refreshed without a page reload. *@
+@* 2026-09-30: branch performance table, follows ?city — refreshed without a page reload.
+   2026-10-12 (theme v2): 24px section card, Amiri heading with the orange bar, initials avatar, 96×7 score bar +
+   status pill, and a client-side segmented filter (الكل / يحتاج متابعة / ممتاز) over the rows already rendered —
+   ممتاز = ScoreRating tier Excellent (≥ 90), يحتاج متابعة = Good or High Risk (< 80); rows without an audit only
+   show under الكل. The script lives in _QualityManagerDashboard (delegated, so it survives the city swap). *@
 @{
     var card = Card; var muted = Muted; var faint = Faint; var heading = Heading; var chip = Chip;
     var target = Model.ComplianceTarget;
+
+    static string Initials(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length switch
+        {
+            0 => "؟",
+            1 => words[0][..1],
+            _ => string.Concat(words[0][..1], words[1][..1])
+        };
+    }
 }
-        <div data-qm-part="branches" class="lg:col-span-8 @card p-5 min-w-0">
+        <div data-qm-part="branches" class="lg:col-span-8 @card section-card p-5 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
                 <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-black @heading">@L["أداء الفروع"]</h3>
+                    <h3 class="section-title text-base">@L["أداء الفروع"]</h3>
                     <span class="@chip">@L["{0} فرع", Model.Branches.Count]</span>
                 </div>
+                @if (Model.Branches.Any(b => b.Row.LastScore.HasValue))
+                {
+                    <div class="seg" role="group" aria-label="@L["تصفية الفروع"]" data-branch-seg>
+                        <button type="button" class="on" data-seg="all" aria-pressed="true">@L["الكل"]</button>
+                        <button type="button" data-seg="follow" aria-pressed="false">@L["يحتاج متابعة"]</button>
+                        <button type="button" data-seg="excellent" aria-pressed="false">@L["ممتاز"]</button>
+                    </div>
+                }
                 @if (Model.Cities.Count > 1)
                 {
                     <div class="inline-flex flex-wrap p-1 rounded-xl bg-[rgb(var(--rgb-surface-2))] border border-[rgb(var(--rgb-border))]" role="group" aria-label="@L["المنطقة"]">
@@ -47,10 +70,17 @@
                             @foreach (var b in Model.Branches)
                             {
                                 var r = b.Row;
-                                <tr>
+                                var tier = r.LastScore.HasValue ? ScoreRating.Of(r.LastScore.Value, 0).Tier : (ScoreTier?)null;
+                                var seg = tier switch
+                                {
+                                    ScoreTier.Excellent => "excellent",
+                                    ScoreTier.Good or ScoreTier.HighRisk => "follow",
+                                    _ => ""
+                                };
+                                <tr data-seg-row="@seg">
                                     <td class="py-3 pe-3">
                                         <div class="flex items-center gap-2.5">
-                                            <span class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center bg-[rgb(var(--rgb-surface-2))] border border-[rgb(var(--rgb-border))] @faint"><i data-lucide="store" class="w-3.5 h-3.5"></i></span>
+                                            <span class="initials" aria-hidden="true">@Initials(r.BranchName)</span>
                                             <div class="min-w-0">
                                                 <a asp-controller="Dashboard" asp-action="Branch" asp-route-id="@r.BranchId" class="block font-bold @heading no-underline hover:underline hover:text-[rgb(var(--rgb-accent-text))]">@r.BranchName</a>
                                                 @if (!string.IsNullOrWhiteSpace(r.AreaRegion)) { <div class="text-[11px] @faint">@r.AreaRegion</div> }
@@ -61,10 +91,12 @@
                                     <td class="py-3 px-3">
                                         @if (r.LastScore.HasValue)
                                         {
-                                            var scoreVar = ScoreRating.Of(r.LastScore.Value, 0).CssVar;
-                                            <div class="flex items-center gap-2.5">
+                                            var rating = ScoreRating.Of(r.LastScore.Value, 0);
+                                            var scoreVar = rating.CssVar;
+                                            <div class="flex items-center gap-2.5" style="--st: var(@scoreVar); --st-text: var(@(scoreVar)-text); --st-bg: var(@(scoreVar)-bg)">
+                                                <div class="score-track"><span style="width:@(Math.Clamp((int)r.LastScore.Value, 0, 100))%"></span></div>
                                                 <a href="@ScoredResultLinks.For(Url, r.LastAuditId, r.LastVisitGroupId)" class="no-underline font-black text-xs w-10 @heading"><span dir="ltr" class="inline-block">@r.LastScore.Value.ToString("0", CultureInfo.InvariantCulture)%</span></a>
-                                                <div class="w-28 h-1.5 rounded-full bg-[rgb(var(--rgb-surface-3))] overflow-hidden"><div class="h-full rounded-full" style="width:@(Math.Clamp((int)r.LastScore.Value, 0, 100))%; background: rgb(var(@scoreVar))"></div></div>
+                                                <span class="st-pill">@rating.Label</span>
                                             </div>
                                         }
                                         else

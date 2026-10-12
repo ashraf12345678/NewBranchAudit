@@ -1,13 +1,13 @@
 @model EmployeeEditViewModel
 @{
     // 2026-10-09: redesigned like Employees/Create — status header, the same department → role steps
-    // (_DepartmentRolePicker), a summary of what changes, and the sign-in/password tools in their own card.
+    // (2026-10-09: _PositionPicker), a summary of what changes, and the sign-in/password tools in their own card.
     // Same POSTs and field names as before: Update (fullName, email, phoneNumber, role), SendLink,
     // SetTemporaryPassword (password).
     ViewData["Title"] = L["تعديل بيانات الموظف"].Value;
 
-    var currentMeta = EmployeeRoleInfo.Meta(Model.CurrentRole);
-    var currentGroupName = Model.DepartmentGroups.FirstOrDefault(g => g.Roles.Contains(Model.CurrentRole))?.Name;
+    // 2026-10-09 (positions plan, phase 3): the role steps are the department → position picker (_PositionPicker).
+    var currentPosition = Model.PositionName ?? L["بدون مسمى"].Value;
     var initials = string.Concat(Model.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0]));
     var currentDept = Model.DepartmentName ?? L["من غير قسم"].Value;
 
@@ -47,7 +47,7 @@
         </div>
         <div class="text-xs text-[rgb(var(--rgb-text-muted))]"><span dir="ltr" class="inline-block">@Model.Email</span></div>
         <div class="flex flex-wrap gap-1.5">
-            <span class="badge-status status-open inline-flex items-center gap-1"><i data-lucide="@currentMeta.Icon" class="w-3 h-3"></i>@L[currentMeta.Label]</span>
+            <span class="badge-status status-open inline-flex items-center gap-1"><i data-lucide="briefcase" class="w-3 h-3"></i>@currentPosition</span>
             <span class="badge-access"><i data-lucide="building-2" class="w-3 h-3"></i>@currentDept</span>
             @if (Model.ManagedBranchName is not null)
             {
@@ -100,7 +100,7 @@
         @* 1 — basic info *@
         <section class="@sectionClass">
             <header class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center gap-3">
-                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-white text-xs font-bold flex items-center justify-center">1</span>
+                <span class="w-6 h-6 rounded-full bg-[rgb(var(--rgb-accent-600))] text-[rgb(var(--rgb-on-accent))] text-xs font-bold flex items-center justify-center">1</span>
                 <div>
                     <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["البيانات الأساسية"]</h2>
                     <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["تغيير الإيميل بيغيّر بيانات تسجيل الدخول كمان."]</p>
@@ -132,7 +132,7 @@
         </section>
 
         @* 2 + 3 — department, then its roles; a read-only card when the role can't change here. *@
-        <partial name="_DepartmentRolePicker" model="new DepartmentRolePickerModel(Model.DepartmentGroups, Model.Role, 2, Model.CurrentRole, Model.RoleLockedReason, Model.DepartmentName)" />
+        <partial name="_PositionPicker" model="Model.PositionPicker" />
     </div>
 
     @* What will change + the actions. *@
@@ -140,9 +140,9 @@
         <div class="text-[11px] font-bold text-[rgb(var(--rgb-text-faint))]">@L["ملخص التعديل"]</div>
         <dl class="text-xs divide-y divide-[rgb(var(--rgb-border))] border-y border-[rgb(var(--rgb-border))]">
             <div class="py-2.5 space-y-1">
-                <dt class="text-[rgb(var(--rgb-text-muted))]">@L["الدور"]</dt>
+                <dt class="text-[rgb(var(--rgb-text-muted))]">@L["المسمى الوظيفي"]</dt>
                 <dd class="flex flex-wrap items-center gap-1.5 font-bold text-[rgb(var(--rgb-text-heading))]">
-                    <span>@L[currentMeta.Label]</span>
+                    <span>@currentPosition</span>
                     <span id="sm-role-change" class="inline-flex items-center gap-1.5 text-[rgb(var(--rgb-accent-text))]" hidden>
                         <i data-lucide="arrow-left" class="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180"></i><span id="sm-role-new"></span>
                     </span>
@@ -158,10 +158,10 @@
                 </dd>
             </div>
         </dl>
-        <p id="sm-no-role-change" class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["الدور والقسم من غير تغيير."]</p>
+        <p id="sm-no-role-change" class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["المسمى والقسم من غير تغيير."]</p>
         <p id="sm-role-change-note" class="text-[11px] text-[rgb(var(--rgb-warning-text))]" hidden>@L["بعد الحفظ الموظف هيتطلب منه يدخل تاني بالصلاحيات الجديدة."]</p>
         <div class="flex flex-col gap-2 pt-1">
-            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-white text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+            <button type="submit" class="w-full bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] disabled:opacity-60 disabled:cursor-wait text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center justify-center gap-2">
                 <i data-lucide="save" class="w-4 h-4"></i> <span data-submit-label>@L["حفظ التعديلات"]</span>
             </button>
             <a asp-controller="Employees" asp-action="Index" class="w-full text-center text-xs font-bold px-5 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-primary))] hover:bg-[rgb(var(--rgb-surface-2))] transition no-underline">@L["إلغاء"]</a>
@@ -223,18 +223,19 @@
     (function () {
         var form = document.getElementById('employee-edit-form');
         var $ = function (id) { return document.getElementById(id); };
-        var currentRole = @Json.Serialize(Model.CurrentRole);
-        var currentGroup = @Json.Serialize(currentGroupName);
+        var currentPositionId = @Json.Serialize(Model.PositionPicker.CurrentPositionId);
+        var currentDept = @Json.Serialize(Model.DepartmentName);
         var saving = @Json.Serialize(L["جاري الحفظ…"].Value);
 
-        // The picker (_DepartmentRolePicker) reports the chosen department + role; show old → new when it differs.
-        form.addEventListener('rolepicker:change', function (e) {
-            var changed = !!e.detail.role && e.detail.role !== currentRole;
+        // The picker (_PositionPicker) reports the chosen position; show old → new when it differs.
+        form.addEventListener('positionpicker:change', function (e) {
+            var p = e.detail;
+            var changed = !!p && p.id !== currentPositionId;
             $('sm-role-change').hidden = !changed;
-            $('sm-role-new').textContent = changed ? e.detail.roleLabel : '';
-            var deptChanged = changed && e.detail.groupName !== currentGroup;
+            $('sm-role-new').textContent = changed ? p.name : '';
+            var deptChanged = changed && p.deptName !== currentDept;
             $('sm-dept-change').hidden = !deptChanged;
-            $('sm-dept-new').textContent = deptChanged ? e.detail.groupName : '';
+            $('sm-dept-new').textContent = deptChanged ? p.deptName : '';
             $('sm-no-role-change').hidden = changed;
             $('sm-role-change-note').hidden = !changed;
         });

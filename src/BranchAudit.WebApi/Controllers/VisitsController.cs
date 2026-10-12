@@ -42,10 +42,13 @@ public class VisitsController : Controller
     private readonly INotificationService _notifications;
     private readonly ISender _mediator;
     private readonly IAuthorizationService _authorization;
+    private readonly IOrgScopeService _scope;
 
-    public VisitsController(IApplicationDbContext context, UserManager<ApplicationUser> userManager, IVisitRecurrenceService visitTopUp, INotificationService notifications, ISender mediator, IAuthorizationService authorization)
+    public VisitsController(IApplicationDbContext context, UserManager<ApplicationUser> userManager, IVisitRecurrenceService visitTopUp, INotificationService notifications, ISender mediator, IAuthorizationService authorization,
+        IOrgScopeService scope)
     {
         _authorization = authorization;
+        _scope = scope;
         _mediator = mediator;
         _notifications = notifications;
         _context = context;
@@ -74,7 +77,8 @@ public class VisitsController : Controller
     [Authorize(Policy = Policies.ManageVisits)]
     public async Task<IActionResult> Export([FromQuery] VisitListFilter filter)
     {
-        var csv = await VisitListQuery.BuildCsvAsync(_context, _userManager, filter, HttpContext.RequestAborted);
+        var csv = await VisitListQuery.BuildCsvAsync(_context, _userManager, filter, HttpContext.RequestAborted,
+            await _scope.ScopeAsync(User, Policies.ManageVisits)); // 2026-10-10: ManageVisits scope
         var fileName = UiText.T("الزيارات - {0}.csv", AppClock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         return File(csv, "text/csv; charset=utf-8", fileName);
     }
@@ -95,6 +99,8 @@ public class VisitsController : Controller
             .Include(v => v.Template)
             .FirstOrDefaultAsync(v => v.Id == id);
         if (visit is null)
+            return NotFound();
+        if (!await VisitInScopeAsync(visit.BranchId, visit.SupervisorId)) // 2026-10-10: ManageVisits scope
             return NotFound();
 
         var supervisor = await _userManager.FindByIdAsync(visit.SupervisorId);
@@ -199,6 +205,9 @@ public class VisitsController : Controller
     [Authorize(Policy = Policies.ManageVisits)]
     public async Task<IActionResult> Cancel(int id, CancelVisitScope scope, string? returnUrl)
     {
+        if (await _context.Visits.Where(v => v.Id == id).Select(v => new { v.BranchId, v.SupervisorId }).FirstOrDefaultAsync() is { } toCancel
+            && !await VisitInScopeAsync(toCancel.BranchId, toCancel.SupervisorId)) // 2026-10-10: ManageVisits scope
+            return NotFound();
         try
         {
             var result = await _mediator.Send(new CancelVisitCommand { VisitId = id, Scope = scope });
@@ -257,7 +266,7 @@ public class VisitsController : Controller
             foreach (var rowSupervisorId in groupRows.Select(r => r.SupervisorId).Where(id => id.Length > 0).Distinct())
             {
                 var rowSupervisor = await _userManager.FindByIdAsync(rowSupervisorId);
-                if (rowSupervisor is null || !await _userManager.IsInRoleAsync(rowSupervisor, nameof(UserRole.Supervisor)))
+                if (rowSupervisor is null || !await PermissionHolders.UserAsync(_context, _userManager, rowSupervisor, Policies.SubmitVisits))
                     return await Fail(UiText.T("المشرف المحدد غير صالح."));
             }
 
@@ -285,7 +294,7 @@ public class VisitsController : Controller
         }
 
         var supervisor = await _userManager.FindByIdAsync(supervisorId);
-        if (supervisor is null || !await _userManager.IsInRoleAsync(supervisor, nameof(UserRole.Supervisor)))
+        if (supervisor is null || !await PermissionHolders.UserAsync(_context, _userManager, supervisor, Policies.SubmitVisits))
         {
             return await Fail(UiText.T("المشرف المحدد غير صالح."));
         }
@@ -376,6 +385,8 @@ public class VisitsController : Controller
         var visit = await _context.Visits.FirstOrDefaultAsync(v => v.Id == id);
         if (visit is null)
             return NotFound();
+        if (!await VisitInScopeAsync(visit.BranchId, visit.SupervisorId)) // 2026-10-10: ManageVisits scope
+            return NotFound();
 
         // 2026-10-01: a cancelled visit stays cancelled — it can no longer be edited.
         if (visit.IsCancelled)
@@ -406,6 +417,8 @@ public class VisitsController : Controller
         var visit = await _context.Visits.FirstOrDefaultAsync(v => v.Id == id);
         if (visit is null)
             return NotFound();
+        if (!await VisitInScopeAsync(visit.BranchId, visit.SupervisorId)) // 2026-10-10: ManageVisits scope
+            return NotFound();
 
         // 2026-10-01: a cancelled visit stays cancelled — it can no longer be edited.
         if (visit.IsCancelled)
@@ -425,7 +438,7 @@ public class VisitsController : Controller
         }
 
         var supervisor = await _userManager.FindByIdAsync(supervisorId);
-        if (supervisor is null || !await _userManager.IsInRoleAsync(supervisor, nameof(UserRole.Supervisor)))
+        if (supervisor is null || !await PermissionHolders.UserAsync(_context, _userManager, supervisor, Policies.SubmitVisits))
         {
             var vm = await LoadEditViewModelAsync(visit);
             vm.ErrorMessages.Add(UiText.T("المشرف المحدد غير صالح."));
@@ -545,7 +558,7 @@ public class VisitsController : Controller
             return Forbid();
 
         // مدير الفرع، لو موجود — نفس الأسلوب المستخدم في DashboardController.BuildBranchRowsAsync
-        var branchManager = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.BranchManager)))
+        var branchManager = (await PermissionHolders.UsersAsync(_context, _userManager, Policies.ViewBranchHome))
             .FirstOrDefault(u => u.ManagedBranchId == visit.BranchId);
 
         var vm = new SupervisorVisitDetailsViewModel
@@ -586,7 +599,7 @@ public class VisitsController : Controller
             CurrentTemplateId = visit.TemplateId,
             ScheduledDate = visit.ScheduledDate,
             RecurrenceType = visit.RecurrenceType.ToString(),
-            SupervisorOptions = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.Supervisor)))
+            SupervisorOptions = (await PermissionHolders.UsersAsync(_context, _userManager, Policies.SubmitVisits))
                 .OrderBy(s => s.FullName)
                 .Select(s => new SupervisorOption { Id = s.Id, FullName = s.FullName })
                 .ToList(),
@@ -601,9 +614,18 @@ public class VisitsController : Controller
         };
     }
 
+    /// <summary>2026-10-10 (positions plan, phase 4): one visit against the caller's ManageVisits scope (the
+    /// «فروعه» branches, or a person the scope covers — own / department).</summary>
+    private async Task<bool> VisitInScopeAsync(int branchId, string supervisorId)
+    {
+        var spec = await _scope.ScopeAsync(User, Policies.ManageVisits);
+        return spec.IsAll || spec.BranchIds.Contains(branchId) || spec.UserIds.Contains(supervisorId);
+    }
+
     private async Task<VisitsIndexViewModel> LoadIndexViewModelAsync(VisitListFilter filter)
     {
-        var vm = await VisitListQuery.BuildIndexAsync(_context, _userManager, filter, HttpContext.RequestAborted);
+        var vm = await VisitListQuery.BuildIndexAsync(_context, _userManager, filter, HttpContext.RequestAborted,
+            await _scope.ScopeAsync(User, Policies.ManageVisits)); // 2026-10-10: ManageVisits scope
         await VisitListQuery.LoadOptionsAsync(vm, _context, _userManager, HttpContext.RequestAborted);
         return vm;
     }

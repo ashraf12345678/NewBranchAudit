@@ -58,7 +58,7 @@
         <input id="f-to" type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" class="@input" />
     </div>
     <div class="flex gap-2">
-        <button type="submit" class="flex-1 text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-white transition inline-flex items-center justify-center gap-1.5">
+        <button type="submit" class="flex-1 text-xs font-bold px-4 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition inline-flex items-center justify-center gap-1.5">
             <i data-lucide="filter" class="w-3.5 h-3.5"></i> @L["تصفية"]
         </button>
         @if (Model.HasFilters)

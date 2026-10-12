@@ -74,8 +74,11 @@ public class QualityManagerDashboardViewModel
     /// </summary>
     public DecisionInboxModel? DecisionInbox { get; set; }
 
-    /// <summary>Section badge: everything in «صندوق القرارات» (was: tickets waiting for approval) + overdue sent tasks.</summary>
-    public int DecisionsTotal => (DecisionInbox?.Total ?? PendingApprovalsTotal) + SentTasksOverdue;
+    /// <summary>
+    /// Section badge = everything in «صندوق القرارات» (= the sum of its tabs). 2026-10-12: overdue sent tasks are no
+    /// longer added here (the badge read 4 while the tabs summed to 1) — they show on the «المهام المرسلة» card instead.
+    /// </summary>
+    public int DecisionsTotal => DecisionInbox?.Total ?? PendingApprovalsTotal;
 
     // ---- Network performance ----
     public List<QmBranchRow> Branches { get; set; } = new();

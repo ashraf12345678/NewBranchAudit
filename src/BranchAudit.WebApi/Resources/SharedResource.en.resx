@@ -84,6 +84,9 @@
   <data name="لا" xml:space="preserve"><value>No</value></data>
   <data name="إرسال التقرير" xml:space="preserve"><value>Submit report</value></data>
   <data name="لا يمكن إرفاق صورة مع إجابة &quot;نعم&quot; — الصورة دليل على وجود مخالفة." xml:space="preserve"><value>A photo can't be attached to a "Yes" answer — the photo is evidence of a violation.</value></data>
+  <data name="مطابق" xml:space="preserve"><value>Compliant</value></data>
+  <data name="لازم صورة لو الإجابة &quot;غير مطابق&quot; (ومينفعش صورة مع &quot;مطابق&quot;)" xml:space="preserve"><value>Photo required if the answer is "Non-compliant" (no photo allowed with "Compliant")</value></data>
+  <data name="لا يمكن إرفاق صورة مع إجابة &quot;مطابق&quot; — الصورة دليل على وجود مخالفة." xml:space="preserve"><value>A photo can't be attached to a "Compliant" answer — the photo is evidence of a violation.</value></data>
   <data name="لازم تُرفق صورة مع المخالفة." xml:space="preserve"><value>A photo must be attached to the violation.</value></data>
   <data name="تقرير الزيارة" xml:space="preserve"><value>Visit report</value></data>
   <data name="تقرير زيارة {0}" xml:space="preserve"><value>Visit report — {0}</value></data>
@@ -419,6 +422,10 @@
   <data name="صورة إجبارية؟" xml:space="preserve"><value>Photo required?</value></data>
   <data name="عدّاد" xml:space="preserve"><value>Count</value></data>
   <data name="نعم/لا" xml:space="preserve"><value>Yes/No</value></data>
+  <data name="مطابق/غير مطابق" xml:space="preserve"><value>Compliant/Non-compliant</value></data>
+  <data name="يفتح مهمة لمدير الفرع لو فيه مشكلة" xml:space="preserve"><value>Opens a task for the branch manager on a problem</value></data>
+  <data name="مهمة لمدير الفرع" xml:space="preserve"><value>Task for branch manager</value></data>
+  <data name="السؤال يا يفتح تذكرة يا يفتح مهمة لمدير الفرع — مش الاتنين." xml:space="preserve"><value>A question opens either a ticket or a branch-manager task — not both.</value></data>
   <data name="1 = -{0} · -{1} / وحدة (حد أقصى -{2})" xml:space="preserve"><value>1 = -{0} · -{1} / unit (max -{2})</value></data>
   <data name="نعم - " xml:space="preserve"><value>Yes -</value></data>
   <data name="حذف السؤال؟ هيختفي من الاستبيانات الجديدة، وتقارير الزيارات القديمة هتفضل تعرضه." xml:space="preserve"><value>Delete the question? It will disappear from new checklists; old visit reports will still show it.</value></data>
@@ -2465,4 +2472,318 @@ logo</value></data>
   <data name="الجزء ده اتنفذ بالفعل." xml:space="preserve"><value>This part is already done.</value></data>
   <data name="التاريخ الجديد لازم يكون النهارده أو بعده." xml:space="preserve"><value>The new date must be today or later.</value></data>
   <data name="مفيش تغيير — اختار تاريخ أو مفتش مختلف." xml:space="preserve"><value>Nothing changed — pick a different date or inspector.</value></data>
+  <!-- 2026-10-09: positions plan, phase 0 — administration is SystemAdmin only -->
+  <data name="تواصل مع مسؤول النظام لضبط الأقسام." xml:space="preserve"><value>Contact the system administrator to set up the departments.</value></data>
+  <data name="تواصل مع مسؤول النظام لربط حسابك بفرع قبل ما تقدر تستخدم لوحة التحكم دي." xml:space="preserve"><value>Contact the system administrator to link your account to a branch before you can use this dashboard.</value></data>
+  <data name="لا يوجد فرع مرتبط بحسابك بعد — تواصل مع مسؤول النظام." xml:space="preserve"><value>No branch is linked to your account yet — contact the system administrator.</value></data>
+  <!-- 2026-10-09: positions plan, phase 2 -->
+  <data name="المسمى «{0}» مش مربوط بقسم — الموظفين عليه هيتحفظوا من غير قسم." xml:space="preserve"><value>The position “{0}” has no department — employees in it are saved without one.</value></data>
+  <!-- 2026-10-09: positions plan, phase 3 -->
+  <data name="{0} اتنقل لمسماه الجديد." xml:space="preserve"><value>{0} moved to their new position.</value></data>
+  <data name="{0} بالنسبة للي تحته" xml:space="preserve"><value>{0} for the positions under it</value></data>
+  <data name="{0} تغيير مش محفوظ" xml:space="preserve"><value>{0} unsaved change(s)</value></data>
+  <data name="{0} صلاحية" xml:space="preserve"><value>{0} permission(s)</value></data>
+  <data name="{0} مسمى" xml:space="preserve"><value>{0} position(s)</value></data>
+  <data name="أيوه، استبدل المدير الحالي" xml:space="preserve"><value>Yes, replace the current manager</value></data>
+  <data name="إخفاء المحذوفة" xml:space="preserve"><value>Hide deleted</value></data>
+  <data name="إدارة الأقسام والمسميات والصلاحيات والهيكل التنظيمي والموظفين والفروع وأنواع التذاكر. الصلاحيات دي ثابتة ليه، ومش بتتدي لأي مسمى تاني، علشان كده مش ظاهرة في الجدول." xml:space="preserve"><value>Managing departments, positions, permissions, the hierarchy, employees, branches and ticket types. These rights are fixed to them and never given to any other position, so they are not in the table.</value></data>
+  <data name="إضافة موظف للقسم" xml:space="preserve"><value>Add an employee to the department</value></data>
+  <data name="اختار المسمى اللي المدير الحالي هيتنقل له (مسمى نشط، مش مدير قسم)." xml:space="preserve"><value>Choose the position the current manager moves to (active, not a department manager).</value></data>
+  <data name="اختار المسمى الوظيفي." xml:space="preserve"><value>Choose the position.</value></data>
+  <data name="اختار المسمى…" xml:space="preserve"><value>Choose a position…</value></data>
+  <data name="اختار قسم من القائمة." xml:space="preserve"><value>Choose a department from the list.</value></data>
+  <data name="استرجاع" xml:space="preserve"><value>Restore</value></data>
+  <data name="اسم المسمى مطلوب." xml:space="preserve"><value>The position name is required.</value></data>
+  <data name="الأعلى" xml:space="preserve"><value>the top</value></data>
+  <data name="الأقسام والمسميات" xml:space="preserve"><value>Departments &amp; positions</value></data>
+  <data name="الأقسام والمسميات الوظيفية" xml:space="preserve"><value>Departments and positions</value></data>
+  <data name="الإدارة العليا" xml:space="preserve"><value>Top management</value></data>
+  <data name="الاسم بالإنجليزي" xml:space="preserve"><value>English name</value></data>
+  <data name="الاعتماد" xml:space="preserve"><value>Approval</value></data>
+  <data name="التصعيد" xml:space="preserve"><value>Escalation</value></data>
+  <data name="التغييرات المرسلة غير صالحة." xml:space="preserve"><value>The submitted changes are not valid.</value></data>
+  <data name="الرؤية" xml:space="preserve"><value>Visibility</value></data>
+  <data name="الزيارات والتدقيق" xml:space="preserve"><value>Visits &amp; audits</value></data>
+  <data name="الشركة كلها" xml:space="preserve"><value>The whole company</value></data>
+  <data name="الصلاحيات" xml:space="preserve"><value>Permissions</value></data>
+  <data name="الصلاحية" xml:space="preserve"><value>Permission</value></data>
+  <data name="الفرع المسؤول عنه (صلاحياته بنطاق «فروعه»)" xml:space="preserve"><value>Branch they are responsible for (their “Branches”-scoped permissions)</value></data>
+  <data name="الفرع ده له مدير بالفعل — غيّره من شاشة الفروع." xml:space="preserve"><value>This branch already has a manager — change it on the Branches screen.</value></data>
+  <data name="الفروع المسؤول عنها" xml:space="preserve"><value>The branches they are responsible for</value></data>
+  <data name="القسم المحدد غير صالح أو غير نشط." xml:space="preserve"><value>The selected department is invalid or inactive.</value></data>
+  <data name="القسم بتاع المسمى ده محذوف — استرجع القسم الأول." xml:space="preserve"><value>This position's department is deleted — restore the department first.</value></data>
+  <data name="القسم ده له مسمى «مدير القسم» بالفعل — مسمى واحد بس." xml:space="preserve"><value>This department already has a “department manager” position — only one is allowed.</value></data>
+  <data name="القسم ليه مدير واحد بس، فالحفظ هيشيله من المسمى." xml:space="preserve"><value>A department has one manager only, so saving moves them off the position.</value></data>
+  <data name="القسم والمسمى الوظيفي" xml:space="preserve"><value>Department and position</value></data>
+  <data name="اللي يخصه هو بس" xml:space="preserve"><value>Only their own</value></data>
+  <data name="المتأخر عند اللي تحته (زيارة فاتت، تذكرة أو مهمة متأخرة) بيوصله، ولو اتأخر هو كمان بيطلع لـ{0}." xml:space="preserve"><value>Overdue work below it (a missed visit, an overdue ticket or task) reaches it, and if it is late too it goes up to {0}.</value></data>
+  <data name="المدير الحالي مسؤول عن فرع — المسمى الجديد بتاعه لازم يكون فيه صلاحية بنطاق «فروعه»، أو غيّر مدير الفرع الأول من شاشة الفروع." xml:space="preserve"><value>The current manager is responsible for a branch — their new position needs a “Branches”-scoped permission, or change the branch manager first on the Branches screen.</value></data>
+  <data name="المدير الحالي هيتنقل لمسمى" xml:space="preserve"><value>The current manager moves to the position</value></data>
+  <data name="المدير بيتحدد لما تضيف مسمى «مدير القسم» وتعيّن عليه موظف." xml:space="preserve"><value>The manager is set when you add a “department manager” position and assign an employee to it.</value></data>
+  <data name="المدير: {0}" xml:space="preserve"><value>Manager: {0}</value></data>
+  <data name="المسمى" xml:space="preserve"><value>Position</value></data>
+  <data name="المسمى اللي «يتبعه» غير صالح أو غير نشط." xml:space="preserve"><value>The “reports to” position is invalid or inactive.</value></data>
+  <data name="المسمى المحدد" xml:space="preserve"><value>Selected position</value></data>
+  <data name="المسمى الوظيفي" xml:space="preserve"><value>Position</value></data>
+  <data name="المسمى الوظيفي المحدد غير صالح أو غير نشط." xml:space="preserve"><value>The selected position is invalid or inactive.</value></data>
+  <data name="المسمى الوظيفي في" xml:space="preserve"><value>Position in</value></data>
+  <data name="المسمى ده عليه {0} موظف نشط — انقلهم لمسمى تاني الأول." xml:space="preserve"><value>{0} active employee(s) hold this position — move them to another position first.</value></data>
+  <data name="المسمى ده عليه دلوقتي" xml:space="preserve"><value>This position is currently held by</value></data>
+  <data name="المسمى ده عليه دلوقتي {0} — علّم «أيوه، استبدل المدير الحالي» عشان تكمل." xml:space="preserve"><value>This position is currently held by {0} — tick “Yes, replace the current manager” to continue.</value></data>
+  <data name="المسمى عليه {0} موظفين — «مدير القسم» يتمسك من موظف واحد بس. انقل الباقيين الأول." xml:space="preserve"><value>{0} employees hold this position — a “department manager” position is held by one employee only. Move the others first.</value></data>
+  <data name="المسمى والقسم من غير تغيير." xml:space="preserve"><value>Position and department unchanged.</value></data>
+  <data name="المسميات الوظيفية في القسم" xml:space="preserve"><value>Positions in the department</value></data>
+  <data name="الموظف ده مدير فرع «{0}» — عيّن مدير تاني للفرع ده الأول (من شاشة الفروع) وبعدين غيّر المسمى." xml:space="preserve"><value>This employee manages the “{0}” branch — assign another manager to that branch first (Branches screen), then change the position.</value></data>
+  <data name="الموظفين" xml:space="preserve"><value>Employees</value></data>
+  <data name="النطاق:" xml:space="preserve"><value>Scope:</value></data>
+  <data name="الهيكل التنظيمي" xml:space="preserve"><value>Org hierarchy</value></data>
+  <data name="بدون مسمى" xml:space="preserve"><value>No position</value></data>
+  <data name="بيتحدد من قاعدة البيانات بس" xml:space="preserve"><value>Set in the database only</value></data>
+  <data name="بيشوف شغل المسميات اللي تحته، في حدود صلاحياته." xml:space="preserve"><value>Sees the work of the positions under it, within its permissions.</value></data>
+  <data name="تحته" xml:space="preserve"><value>Under it</value></data>
+  <data name="تحذف القسم ده؟ هيختفي من كل القوايم، والسجلات القديمة هتفضل بالاسم." xml:space="preserve"><value>Delete this department? It disappears from every list; old records keep its name.</value></data>
+  <data name="تحذف المسمى ده؟" xml:space="preserve"><value>Delete this position?</value></data>
+  <data name="تراجع" xml:space="preserve"><value>Undo</value></data>
+  <data name="تعديل الاسم" xml:space="preserve"><value>Rename</value></data>
+  <data name="تعديل المسمى" xml:space="preserve"><value>Edit position</value></data>
+  <data name="تعديل صلاحيات المسمى" xml:space="preserve"><value>Edit the position's permissions</value></data>
+  <data name="تم إضافة القسم." xml:space="preserve"><value>Department added.</value></data>
+  <data name="تم إضافة المسمى — حدد صلاحياته من صفحة الصلاحيات." xml:space="preserve"><value>Position added — set its permissions on the Permissions page.</value></data>
+  <data name="تم استرجاع القسم." xml:space="preserve"><value>Department restored.</value></data>
+  <data name="تم استرجاع المسمى." xml:space="preserve"><value>Position restored.</value></data>
+  <data name="تم تعديل «يتبع»." xml:space="preserve"><value>“Reports to” updated.</value></data>
+  <data name="تم تعديل اسم القسم." xml:space="preserve"><value>Department renamed.</value></data>
+  <data name="تم تعديل المسمى." xml:space="preserve"><value>Position updated.</value></data>
+  <data name="تم حذف القسم — تقدر تسترجعه من «عرض المحذوفة»." xml:space="preserve"><value>Department deleted — you can restore it from “Show deleted”.</value></data>
+  <data name="تم حذف المسمى — تقدر تسترجعه من «عرض المحذوفة»." xml:space="preserve"><value>Position deleted — you can restore it from “Show deleted”.</value></data>
+  <data name="تم حفظ {0} تغيير في الصلاحيات." xml:space="preserve"><value>{0} permission change(s) saved.</value></data>
+  <data name="حذف القسم" xml:space="preserve"><value>Delete department</value></data>
+  <data name="حفظ «يتبع»" xml:space="preserve"><value>Save “reports to”</value></data>
+  <data name="حفظ التغييرات" xml:space="preserve"><value>Save changes</value></data>
+  <data name="خاص" xml:space="preserve"><value>Own</value></data>
+  <data name="ده آخر موظف نشط ماسك صلاحية «شعار الشركة والعلامة المائية» — اديها لمسمى تاني الأول." xml:space="preserve"><value>This is the last active employee holding “Company logo and watermark” — give it to another position first.</value></data>
+  <data name="ده قسم الصيانة — أوامر العمل معتمدة عليه، فمش بيتحذف." xml:space="preserve"><value>This is the maintenance department — work orders depend on it, so it can't be deleted.</value></data>
+  <data name="صيانة" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="طلبات اللي تحته بتروح لأقرب حد فوقهم عنده صلاحية الاعتماد." xml:space="preserve"><value>Requests from below go to the nearest position above them that holds the approving permission.</value></data>
+  <data name="عرض المحذوفة" xml:space="preserve"><value>Show deleted</value></data>
+  <data name="على مستوى الشركة" xml:space="preserve"><value>Company-wide</value></data>
+  <data name="فروعه" xml:space="preserve"><value>Branches</value></data>
+  <data name="في القسم {0} موظف نشط — انقلهم لقسم تاني الأول." xml:space="preserve"><value>{0} active employee(s) are in this department — move them to another department first.</value></data>
+  <data name="فيه {0} تذكرة مفتوحة محوّلة للقسم ده — اقفلها أو حوّلها الأول." xml:space="preserve"><value>{0} open ticket(s) are routed to this department — close or reroute them first.</value></data>
+  <data name="فيه {0} مهمة لسه ما اتنفذتش على موظفين القسم ده." xml:space="preserve"><value>{0} pending task(s) are assigned to this department's employees.</value></data>
+  <data name="فيه مسميات نشطة بتتبع المسمى ده — غيّر «يتبع» بتاعها الأول." xml:space="preserve"><value>Active positions report to this one — change their “reports to” first.</value></data>
+  <data name="قسم جديد" xml:space="preserve"><value>New department</value></data>
+  <data name="قسمه" xml:space="preserve"><value>Dept</value></data>
+  <data name="قسمه كله" xml:space="preserve"><value>Their whole department</value></data>
+  <data name="كل قسم ليه مسميات وظيفية، وكل مسمى بيحدد صلاحيات الموظف ومين فوقه." xml:space="preserve"><value>Each department has positions; each position sets the employee's permissions and who is above them.</value></data>
+  <data name="كل مسمى وظيفي ياخد الصلاحيات اللي تختارها، وبالنطاق اللي تحدده. اضغط على أي خانة لتغيير النطاق." xml:space="preserve"><value>Each position gets the permissions you choose, with the scope you set. Click any cell to change the scope.</value></data>
+  <data name="لا يتبع حد" xml:space="preserve"><value>Reports to no one</value></data>
+  <data name="لا يتبع حد (الأعلى)" xml:space="preserve"><value>Reports to no one (top)</value></data>
+  <data name="لازم تختار المسمى الوظيفي." xml:space="preserve"><value>You must choose a position.</value></data>
+  <data name="لمسؤول النظام بس:" xml:space="preserve"><value>System administrator only:</value></data>
+  <data name="محدش ماسك الصلاحية دي" xml:space="preserve"><value>Nobody holds this permission</value></data>
+  <data name="محذوف" xml:space="preserve"><value>Deleted</value></data>
+  <data name="مدير القسم (مسمى واحد بس في القسم)" xml:space="preserve"><value>Department manager (one position per department)</value></data>
+  <data name="مدير القسم:" xml:space="preserve"><value>Department manager:</value></data>
+  <data name="مدير قسم" xml:space="preserve"><value>Dept manager</value></data>
+  <data name="مسمى «مدير القسم» لازم يكون جوه قسم." xml:space="preserve"><value>A “department manager” position must belong to a department.</value></data>
+  <data name="مسمى «مسؤول النظام» مش بيتحذف." xml:space="preserve"><value>The “System Administrator” position can't be deleted.</value></data>
+  <data name="مسمى «مسؤول النظام» مش بيتدي ولا بيتشال من هنا." xml:space="preserve"><value>The “System Administrator” position is never given or removed here.</value></data>
+  <data name="مسمى «مسؤول النظام» مش بيتعدل من هنا." xml:space="preserve"><value>The “System Administrator” position isn't edited here.</value></data>
+  <data name="مسمى جديد" xml:space="preserve"><value>New position</value></data>
+  <data name="مسمى واحد بس هو «مدير القسم». الصلاحيات بتتحدد من صفحة الصلاحيات." xml:space="preserve"><value>Only one position is the “department manager”. Permissions are set on the Permissions page.</value></data>
+  <data name="مسميات القسم لازم تكون تحت «{0}» (مدير القسم) في الهيكل." xml:space="preserve"><value>The department's positions must be under “{0}” (the department manager) in the hierarchy.</value></data>
+  <data name="مسميات زي الرئيس التنفيذي ومسؤول النظام — مالهاش قسم." xml:space="preserve"><value>Positions like the CEO and the system administrator — they have no department.</value></data>
+  <data name="مسميات من غير قسم" xml:space="preserve"><value>Positions without a department</value></data>
+  <data name="مش ممكن تغيّر المسمى الوظيفي بتاعك إنت." xml:space="preserve"><value>You can't change your own position.</value></data>
+  <data name="مصفوفة الصلاحيات" xml:space="preserve"><value>Permission matrix</value></data>
+  <data name="مفيش حد على المسمى" xml:space="preserve"><value>Nobody holds this position</value></data>
+  <data name="مفيش صلاحية" xml:space="preserve"><value>No permission</value></data>
+  <data name="مفيش مسميات تحته." xml:space="preserve"><value>No positions under it.</value></data>
+  <data name="مفيش مسميات في القسم ده لسه." xml:space="preserve"><value>No positions in this department yet.</value></data>
+  <data name="مفيش مسميات لسه — ضيفها من شاشة الأقسام والمسميات." xml:space="preserve"><value>No positions yet — add them on the Departments &amp; positions screen.</value></data>
+  <data name="مفيش مسميات نشطة في القسم ده — ضيفها من شاشة الأقسام والمسميات." xml:space="preserve"><value>No active positions in this department — add them on the Departments &amp; positions screen.</value></data>
+  <data name="مفيش موظفين في القسم ده." xml:space="preserve"><value>No employees in this department.</value></data>
+  <data name="من غير فرع دلوقتي" xml:space="preserve"><value>No branch for now</value></data>
+  <data name="موظفو القسم" xml:space="preserve"><value>Department employees</value></data>
+  <data name="مين فوق مين. اللي فوق بيشوف شغل اللي تحته، والمتأخر بيتصعّد له، وطلباتهم بتروح له للاعتماد. الحسابات نفسها بيديرها مسؤول النظام بس." xml:space="preserve"><value>Who is above whom. Those above see the work of those below, overdue items escalate to them, and requests go to them for approval. The accounts themselves are managed by the system administrator only.</value></data>
+  <data name="مينفعش المسمى يتبع نفسه أو حد تحته في الهيكل." xml:space="preserve"><value>A position can't report to itself or to one of the positions under it.</value></data>
+  <data name="هيقدر يعمل" xml:space="preserve"><value>Will be able to</value></data>
+  <data name="يتبع" xml:space="preserve"><value>Reports to</value></data>
+  <data name="يتبع:" xml:space="preserve"><value>Reports to:</value></data>
+  <data name="يتبع: {0}" xml:space="preserve"><value>Reports to: {0}</value></data>
+  <data name="الهيكل بيحدد مين يشوف شغل اللي تحته (جوه نطاقه بس)، ومين يوصله التصعيد والاعتماد — أقرب مسؤول فوق نطاقه بيغطي الفرع أو القسم. وما بيديش أي حد إدارة حسابات الموظفين — ده لمسؤول النظام بس." xml:space="preserve"><value>The hierarchy decides who sees the work of the people below them (inside their own scope only) and who receives escalations and approvals — the nearest manager above whose scope covers the branch or department. It never gives anyone employee-account management — that stays with the system administrator.</value></data>
+  <data name="الفروع المسؤول عنها (صلاحياته بنطاق «فروعه»)" xml:space="preserve"><value>Branches they are responsible for (their «Their branches» permissions)</value></data>
+  <data name="مدير الفرع نفسه بيتعيّن من شاشة الفروع، وفرعه بيتحسب ضمن «فروعه» تلقائيًا." xml:space="preserve"><value>The branch manager is assigned on the Branches screen; their branch counts as one of «Their branches» automatically.</value></data>
+  <data name="التذكرة اتحلت بالفعل — حلّها: {0}. مفيش إجراء مطلوب منك." xml:space="preserve"><value>This ticket was already resolved by {0}. No action is needed from you.</value></data>
+  <data name="محدش مسؤول عن الفرع ده يقدر يأكد الاستلام. تم تنبيه المسؤول الأعلى لتعيين مسؤول." xml:space="preserve"><value>Nobody responsible for this branch can confirm receipt. The manager above has been notified to assign someone.</value></data>
+  <data name="تم اتخاذ القرار بالفعل — أكّد الاستلام: {0}. مفيش إجراء مطلوب منك." xml:space="preserve"><value>Already decided — receipt confirmed by {0}. No action is needed from you.</value></data>
+  <data name="تم اتخاذ القرار بالفعل — رفض الاستلام: {0}. مفيش إجراء مطلوب منك." xml:space="preserve"><value>Already decided — receipt rejected by {0}. No action is needed from you.</value></data>
+  <data name="منظومة التشغيل لقطاع الأغذية والضيافة" xml:space="preserve"><value>The operations platform for food &amp; hospitality</value></data>
+  <data name="الوضع الداكن" xml:space="preserve"><value>Dark mode</value></data>
+  <data name="الوضع الفاتح" xml:space="preserve"><value>Light mode</value></data>
+  <data name="مدير الجودة" xml:space="preserve"><value>Quality Manager</value></data>
+  <data name="تصفية الفروع" xml:space="preserve"><value>Filter branches</value></data>
+  <data name="{0} تذاكر عالية الخطورة" xml:space="preserve"><value>{0} high-severity tickets</value></data>
+  <data name="راجعها الآن" xml:space="preserve"><value>Review now</value></data>
+  <data name="تشغيل/إيقاف" xml:space="preserve"><value>On/off</value></data>
+  <data name="بنطاق" xml:space="preserve"><value>Scoped</value></data>
+  <data name="صلاحية يا عنده يا مش عنده:" xml:space="preserve"><value>Either has it or doesn't:</value></data>
+  <data name="يشوف قد إيه:" xml:space="preserve"><value>How far it reaches:</value></data>
+  <data name="عنده" xml:space="preserve"><value>Has it</value></data>
+  <data name="مش عنده" xml:space="preserve"><value>Doesn't have it</value></data>
+  <data name="مفتاح — يا شغّال يا مقفول" xml:space="preserve"><value>Switch — either on or off</value></data>
+  <data name="صفحة شخصية — مالهاش نطاق" xml:space="preserve"><value>Personal page — no scope</value></data>
+  <data name="القوالب واحدة للشركة كلها — مالهاش نطاق" xml:space="preserve"><value>Templates are company-wide — no scope</value></data>
+  <data name="مالية الشركة — مالهاش نطاق" xml:space="preserve"><value>Company finances — no scope</value></data>
+  <data name="النطاق = أنهي زيارات يقدر يفتحها ويملأها" xml:space="preserve"><value>Scope = which visits they can open and fill in</value></data>
+  <data name="النطاق = أنهي تقارير زيارات يشوفها" xml:space="preserve"><value>Scope = which visit reports they see</value></data>
+  <data name="النطاق = يجدول زيارات لأنهي فروع" xml:space="preserve"><value>Scope = which branches they schedule visits for</value></data>
+  <data name="النطاق = أنهي تذاكر يشوفها" xml:space="preserve"><value>Scope = which tickets they see</value></data>
+  <data name="النطاق = يفتح تذاكر لأنهي فروع" xml:space="preserve"><value>Scope = which branches they open tickets for</value></data>
+  <data name="النطاق = أنهي تذاكر يقدر يحلها" xml:space="preserve"><value>Scope = which tickets they can resolve</value></data>
+  <data name="النطاق = يعتمد تذاكر أنهي فروع" xml:space="preserve"><value>Scope = which branches' tickets they approve</value></data>
+  <data name="النطاق = صيانة أنهي فروع يشوفها" xml:space="preserve"><value>Scope = which branches' maintenance they see</value></data>
+  <data name="النطاق = مصروفات أنهي فروع يعتمدها" xml:space="preserve"><value>Scope = which branches' maintenance spend they approve</value></data>
+  <data name="النطاق = يأكد استلام الصيانة في أنهي فروع" xml:space="preserve"><value>Scope = which branches they confirm maintenance work for</value></data>
+  <data name="النطاق = أنهي فروع تظهر في اللوحة" xml:space="preserve"><value>Scope = which branches appear on the dashboard</value></data>
+  <data name="النطاق = أنهي فروع تظهر في لوحته (عادةً «فروعه»)" xml:space="preserve"><value>Scope = which branches appear on their home (usually “Their branches”)</value></data>
+  <!-- 2026-10-12: Trello board («المهام») -->
+  <data name="Enter للحفظ" xml:space="preserve"><value>Enter to save</value></data>
+  <data name="{0} امتحان" xml:space="preserve"><value>{0} exams</value></data>
+  <data name="{0} تذاكر" xml:space="preserve"><value>{0} tickets</value></data>
+  <data name="{0} ك.ب" xml:space="preserve"><value>{0} KB</value></data>
+  <data name="{0} م.ب" xml:space="preserve"><value>{0} MB</value></data>
+  <data name="{0} من {1} نفّذوا" xml:space="preserve"><value>{0} of {1} done</value></data>
+  <data name="«{0}»: أكبر من 10 م.ب." xml:space="preserve"><value>“{0}”: larger than 10 MB.</value></data>
+  <data name="«{0}»: الملف فاضي." xml:space="preserve"><value>“{0}”: the file is empty.</value></data>
+  <data name="«{0}»: محتوى الملف مش مطابق لنوعه." xml:space="preserve"><value>“{0}”: the file content doesn't match its type.</value></data>
+  <data name="«{0}»: نوع الملف مش مسموح (صور، PDF، Word، Excel بس)." xml:space="preserve"><value>“{0}”: file type not allowed (images, PDF, Word, Excel only).</value></data>
+  <data name="أرسلتها" xml:space="preserve"><value>Sent by me</value></data>
+  <data name="أرسلها {0}" xml:space="preserve"><value>Sent by {0}</value></data>
+  <data name="أرشفة المهمة؟" xml:space="preserve"><value>Archive this task?</value></data>
+  <data name="أرشفة كل المنجز" xml:space="preserve"><value>Archive all done</value></data>
+  <data name="أرشفة كل المنجز؟" xml:space="preserve"><value>Archive all done tasks?</value></data>
+  <data name="أضف وصف تفصيلي…" xml:space="preserve"><value>Add a more detailed description…</value></data>
+  <data name="أقصى عدد {0} ملفات في المرة." xml:space="preserve"><value>At most {0} files at a time.</value></data>
+  <data name="أنا" xml:space="preserve"><value>me</value></data>
+  <data name="أيوه" xml:space="preserve"><value>Yes</value></data>
+  <data name="إخفاء المنجز" xml:space="preserve"><value>Hide checked items</value></data>
+  <data name="إزالة الموعد" xml:space="preserve"><value>Remove due date</value></data>
+  <data name="إضافة بند" xml:space="preserve"><value>Add an item</value></data>
+  <data name="إضافة للمهمة" xml:space="preserve"><value>Add to card</value></data>
+  <data name="إضافة مهمة" xml:space="preserve"><value>Add a task</value></data>
+  <data name="إنت شايف المهمة دي للمتابعة بس — التعليقات للمشاركين فيها." xml:space="preserve"><value>You can view this task for follow-up only — comments are for its participants.</value></data>
+  <data name="إنشاء" xml:space="preserve"><value>Create</value></data>
+  <data name="ابحث في المهام" xml:space="preserve"><value>Search tasks</value></data>
+  <data name="اتأرشفت المهمة." xml:space="preserve"><value>Task archived.</value></data>
+  <data name="اترجعت المهمة." xml:space="preserve"><value>Task restored.</value></data>
+  <data name="اتضافت المهمة." xml:space="preserve"><value>Task added.</value></data>
+  <data name="اتعملت نسخة في «جديدة»." xml:space="preserve"><value>A copy was added to “New”.</value></data>
+  <data name="اجعلها غلاف" xml:space="preserve"><value>Make cover</value></data>
+  <data name="اختار ملف الأول." xml:space="preserve"><value>Choose a file first.</value></data>
+  <data name="اسم الوسم" xml:space="preserve"><value>Label name</value></data>
+  <data name="اسم الوسم طويل جدًا (الحد الأقصى 40 حرف)." xml:space="preserve"><value>The label name is too long (max 40 characters).</value></data>
+  <data name="اكتب اسم الوسم." xml:space="preserve"><value>Type the label name.</value></data>
+  <data name="اكتب البند الأول." xml:space="preserve"><value>Type the item first.</value></data>
+  <data name="اكتب تعليق…" xml:space="preserve"><value>Write a comment…</value></data>
+  <data name="الأرشفة لمنشئ المهمة بس." xml:space="preserve"><value>Only the task's creator can archive it.</value></data>
+  <data name="الأسبوع ده" xml:space="preserve"><value>This week</value></data>
+  <data name="الأعضاء" xml:space="preserve"><value>Members</value></data>
+  <data name="البند طويل جدًا (الحد الأقصى 300 حرف)." xml:space="preserve"><value>The item is too long (max 300 characters).</value></data>
+  <data name="البند مش موجود." xml:space="preserve"><value>The item doesn't exist.</value></data>
+  <data name="التعديل ده لمنشئ المهمة بس." xml:space="preserve"><value>Only the task's creator can change this.</value></data>
+  <data name="الحالة بيغيّرها المستلم" xml:space="preserve"><value>Only the assignee changes the status</value></data>
+  <data name="الحالة بيغيّرها المستلم بس." xml:space="preserve"><value>Only the assignee can change the status.</value></data>
+  <data name="الحقل ده مش متاح للتعديل." xml:space="preserve"><value>This field can't be edited.</value></data>
+  <data name="الشخص ده مش في المهمة." xml:space="preserve"><value>This person isn't on the task.</value></data>
+  <data name="الصور بتتفتح في العارض، والملفات بتتحمّل. مسموح: صور، PDF، Word، Excel — لحد 10 م.ب للملف." xml:space="preserve"><value>Images open in the viewer, files download. Allowed: images, PDF, Word, Excel — up to 10 MB each.</value></data>
+  <data name="العمود" xml:space="preserve"><value>List</value></data>
+  <data name="الغلاف" xml:space="preserve"><value>Cover</value></data>
+  <data name="الغلاف لازم يكون صورة من مرفقات المهمة." xml:space="preserve"><value>The cover must be an image from the task's attachments.</value></data>
+  <data name="اللوحة" xml:space="preserve"><value>Board</value></data>
+  <data name="المؤرشفة" xml:space="preserve"><value>Archived</value></data>
+  <data name="المؤرشفة — للعرض بس" xml:space="preserve"><value>Archived — view only</value></data>
+  <data name="المرفق مش موجود." xml:space="preserve"><value>The attachment doesn't exist.</value></data>
+  <data name="المرفقات" xml:space="preserve"><value>Attachments</value></data>
+  <data name="المسؤول بيتغير في مهمة لشخص واحد بس." xml:space="preserve"><value>The assignee can only be changed on a single-person task.</value></data>
+  <data name="المسؤولين" xml:space="preserve"><value>Members</value></data>
+  <data name="المهمة دي مؤرشفة — للعرض بس." xml:space="preserve"><value>This task is archived — view only.</value></data>
+  <data name="المهمة مؤرشفة." xml:space="preserve"><value>The task is archived.</value></data>
+  <data name="المهمة مش موجودة." xml:space="preserve"><value>The task doesn't exist.</value></data>
+  <data name="النشاط والتعليقات" xml:space="preserve"><value>Activity and comments</value></data>
+  <data name="الوسم" xml:space="preserve"><value>Label</value></data>
+  <data name="الوسوم" xml:space="preserve"><value>Labels</value></data>
+  <data name="بس مدير القسم يقدر يبعت مهام لغيره." xml:space="preserve"><value>Only a department manager can send tasks to others.</value></data>
+  <data name="بند جديد… (Enter للإضافة)" xml:space="preserve"><value>New item… (Enter to add)</value></data>
+  <data name="تاريخ غير صحيح." xml:space="preserve"><value>Invalid date.</value></data>
+  <data name="تحميل" xml:space="preserve"><value>Download</value></data>
+  <data name="تذاكر وزيارات وامتحانات" xml:space="preserve"><value>Tickets, visits and exams</value></data>
+  <data name="ترتيب حسب" xml:space="preserve"><value>Sort by</value></data>
+  <data name="تصفية القائمة" xml:space="preserve"><value>Filter the list</value></data>
+  <data name="تعديل سريع" xml:space="preserve"><value>Quick edit</value></data>
+  <data name="تغيير الغلاف" xml:space="preserve"><value>Change cover</value></data>
+  <data name="تغيير المسؤول" xml:space="preserve"><value>Change assignee</value></data>
+  <data name="تغيير الموعد" xml:space="preserve"><value>Change due date</value></data>
+  <data name="تغيير الوسوم" xml:space="preserve"><value>Change labels</value></data>
+  <data name="تلقائي (أول صورة)" xml:space="preserve"><value>Automatic (first image)</value></data>
+  <data name="جاري التحميل…" xml:space="preserve"><value>Loading…</value></data>
+  <data name="جاري الرفع…" xml:space="preserve"><value>Uploading…</value></data>
+  <data name="حذف كل البنود؟" xml:space="preserve"><value>Delete all items?</value></data>
+  <data name="حصل خطأ، جرّب تاني." xml:space="preserve"><value>Something went wrong, please try again.</value></data>
+  <data name="خيارات العمود" xml:space="preserve"><value>List actions</value></data>
+  <data name="رجوع للمهام المفتوحة" xml:space="preserve"><value>Back to open tasks</value></data>
+  <data name="شيل الملف" xml:space="preserve"><value>Remove file</value></data>
+  <data name="شيل الملف؟" xml:space="preserve"><value>Remove this file?</value></data>
+  <data name="صورة" xml:space="preserve"><value>Image</value></data>
+  <data name="عاجل" xml:space="preserve"><value>Urgent</value></data>
+  <data name="عرض القائمة" xml:space="preserve"><value>Show the list</value></data>
+  <data name="عمود غير معروف." xml:space="preserve"><value>Unknown list.</value></data>
+  <data name="عندك كمان:" xml:space="preserve"><value>You also have:</value></data>
+  <data name="عنوان المهمة…" xml:space="preserve"><value>Task title…</value></data>
+  <data name="عيّن لـ" xml:space="preserve"><value>Assign to</value></data>
+  <data name="غلاف" xml:space="preserve"><value>Cover</value></data>
+  <data name="غلاف المهمة" xml:space="preserve"><value>Task cover</value></data>
+  <data name="فتح المهمة" xml:space="preserve"><value>Open task</value></data>
+  <data name="في عمود" xml:space="preserve"><value>In list</value></data>
+  <data name="فيها مرفقات" xml:space="preserve"><value>Has attachments</value></data>
+  <data name="فيها وصف" xml:space="preserve"><value>Has a description</value></data>
+  <data name="قائمة التنفيذ" xml:space="preserve"><value>Checklist</value></data>
+  <data name="قائمة تنفيذ" xml:space="preserve"><value>Checklist</value></data>
+  <data name="كل الفريق" xml:space="preserve"><value>Whole team</value></data>
+  <data name="للفريق كله" xml:space="preserve"><value>Whole team</value></data>
+  <data name="للمتابعة بس." xml:space="preserve"><value>View only.</value></data>
+  <data name="لوحة" xml:space="preserve"><value>Board</value></data>
+  <data name="لوحة مفضلة" xml:space="preserve"><value>Favourite board</value></data>
+  <data name="لوحة:" xml:space="preserve"><value>Board:</value></data>
+  <data name="مؤرشفة" xml:space="preserve"><value>Archived</value></data>
+  <data name="مرفق" xml:space="preserve"><value>Attachment</value></data>
+  <data name="مسح التصفية" xml:space="preserve"><value>Clear filters</value></data>
+  <data name="مش عاجلة" xml:space="preserve"><value>Not urgent</value></data>
+  <data name="مش مسموحلك تشيل المرفق ده." xml:space="preserve"><value>You're not allowed to remove this attachment.</value></data>
+  <data name="مش مسموحلك تضيف مرفقات للمهمة دي." xml:space="preserve"><value>You're not allowed to add attachments to this task.</value></data>
+  <data name="مش مسموحلك تعدّل البند ده." xml:space="preserve"><value>You're not allowed to edit this item.</value></data>
+  <data name="مش مسموحلك تعدّل المهمة دي." xml:space="preserve"><value>You're not allowed to edit this task.</value></data>
+  <data name="مش مسموحلك تنسخ المهمة دي." xml:space="preserve"><value>You're not allowed to copy this task.</value></data>
+  <data name="مفيش صور في مرفقات المهمة لسه." xml:space="preserve"><value>No images in the task's attachments yet.</value></data>
+  <data name="مفيش مرفقات لسه." xml:space="preserve"><value>No attachments yet.</value></data>
+  <data name="مفيش مهام هنا — اسحب مهمة أو أضف واحدة" xml:space="preserve"><value>No tasks here — drag one in or add one</value></data>
+  <data name="مفيش وصف." xml:space="preserve"><value>No description.</value></data>
+  <data name="ملف" xml:space="preserve"><value>File</value></data>
+  <data name="من تدقيق" xml:space="preserve"><value>From audit</value></data>
+  <data name="من تدقيق {0}" xml:space="preserve"><value>From audit {0}</value></data>
+  <data name="مهام فرع {0}" xml:space="preserve"><value>{0} branch tasks</value></data>
+  <data name="موعد" xml:space="preserve"><value>Due</value></data>
+  <data name="مينفعش تضيف مهمة منفذة لحد تاني." xml:space="preserve"><value>You can't add a done task for someone else.</value></data>
+  <data name="نقل المهمة" xml:space="preserve"><value>Move task</value></data>
+  <data name="وسم" xml:space="preserve"><value>Label</value></data>
+  <data name="وسم جديد" xml:space="preserve"><value>New label</value></data>
+  <data name="يدوي" xml:space="preserve"><value>Manual</value></data>
+  <data name="مهمة شخصية" xml:space="preserve"><value>Personal task</value></data>
+  <data name="تقدر تختار أكتر من حد — كل واحد بياخد نسخة ينفذها بنفسه." xml:space="preserve"><value>You can pick more than one person — each gets their own copy to do.</value></data>
+  <data name="اختار شخص واحد على الأقل." xml:space="preserve"><value>Pick at least one person.</value></data>
+  <data name="اتبعتت لـ {0} شخص." xml:space="preserve"><value>Sent to {0} people.</value></data>
+  <data name="الموظفين المسؤولين" xml:space="preserve"><value>Assignees</value></data>
+  <data name="موظف أو أكتر من قسمك" xml:space="preserve"><value>One or more people from your department</value></data>
+  <data name="المسؤولين بيتغيروا في مهمة «شخص» بس — مش مهمة فريق أو فروع." xml:space="preserve"><value>Assignees can only be changed on a “person” task — not a team or branch task.</value></data>
 </root>

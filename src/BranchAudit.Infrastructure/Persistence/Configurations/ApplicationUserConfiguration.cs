@@ -32,5 +32,11 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
             .WithMany()
             .HasForeignKey(u => u.ManagedDepartmentId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // 2026-10-09: the employee's position (same no-navigation pattern).
+        builder.HasOne<Position>()
+            .WithMany()
+            .HasForeignKey(u => u.PositionId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

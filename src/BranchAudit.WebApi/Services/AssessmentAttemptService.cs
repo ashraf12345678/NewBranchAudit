@@ -1,3 +1,4 @@
+using BranchAudit.WebApi.Authorization;
 using System.Globalization;
 using BranchAudit.Application.Assessments;
 using BranchAudit.Application.Common.Interfaces;
@@ -49,10 +50,11 @@ public class AssessmentAttemptService : IAssessmentAttemptService
     private readonly IAssessmentAssignmentService _assignments;
     private readonly IAssessmentOutcomeService _outcomes;
     private readonly ILogger<AssessmentAttemptService> _logger;
+    private readonly IPermissionService _permissions;
 
     public AssessmentAttemptService(IApplicationDbContext context, UserManager<ApplicationUser> userManager,
         INotificationService notifications, IAssessmentAssignmentService assignments, IAssessmentOutcomeService outcomes,
-        ILogger<AssessmentAttemptService> logger)
+        ILogger<AssessmentAttemptService> logger, IPermissionService permissions)
     {
         _context = context;
         _userManager = userManager;
@@ -60,6 +62,7 @@ public class AssessmentAttemptService : IAssessmentAttemptService
         _assignments = assignments;
         _outcomes = outcomes;
         _logger = logger;
+        _permissions = permissions;
     }
 
     // ------------------------------------------------------------------ start
@@ -360,7 +363,9 @@ public class AssessmentAttemptService : IAssessmentAttemptService
             var who = branch is null ? taker?.FullName : $"{taker?.FullName} ({branch})";
             var message = $"{who} سلّم امتحان «{assignment.Assessment.Name}» — محتاج تصحيح يدوي ({manualParts.ToString(CultureInfo.InvariantCulture)} أجزاء مكتوبة)";
 
-            var recipients = (await _userManager.GetUsersInRoleAsync(nameof(UserRole.QualityManager)))
+            // 2026-10-09 (positions plan, phase 2): the holders of ManageAssessments (who grade) — was the QM role.
+            // NOTE: seeded, this adds «مدير التشغيل» (who can grade today too) to the recipients.
+            var recipients = (await _permissions.UsersHoldingAsync(Policies.ManageAssessments, ct))
                 .Where(u => u.IsActive).Select(u => u.Id)
                 .Append(assignment.AssignedByUserId)
                 .Distinct()

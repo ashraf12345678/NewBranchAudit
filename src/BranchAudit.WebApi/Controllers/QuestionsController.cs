@@ -88,7 +88,7 @@ public class QuestionsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateQuestion(
         int templateId, int categoryId, string text, string? textEn, decimal weight,
-        bool requiresPhotoOnNegative, bool isTicketTrigger, int? defaultTicketTypeId,
+        bool requiresPhotoOnNegative, bool isTicketTrigger, int? defaultTicketTypeId, bool isTaskTrigger,
         bool isCountQuestion, decimal? pointsPerUnit, decimal? maxDeduction,
         SeverityLevel? defaultSeverity)
     {
@@ -97,6 +97,12 @@ public class QuestionsController : Controller
         if (string.IsNullOrWhiteSpace(text))
         {
             vm.ErrorMessages.Add(UiText.T("نص السؤال مطلوب."));
+            return View(nameof(Index), vm);
+        }
+
+        if (isTicketTrigger && isTaskTrigger)
+        {
+            vm.ErrorMessages.Add(UiText.T("السؤال يا يفتح تذكرة يا يفتح مهمة لمدير الفرع — مش الاتنين."));
             return View(nameof(Index), vm);
         }
 
@@ -148,6 +154,7 @@ public class QuestionsController : Controller
             Order = order,
             RequiresPhotoOnNegative = requiresPhotoOnNegative,
             IsTicketTrigger = isTicketTrigger,
+            IsTaskTrigger = isTaskTrigger && !isTicketTrigger,
             DefaultTicketTypeId = isTicketTrigger ? defaultTicketTypeId : null,
             DefaultSeverity = defaultSeverity, // مستقل عن isTicketTrigger — خطورة السؤال نفسه، بتتحفظ دايمًا
             QuestionType = questionType,
@@ -181,7 +188,7 @@ public class QuestionsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateQuestion(
         int questionId, int categoryId, string text, string? textEn, decimal weight,
-        bool requiresPhotoOnNegative, bool isTicketTrigger, int? defaultTicketTypeId,
+        bool requiresPhotoOnNegative, bool isTicketTrigger, int? defaultTicketTypeId, bool isTaskTrigger,
         bool isCountQuestion, decimal? pointsPerUnit, decimal? maxDeduction,
         SeverityLevel? defaultSeverity)
     {
@@ -196,6 +203,13 @@ public class QuestionsController : Controller
         {
             var vm = await LoadQuestionEditViewModelAsync(question);
             vm.ErrorMessages.Add(UiText.T("نص السؤال مطلوب."));
+            return View(nameof(EditQuestion), vm);
+        }
+
+        if (isTicketTrigger && isTaskTrigger)
+        {
+            var vm = await LoadQuestionEditViewModelAsync(question);
+            vm.ErrorMessages.Add(UiText.T("السؤال يا يفتح تذكرة يا يفتح مهمة لمدير الفرع — مش الاتنين."));
             return View(nameof(EditQuestion), vm);
         }
 
@@ -264,6 +278,7 @@ public class QuestionsController : Controller
         question.Weight = weight <= 0 ? 1 : weight;
         question.RequiresPhotoOnNegative = requiresPhotoOnNegative;
         question.IsTicketTrigger = isTicketTrigger;
+        question.IsTaskTrigger = isTaskTrigger && !isTicketTrigger;
         question.DefaultTicketTypeId = isTicketTrigger ? defaultTicketTypeId : null;
         question.DefaultSeverity = defaultSeverity; // مستقل عن isTicketTrigger — بيتحفظ دايمًا
         question.QuestionType = questionType;
@@ -501,6 +516,7 @@ public class QuestionsController : Controller
             PointsPerUnit = source.PointsPerUnit,
             MaxDeduction = source.MaxDeduction,
             IsTicketTrigger = source.IsTicketTrigger,
+            IsTaskTrigger = source.IsTaskTrigger,
             DefaultTicketTypeId = source.DefaultTicketTypeId,
             DefaultSeverity = source.DefaultSeverity,
             RequiresPhotoOnNegative = source.RequiresPhotoOnNegative,
@@ -550,6 +566,7 @@ public class QuestionsController : Controller
             Weight = question.Weight,
             RequiresPhotoOnNegative = question.RequiresPhotoOnNegative,
             IsTicketTrigger = question.IsTicketTrigger,
+            IsTaskTrigger = question.IsTaskTrigger,
             DefaultTicketTypeId = question.DefaultTicketTypeId,
             IsCountQuestion = question.QuestionType == QuestionType.Count,
             PointsPerUnit = question.PointsPerUnit,
@@ -587,6 +604,7 @@ public class QuestionsController : Controller
                     TextEn = q.TextEn,
                     Weight = q.Weight,
                     IsTicketTrigger = q.IsTicketTrigger,
+                    IsTaskTrigger = q.IsTaskTrigger,
                     TicketTypeName = q.DefaultTicketType != null ? (UiLanguage.IsEnglish && q.DefaultTicketType.NameEn != null ? q.DefaultTicketType.NameEn : q.DefaultTicketType.Name) : null,
                     RequiresPhotoOnNegative = q.RequiresPhotoOnNegative,
                     DefaultSeverity = q.DefaultSeverity,
