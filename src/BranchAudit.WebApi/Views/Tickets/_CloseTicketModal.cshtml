@@ -20,6 +20,8 @@
         <form id="resolve-ticket-form" asp-controller="Tickets" asp-action="Resolve" method="post" enctype="multipart/form-data" class="space-y-4">
             @Html.AntiForgeryToken()
             <input type="hidden" id="resolve-ticket-id-input" name="ticketId" value="" />
+            @* 2026-10-13: back to the same (filtered) page after the POST — tickets-index.js refreshes it from the current URL. *@
+            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" class="js-return-url" />
 
             <div>
                 <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["وصف طريقة الحل"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>

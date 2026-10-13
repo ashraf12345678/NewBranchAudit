@@ -107,7 +107,7 @@ public class AssessmentReportBuilder : IAssessmentReportBuilder
             ?? string.Empty;
 
         // Company: the admin-uploaded logo / saved name first (CompanySettings), then appsettings «Company».
-        vm.CompanyName = await _company.GetCompanyNameAsync(ct) ?? NullIfBlank(_companyOptions.Name);
+        vm.CompanyName = await CompanyOptions.ResolveNameAsync(_company, _companyOptions, ct);
         vm.CompanyLogoUrl = (await _company.GetLogoAsync(includeContent: false, ct))?.Url ?? ExistingWebFile(_companyOptions.LogoPath);
         // Watermark image: the admin's report watermark (Admin hub «علامة مائية للتقارير») when set, else the logo.
         vm.WatermarkImageUrl = ExistingWebFile(await _company.GetWatermarkUrlAsync(ct)) ?? vm.CompanyLogoUrl;

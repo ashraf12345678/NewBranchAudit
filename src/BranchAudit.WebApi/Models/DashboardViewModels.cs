@@ -8,49 +8,6 @@ namespace BranchAudit.WebApi.Models;
 // Branches/Audits/Tickets), so it stays its own small controller rather than being forced into
 // one of the resource controllers below. ----
 
-public class DashboardViewModel
-{
-    public List<BranchRow> Rows { get; set; } = new();
-
-    public int TotalBranches { get; set; }
-    public int OpenTicketsCount { get; set; }
-    public int HighSeverityOpenTicketsCount { get; set; }
-    public decimal? AverageScore { get; set; }
-
-    /// <summary>
-    /// Company-wide open tickets grouped by TicketType, highest count first (2026-09-16) — feeds
-    /// the QualityManager-only donut on the Home page (Dashboard/Index), the same shape/rule
-    /// (folds anything past the top 7 into "أخرى") as BranchHomeViewModel.CategoryBreakdown, just
-    /// without the branch filter.
-    /// </summary>
-    public List<CategoryCount> CategoryBreakdown { get; set; } = new();
-
-    /// <summary>
-    /// Company-wide open tickets grouped by Branch.City ("غير محدد" for branches with no city set),
-    /// highest count first (2026-09-16) — feeds the OperationsManager/MaintenanceManager-only
-    /// "بالمنطقة" ranking on the Home page. Closest real equivalent to the reference design's
-    /// "issues by region" view; there is no separate Area/Region entity in this app today.
-    /// </summary>
-    public List<CategoryCount> RegionBreakdown { get; set; } = new();
-
-    /// <summary>
-    /// Company-wide average audit score over time (2026-09-19 charts pass) — one point per
-    /// distinct visit-date that has at least one submitted Audit (any branch), averaging that
-    /// date's audits, oldest first. Up to the last 15 such dates. Distinct from AverageScore
-    /// above (which averages each branch's single latest score) — this is a real time series,
-    /// not a snapshot, so the two numbers won't match and shouldn't be conflated.
-    /// </summary>
-    public List<PerformancePoint> ScoreTrend { get; set; } = new();
-
-    /// <summary>The 10 most recently submitted audits across every branch, newest first
-    /// (2026-09-19 charts pass) — feeds the "أحدث عمليات التدقيق" table on the Home page.</summary>
-    public List<RecentAuditRow> RecentAudits { get; set; } = new();
-
-    // Score tiers: ScoreRating (2026-10-01). 2 decimals = how these values render (raw decimal(5,2)
-    // scores / averages already rounded to 1–2 decimals), so the color matches the shown number.
-    public string AverageScoreCssClass => AverageScore is { } s ? ScoreRating.Of(s, 2).CssClass : "score-mid";
-}
-
 public class AdminViewModel
 {
     public int TotalBranches { get; set; }
@@ -307,18 +264,6 @@ public class CategoryCount
 {
     public string Name { get; set; } = string.Empty;
     public int Count { get; set; }
-}
-
-/// <summary>One row of the Home page's "أحدث عمليات التدقيق" (recent audits) table — 2026-09-19.</summary>
-public class RecentAuditRow
-{
-    public int AuditId { get; set; }
-    public string BranchName { get; set; } = string.Empty;
-    public string SupervisorName { get; set; } = string.Empty;
-    public DateTime VisitDate { get; set; }
-    public decimal TotalScore { get; set; }
-
-    public string ScoreCssClass => ScoreRating.Of(TotalScore, 2).CssClass;
 }
 
 /// <summary>One day's visit count — feeds Supervisor's "الزيارات خلال آخر 7 أيام" bar chart (2026-09-19).</summary>

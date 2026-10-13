@@ -1,0 +1,225 @@
+@model CalibrationFormViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-13: Coffee Calibration — «تسجيل معايرة الفترة» (Create) and today's edit (Edit). One row per active recipe,
+    hidden until its chip is selected (stable Entries[i] indexes). wwwroot/js/coffee-calibration.js mirrors
+    ICalibrationEvaluator for live feedback only — the server recomputes and decides everything.
+*@
+@{
+    var isEdit = Model.SessionId.HasValue;
+    ViewData["Title"] = isEdit ? L["تعديل معايرة الفترة"].Value : L["تسجيل معايرة الفترة"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    var o = Model.Options;
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    string? N(decimal? v) => v?.ToString("0.##", inv);
+    var today = Model.BusinessDate.ToString("yyyy-MM-dd", inv);
+    var selectedCount = Model.Entries.Count(e => e.Selected);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/coffee-calibration.css" asp-append-version="true" />
+}
+
+<div class="flex items-center gap-2 text-xs">
+    <a asp-action="Index" asp-route-branchId="@Model.BranchId" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
+        <i data-lucide="arrow-right" class="w-3.5 h-3.5 flip-ltr"></i> @L["معايرة القهوة"]
+    </a>
+    <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
+    <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@ViewData["Title"]</span>
+</div>
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger" role="alert">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<form asp-action="@(isEdit ? "Edit" : "Create")" method="post" id="cc-form" class="cc-card space-y-5" novalidate>
+    <input type="hidden" name="BranchId" value="@Model.BranchId" />
+    @if (isEdit)
+    {
+        <input type="hidden" name="SessionId" value="@Model.SessionId" />
+    }
+
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="font-display text-xl font-bold text-[rgb(var(--rgb-text-heading))]">@ViewData["Title"]</h1>
+            <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["اختار كل أنواع البن اللي اتعايرت في الفترة دي، وكل نوع بيظهرله سطر بالوصفة بتاعته"]</p>
+        </div>
+        <span class="cc-pill no-dot cc-tone-info">@BranchDisplay.WithPrefix(Model.BranchName) · @Model.BusinessDate.ToString("d MMMM", culture)</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div>
+            <label class="@label" for="cc-shift">@L["الفترة"]</label>
+            @if (isEdit)
+            {
+                <input type="hidden" name="Shift" value="@Model.Shift" />
+                <div class="@field opacity-80">@CalibrationText.Shift(Model.Shift!.Value)</div>
+            }
+            else
+            {
+                <select name="Shift" id="cc-shift" class="@field" required>
+                    @foreach (var s in Enum.GetValues<CalibrationShift>())
+                    {
+                        var logged = Model.LoggedShifts.Contains(s);
+                        <option value="@s" selected="@(Model.Shift == s)" disabled="@logged">@CalibrationText.Shift(s)@(logged ? " — " + L["اتسجلت"].Value : "")</option>
+                    }
+                </select>
+            }
+        </div>
+        <div>
+            <label class="@label" for="cc-barista">@L["اسم الباريستا"]</label>
+            <input type="text" id="cc-barista" name="BaristaName" value="@Model.BaristaName" maxlength="100" required class="@field" autocomplete="off" />
+        </div>
+        <div>
+            <label class="@label" for="cc-tds">@L["أملاح المية (PPM)"]</label>
+            <input type="number" id="cc-tds" name="WaterTdsPpm" value="@N(Model.WaterTdsPpm)" min="0" max="1000" step="1" required dir="ltr" class="@field" inputmode="numeric" />
+            <span class="cc-target" id="cc-tds-hint">@L["المثالي {0} · المقبول {1}–{2}", CalibrationText.Num(o.WaterTdsTargetPpm), CalibrationText.Num(o.WaterTdsMinPpm), CalibrationText.Num(o.WaterTdsMaxPpm)]</span>
+        </div>
+    </div>
+
+    <div>
+        <div class="@label">@L["أنواع البن اللي اتعايرت"]</div>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="@L["أنواع البن اللي اتعايرت"]">
+            @for (var i = 0; i < Model.Recipes.Count; i++)
+            {
+                var r = Model.Recipes[i];
+                <label class="cc-chip">
+                    <input type="checkbox" name="Entries[@i].Selected" value="true" data-cc-toggle="@i" checked="@Model.Entries[i].Selected" />
+                    <span aria-hidden="true" class="cc-chip-mark">@(Model.Entries[i].Selected ? "✓" : "+")</span> @r.Label
+                </label>
+            }
+        </div>
+        @for (var i = 0; i < Model.Recipes.Count; i++)
+        {
+            <input type="hidden" name="Entries[@i].Selected" value="false" />
+        }
+    </div>
+
+    <div class="space-y-3" id="cc-rows">
+        @for (var i = 0; i < Model.Recipes.Count; i++)
+        {
+            var r = Model.Recipes[i];
+            var e = Model.Entries[i];
+            var isEspresso = r.Category == CoffeeCategory.Espresso;
+            <div class="cc-entry-card @(e.Selected ? null : "hidden")" data-cc-row="@i">
+                <input type="hidden" name="Entries[@i].CoffeeRecipeId" value="@r.Id" />
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <b class="text-sm text-[rgb(var(--rgb-text-heading))]">@r.BeanName</b>
+                        <span class="cc-sub inline ms-1"><span dir="ltr" class="inline-block">@CalibrationText.Method(r.Method) · @CalibrationText.Ratio(r.Ratio)</span></span>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="text-[rgb(var(--rgb-text-muted))]">@L["الريشيو"]: <b dir="ltr" class="inline-block" data-cc-ratio>—</b></span>
+                        <span class="text-[rgb(var(--rgb-text-muted))]">· @L["عمر البن"]: <b data-cc-age>—</b></span>
+                    </div>
+                </div>
+                <div class="cc-entry-grid">
+                    <div>
+                        <label for="cc-roast-@i">@L["تاريخ التحميص"]</label>
+                        <input type="date" id="cc-roast-@i" name="Entries[@i].RoastDate" value="@e.RoastDate?.ToString("yyyy-MM-dd", inv)" max="@today" class="cc-input" data-cc-field="roast" />
+                        <span class="cc-target">@(r.MinRest is int mnr && r.MaxRest is int mxr ? L["راحة {0}–{1} يوم", mnr, mxr] : L["راحة: غير محدد"])</span>
+                    </div>
+                    <div>
+                        <label for="cc-temp-@i">@L["حرارة المية °م"]</label>
+                        <input type="number" id="cc-temp-@i" name="Entries[@i].WaterTempC" value="@N(e.WaterTempC)" min="80" max="100" step="0.5" dir="ltr" class="cc-input" data-cc-field="temp" inputmode="decimal" />
+                        <span class="cc-target" dir="ltr">@CalibrationText.Num(r.Temp)° ±@CalibrationText.Num(r.TempTol)</span>
+                    </div>
+                    <div>
+                        <label for="cc-grind-@i">@L["رقم الطحنة"]</label>
+                        <input type="text" id="cc-grind-@i" name="Entries[@i].GrindSize" value="@e.GrindSize" maxlength="50" dir="ltr" class="cc-input" data-cc-field="grind" />
+                        <span class="cc-target" dir="ltr">@r.Grind</span>
+                    </div>
+                    <div>
+                        <label for="cc-dose-@i">@L["الجرعة جم"]</label>
+                        <input type="number" id="cc-dose-@i" name="Entries[@i].DoseGrams" value="@N(e.DoseGrams)" min="5" max="40" step="0.1" dir="ltr" class="cc-input" data-cc-field="dose" inputmode="decimal" />
+                        <span class="cc-target" dir="ltr">@CalibrationText.Grams(r.Dose) ±@CalibrationText.Num(r.DoseTol)</span>
+                    </div>
+                    <div>
+                        <label for="cc-time-@i">@L["الوقت (ث أو د:ث)"]</label>
+                        <input type="text" id="cc-time-@i" name="Entries[@i].Time" value="@e.Time" maxlength="6" dir="ltr" class="cc-input" data-cc-field="time" inputmode="numeric" placeholder="@(isEspresso ? "27" : "3:05")" />
+                        <span class="cc-target" dir="ltr">@(r.MinTime is int mnt && r.MaxTime is int mxt ? $"{CalibrationText.Time(mnt)}–{CalibrationText.Time(mxt)}" : L["غير محدد"].Value)</span>
+                    </div>
+                    <div>
+                        <label for="cc-yield-@i">@(isEspresso ? L["المستخلص جم"] : L["المية جم"])</label>
+                        <input type="number" id="cc-yield-@i" name="Entries[@i].YieldGrams" value="@N(e.YieldGrams)" min="10" max="600" step="0.1" dir="ltr" class="cc-input" data-cc-field="yield" inputmode="decimal" />
+                        <span class="cc-target" dir="ltr">@CalibrationText.Grams(r.Yield) ±@CalibrationText.Num(r.YieldTol)</span>
+                    </div>
+                    <div>
+                        <label for="cc-waste-@i">@L["الهدر جم"]</label>
+                        <input type="number" id="cc-waste-@i" name="Entries[@i].WasteGrams" value="@N(e.WasteGrams)" min="0" max="2000" step="0.1" dir="ltr" class="cc-input" data-cc-field="waste" inputmode="decimal" />
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-end gap-3 mt-3">
+                    <div class="min-w-[12rem]">
+                        <label class="@label" for="cc-result-@i">@L["نتيجة الجودة"]</label>
+                        <select id="cc-result-@i" name="Entries[@i].Result" class="cc-input" data-cc-field="result">
+                            <option value="" selected="@(e.Result is null)" data-cc-auto>@L["حسب اقتراح النظام"]</option>
+                            <option value="@CalibrationResult.Pass" selected="@(e.Result == CalibrationResult.Pass)">@CalibrationText.Result(CalibrationResult.Pass)</option>
+                            <option value="@CalibrationResult.Fail" selected="@(e.Result == CalibrationResult.Fail)">@CalibrationText.Result(CalibrationResult.Fail)</option>
+                        </select>
+                    </div>
+                    <div class="text-xs">
+                        <span class="text-[rgb(var(--rgb-text-muted))]">@L["اقتراح النظام"]:</span>
+                        <span class="cc-pill cc-tone-muted" data-cc-suggest>—</span>
+                    </div>
+                    <div class="flex-1 min-w-[14rem] @(string.IsNullOrEmpty(e.OverrideNote) ? "hidden" : null)" data-cc-note-box>
+                        <label class="@label" for="cc-note-@i">@L["سبب تغيير النتيجة (مطلوب)"]</label>
+                        <input type="text" id="cc-note-@i" name="Entries[@i].OverrideNote" value="@e.OverrideNote" maxlength="500" class="cc-input" data-cc-field="note" />
+                    </div>
+                </div>
+                <div class="text-[11.5px] mt-2 space-y-0.5">
+                    <div class="text-[rgb(var(--rgb-danger-text))] font-bold" data-cc-hint hidden></div>
+                    <div class="text-[rgb(var(--rgb-warning-text))] font-bold" data-cc-roastwarn hidden></div>
+                    <div class="text-[rgb(var(--rgb-danger-text))]" data-cc-tdswarn hidden>@L["أملاح المية برا المدى — المعايرة هتتحسب غير مقبولة"]</div>
+                </div>
+            </div>
+        }
+        <div class="text-center text-xs text-[rgb(var(--rgb-text-faint))] py-4 @(selectedCount > 0 ? "hidden" : null)" id="cc-empty">@L["اختار نوع بن واحد على الأقل من فوق."]</div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[rgb(var(--rgb-border))]">
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">
+            @L["هدر الفترة دي"]: <b class="text-[rgb(var(--rgb-accent-text))]"><span id="cc-waste-total" dir="ltr">0</span> @L["جم"]</b>
+            · @L["أي نوع هدره أكتر من {0} جم بيظهر تنبيه لفريق الجودة", CalibrationText.Grams(o.HighWasteGrams)]
+        </div>
+        <div class="flex items-center gap-2">
+            <a asp-action="Index" asp-route-branchId="@Model.BranchId" class="text-sm px-4 py-2.5 rounded-xl border border-[rgb(var(--rgb-border-strong))] text-[rgb(var(--rgb-text-primary))] no-underline">@L["إلغاء"]</a>
+            <button type="submit" id="cc-save" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i> <span id="cc-save-text">@L["حفظ المعايرة ({0} أنواع)", selectedCount]</span>
+            </button>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        window.ccCalibration = {
+            recipes: @Json.Serialize(Model.Recipes),
+            businessDate: '@today',
+            tdsMin: @o.WaterTdsMinPpm.ToString(inv),
+            tdsMax: @o.WaterTdsMaxPpm.ToString(inv),
+            text: {
+                pass: @Json.Serialize(CalibrationText.Result(CalibrationResult.Pass)),
+                fail: @Json.Serialize(CalibrationText.Result(CalibrationResult.Fail)),
+                auto: @Json.Serialize(L["حسب اقتراح النظام ({0})"].Value),
+                fast: @Json.Serialize(L["سريع / ناقص استخلاص — نعّم الطحنة"].Value),
+                slow: @Json.Serialize(L["بطيء / زيادة استخلاص — خشّن الطحنة"].Value),
+                fresh: @Json.Serialize(L["البن لسه ما ارتاحش"].Value),
+                old: @Json.Serialize(L["البن قديم"].Value),
+                days: @Json.Serialize(L["{0} يوم"].Value),
+                save: @Json.Serialize(L["حفظ المعايرة ({0} أنواع)"].Value)
+            }
+        };
+    </script>
+    <script src="~/js/coffee-calibration.js" asp-append-version="true"></script>
+}

@@ -78,6 +78,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<MaintenanceBudget> MaintenanceBudgets => Set<MaintenanceBudget>();
     public DbSet<MaintenanceSettingsChangeLog> MaintenanceSettingsChangeLogs => Set<MaintenanceSettingsChangeLog>();
 
+    // 2026-10-13: Coffee Calibration («معايرة القهوة»), phase 1
+    public DbSet<CoffeeBean> CoffeeBeans => Set<CoffeeBean>();
+    public DbSet<CoffeeRecipe> CoffeeRecipes => Set<CoffeeRecipe>();
+    public DbSet<CalibrationSession> CalibrationSessions => Set<CalibrationSession>();
+    public DbSet<CalibrationEntry> CalibrationEntries => Set<CalibrationEntry>();
+
     // 2026-10-09 — TEMPORARY «إعادة الزيارة»: see IApplicationDbContext.BeginTransactionAsync.
     public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(
         System.Data.IsolationLevel isolationLevel, CancellationToken cancellationToken = default) =>

@@ -469,3 +469,50 @@ All dashboard score coloring now goes through `Services/ScoreRating.cs` (≥90 /
 
 **Verified offline:** every query shape above translated with `ToQueryString()` (see `visits-audits.md` → "2026-10-09 — Group visits"). **Not verified:** app not run, migration not applied, numbers not compared against real data — smoke test step 4 in that section.
 
+
+## 2026-10-13 — «لوحة المدير التنفيذي» (executive home, CEO) — smoke-tested on a DB copy
+
+**Request:** `docs/design/ceo-dashboard/PROMPT.md` + the two images (`ceo-final-1-summary.png` «الملخص», `ceo-final-2-network-map.png` «خريطة الشبكة»; the numbers in them are samples). Only the executive view changes; no new policy/role/migration; read-only. The plan was approved by the user before any code. Decisions taken with the plan: the attention threshold = ScoreRating's High Risk band (**below 75**, not the prompt's 70) so colour and alert agree; the old `Index.cshtml` is **deleted**; alerts ordered red before amber.
+
+**Route:** `DashboardController.Index(range, city, dtab, tab)`. QM → quality view, Ops → `OperationsHome` (unchanged); everyone else who passes `ViewExecutiveDashboard` (= the CEO today) → `View("ExecutiveHome", IExecutiveHomeService.BuildAsync(...))`. `tab = summary|map` (default summary), `range = week|month|quarter|year` (7/30/90/365 days, default month — `ExecutiveRanges`), `city` = optional (must be one of the active branches' cities, else ignored). Tabs and filters are plain links (server-rendered).
+
+**Where every number comes from (one source each):**
+
+| Number | Source |
+|---|---|
+| «المؤشر العام» (ring + aside), delta, 12-week trend | `Services/NetworkScoreSnapshots.AtAsync` — the QM compliance snapshot query moved out of `QualityDashboardService` unchanged (avg of each active branch's latest `ScoredResults` result before T; a closed group = one result). Delta = now − the snapshot at the period start («عن بداية الفترة»). Trend = snapshot at the end of each of the last 12 weeks (this week = now). |
+| N ممتاز / متوسط / تحت | `BranchRowsQuery` `LastScore` → `ScoreRating.Of(score, 1)`: green (≥ `GreenFrom` 80) / Good (≥ `AmberFrom` 75) / High Risk. New public constants on `ScoreRating` (same values; `Of()` uses them) + `IsGreen` (now public) + `Tone` ("success"/"warning"/"danger"). |
+| Subtitle «{company}: N فرعًا في M مدن · آخر تحديث» | `CompanyOptions.ResolveNameAsync` (new: CompanySettings → appsettings `Company:Name`; the assessment report PDF now calls it too); null → «شبكة الفروع». |
+| Visits done / planned + sparkline | QM KPI rule (`NotCancelled`, ScheduledDate in the period ≤ today); sparkline = completed per 7-day bucket, last 8 weeks. |
+| Open / overdue tickets | QM KPI rules (active branches; overdue = `Ticket.IsOverdue` written for SQL). No sparkline (would need the status history rebuilt per point). |
+| Avg resolution days + change + sparkline | `Services/NetworkQueries.AverageResolutionDaysAsync` (moved from the QM service) / `AverageResolutionDaysPerWindowAsync` for the weekly sparkline. |
+| Maintenance spend / budget / projection / running WOs / SLA % | `IMaintenanceMetricsService` only (`SpendAsync`, `MonthBudgetAsync`, `MonthEndProjection`, `OpenNowAsync`, `SlaComplianceAsync` over the period) on `IWorkOrderService.ScopedAsync()`; money via `MaintenanceText.Money`; no budget → «—». Only when the viewer holds `ViewMaintenance`, else «—». Network-wide even under a city filter (tooltip «على مستوى الشبكة»). |
+| Best / weakest 5 | `BranchRowsQuery` rows, `LastScore` + `ScoreDelta`; never the same branch in both (best = up to 5 or half rounded up, weakest from the rest). Rows → `Dashboard/Branch/{id}`. |
+| By city / map groups | Rows grouped by `City` (blank → «غير محدد», last on the map); average of scored rows; tiles worst first, no-score tiles last («—», neutral). |
+| Map chips | «زيارة متأخرة» = `BranchesOverviewViewModel.IsLate` (> 30 days or never); «N تذاكر» from 3 open tickets. |
+| «أكثر المخالفات تكرارًا» | `NetworkQueries.TopViolationsAsync` — the QM top-violations query moved out unchanged (+ optional branch filter): `!IsChecked` (YesNo «لا», Count > 0), `Template.IncludeInScoring`, VisitDate in the period; text via TextEn/Text. Not a new query (the prompt assumed one). |
+| «المسؤول: …» | `ExecutiveHomeService.ResponsibleAsync`: active positions with a `PositionPermission` row for the key and ≥ 1 active holder, names joined « / »; none → line hidden. Keys: quality = `ViewQualityDashboard`, tickets = `ValidateTickets`, finance = `ManageMaintenanceFinance`. |
+
+**«يحتاج انتباهك» (max 3, in this order):** (a) red — the worst branch in High Risk («هبط N نقطة» when it also dropped ≥ 5) + «و N فروع أخرى تحت 75%»; (b) red — high-severity overdue tickets: count + the most overdue one's days + branch; (a′) amber — the biggest drop ≥ 5 points among the other branches; (c) amber — `MonthEndProjection` above the month budget. Nothing → «لا يوجد ما يستدعي انتباهك الآن». Items about one branch link to its profile.
+
+**Header:** `_HomeHeader` gained `HomeHeaderVariant.Wide` (greeting card alone, full width, bigger ring) + `HomeHeaderModel.Aside` (block on the end side, here «المؤشر العام» + delta pill); the KPI wrapper is skipped when `Stats` is empty. BranchHome / Ops / Maintenance headers unchanged.
+
+**Sidebar:** `NavItemDef.AlsoAnyOf` (new) — «مراقبة الفروع» requires ViewExecutiveDashboard AND one of ViewQualityDashboard / ViewOperationsDashboard. The route `Dashboard/BranchesOverview` is unchanged. «لوحة القيادة» stays lit on both tabs (same action).
+
+**Chart:** Chart.js 4.4.4, `cubicInterpolationMode: 'monotone'` (no overshoot), newest week on the start side (x reversed in LTR), dashed gold target line from `Dashboard:ComplianceTarget` (default 85, so it always shows), redraws on `raqib:themechange`. Sparklines + the spend ring are inline SVG (mirrored in LTR).
+
+**Not built (follow-ups):** the «تصدير PDF» button; «٪ في موعدها» for visits (a visit can only be submitted on its own day — rule 7 — so it would always read 100%; «X% من الخطة» is shown instead); the design's «٣ زيارات متتالية تحت ٧٠٪ — أكثر المخالفات: …» sub-line (replaced by «آخر تقييم X% (كان Y%)»); an open-tickets sparkline.
+
+**Files:** new `Services/ExecutiveHomeService.cs`, `Services/NetworkScoreSnapshots.cs`, `Services/NetworkQueries.cs`, `Models/ExecutiveHomeViewModel.cs`, `Views/Dashboard/ExecutiveHome.cshtml`, `_ExecSummary.cshtml`, `_ExecMap.cshtml`. Changed: `Controllers/DashboardController.cs`, `Services/QualityDashboardService.cs` (calls the shared queries), `Services/CompanyOptions.cs`, `Services/AssessmentReportBuilder.cs`, `Services/ScoreRating.cs`, `Services/SidebarNavigation.cs`, `Models/HomeHeaderModel.cs`, `Views/Shared/_HomeHeader.cshtml`, `Models/DashboardViewModels.cs` (removed `DashboardViewModel`, `RecentAuditRow`), `Program.cs` (1 DI line), `wwwroot/css/site.css` (`.exh-*`, `.bh-hero--wide`, `.bh-greet-aside`), `Resources/SharedResource.en.resx` (+74). Deleted `Views/Dashboard/Index.cshtml`.
+
+**Build:** 0 errors; 10 warnings = the existing SixLabors.ImageSharp NuGet advisories.
+
+**Verified** (app on http://127.0.0.1:5199 against a throwaway copy of the local DB, dropped afterwards; a Supervisor on the copy was turned into a CEO with the seeded CEO position = ViewExecutiveDashboard + ViewMaintenance + ViewTickets):
+- CEO login → lands on the executive home; both tabs and every range (+ a bogus range/city) return 200, no server errors.
+- Numbers vs independent SQL: visits 4/14, open tickets 8, overdue 0 — match. «المؤشر العام» 95.3% over 4 branches = the QM compliance card on the same data.
+- QM regression (a user on the copy given the QM position): the QM dashboard and `QualityPart?part=period` → 200; compliance still 95.3, same top violations; «مراقبة الفروع» still in the QM sidebar, hidden for the CEO.
+- Edge cases set on the copy: a branch with no City → «غير محدد» group (last); a 62% branch → red tile + attention item (a) with «المسؤول: مدير الجودة»; an overdue high ticket → item (b) with «مدير التشغيل / مدير الجودة»; no maintenance budget → «—» / «لم تُحدد الميزانية». City filter (القاهرة) + year range work.
+- Chrome: dark and light themes; at 390px (iframe) no horizontal scroll, KPI cards 2×2, map tiles 2 per row, the city menu stays on screen. English UI: all new labels translated (user data without English names stays Arabic).
+- Bugs found and fixed during the test: the same branch in both best/weakest when scores tie; the trend line overshooting (smoothing); «فرع فرع التجمع» in alert (b); the city menu opening off-screen on phones.
+
+**Not verified:** an empty database; a real CEO account on the real DB; the maintenance budget ring / projection alert with a real budget and spend (no budget or spend rows in the local data); late-visit chips (no branch > 30 days in the local data); a real touch device.

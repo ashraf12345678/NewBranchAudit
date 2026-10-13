@@ -9,7 +9,9 @@ public enum PermissionGroup
     Tickets = 1,
     Maintenance = 2,
     Assessments = 3,
-    Administration = 4
+    Administration = 4,
+    /// <summary>2026-10-13: «معايرة القهوة».</summary>
+    Coffee = 5
 }
 
 /// <param name="Key">= the named policy it backs (same name as WebApi.Authorization.Policies).</param>
@@ -88,6 +90,11 @@ public static class PermissionCatalog
     public const string ViewQualityDashboard = nameof(ViewQualityDashboard);
     public const string ViewOperationsDashboard = nameof(ViewOperationsDashboard);
 
+    // ── معايرة القهوة (2026-10-13) ──
+    public const string ViewCalibrations = nameof(ViewCalibrations);
+    public const string SubmitCalibrations = nameof(SubmitCalibrations);
+    public const string ManageCoffeeRecipes = nameof(ManageCoffeeRecipes);
+
     private static readonly UserRole QM = UserRole.QualityManager;
     private static readonly UserRole Ops = UserRole.OperationsManager;
     private static readonly UserRole BM = UserRole.BranchManager;
@@ -130,6 +137,11 @@ public static class PermissionCatalog
         new(ViewBranchHome, "لوحة مدير الفرع (مسؤول عن فرع)", "Branch manager home (responsible for a branch)", PermissionGroup.Administration, new[] { BM }, PermissionKind.Scope, "النطاق = أنهي فروع تظهر في لوحته (عادةً «فروعه»)"),
         new(ViewQualityDashboard, "لوحة الجودة", "Quality dashboard", PermissionGroup.Administration, new[] { QM }, PermissionKind.Flag, "صفحة شخصية — مالهاش نطاق"),
         new(ViewOperationsDashboard, "لوحة التشغيل", "Operations home", PermissionGroup.Administration, new[] { Ops }, PermissionKind.Flag, "صفحة شخصية — مالهاش نطاق"),
+
+        // 2026-10-13: Coffee Calibration («معايرة القهوة»), phase 1.
+        new(ViewCalibrations, "عرض معايرة القهوة", "View coffee calibrations", PermissionGroup.Coffee, new[] { BM, QM }, PermissionKind.Scope, "النطاق = معايرة أنهي فروع يشوفها"),
+        new(SubmitCalibrations, "تسجيل معايرة القهوة", "Log coffee calibrations", PermissionGroup.Coffee, new[] { BM }, PermissionKind.Scope, "النطاق = يسجّل معايرة لأنهي فروع"),
+        new(ManageCoffeeRecipes, "إدارة الوصفات القياسية", "Manage standard coffee recipes", PermissionGroup.Coffee, new[] { QM }, PermissionKind.Flag, "الوصفات واحدة للشركة كلها — مالهاش نطاق"),
     };
 
     private static readonly Dictionary<string, PermissionDefinition> ByKey = All.ToDictionary(d => d.Key);
@@ -144,6 +156,7 @@ public static class PermissionCatalog
         PermissionGroup.Tickets => "التذاكر",
         PermissionGroup.Maintenance => "الصيانة",
         PermissionGroup.Assessments => "التقييمات",
+        PermissionGroup.Coffee => "معايرة القهوة",
         _ => "الإدارة"
     };
 

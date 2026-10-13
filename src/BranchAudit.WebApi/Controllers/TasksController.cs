@@ -867,6 +867,59 @@ public class TasksController : Controller
             : PhysicalFile(path, file.ContentType, file.FileName);
     }
 
+    // ---- the caller's own «مهامي» columns (2026-10-13; rules in ITaskColumnService) ----
+
+    public sealed record ColumnRequest(int Id = 0, string? Name = null, string? Kind = null,
+        int? BeforeId = null, int? AfterId = null, int? MoveToId = null);
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ColumnCreate([FromBody] ColumnRequest request)
+    {
+        var user = await GetCurrentUserAsync();
+        if (user is null) return Unauthorized();
+        if (!Enum.TryParse<WorkTaskStatus>(request.Kind, out var kind) || !Enum.IsDefined(kind))
+            return Fail(400, UiText.T("نوع العمود غير معروف."));
+        return ColumnResult(await _columns.CreateAsync(user.Id, request.Name, kind));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ColumnRename([FromBody] ColumnRequest request)
+    {
+        var user = await GetCurrentUserAsync();
+        if (user is null) return Unauthorized();
+        return ColumnResult(await _columns.RenameAsync(user.Id, request.Id, request.Name));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ColumnMove([FromBody] ColumnRequest request)
+    {
+        var user = await GetCurrentUserAsync();
+        if (user is null) return Unauthorized();
+        return ColumnResult(await _columns.MoveAsync(user.Id, request.Id, request.BeforeId, request.AfterId));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ColumnDelete([FromBody] ColumnRequest request)
+    {
+        var user = await GetCurrentUserAsync();
+        if (user is null) return Unauthorized();
+        return ColumnResult(await _columns.DeleteAsync(user.Id, request.Id, request.MoveToId));
+    }
+
+    private IActionResult ColumnResult(TaskColumnResult result) =>
+        result.Status != 200
+            ? Fail(result.Status, result.Error ?? UiText.T("حدث خطأ."))
+            : Ok(result.Column is null ? new { } : new
+            {
+                id = result.Column.Id,
+                name = ITaskColumnService.DisplayName(result.Column),
+                kind = result.Column.Kind.ToString()
+            });
+
     // ---- labels + pickers ----
 
     [HttpGet]

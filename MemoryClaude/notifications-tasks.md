@@ -298,3 +298,99 @@ Bugs found and fixed during the test: icon CSS (`<i>` → `<svg>`), a re-sort af
 **Not verified:** the quick-edit and details-window paths in the browser (same endpoint as the HTTP test).
 
 **Also (same day):** the user's "timeout" on run was an SSMS window holding an uncommitted `AddTaskBoard.sql` transaction (2 nested `BEGIN TRANSACTION`, schema locks on 26 objects) — not a code issue. Resolved by the user; `AddTaskBoard` is now applied on the dev `BranchAuditDb`. Run the scripts with `sqlcmd -I -i` (or make sure `@@TRANCOUNT` is 0 in SSMS afterwards).
+
+## 2026-10-13 — «إضافة بند» didn't add the item (task card checklist)
+
+**Request:** on the Trello board, adding a checklist item («إضافة بند») to a task did nothing.
+
+**Cause (from the code; not reproduced on a real DB):** the new-item box was a bare `<input>` saved **only** by a
+`keydown` Enter handler. An item typed and then left (click outside, «إضافة بند» again) was dropped silently, and on
+phones the Arabic keyboard's Enter arrives as a composing keydown (`isComposing` / key 229), which the handler
+ignored. The server side (`TasksController.ChecklistAdd`) and the antiforgery header were fine.
+
+**What was built:**
+- `wwwroot/js/task-card.js` `addItem()`: the box is now a `<form data-new-item>` with an input + «إضافة» (submit)
+  + «إلغاء». Saving runs on the form's `submit` event (button, Enter, the phone keyboard's «تم»); `enterkeyhint="done"`;
+  empty text never posts; double-submit guarded; on an error the text stays, the box re-enables and the toast shows
+  the server message. Esc / «إلغاء» close it. Still keeps the box open after each add (Trello style).
+- `Views/Tasks/_TaskScriptsConfig.cshtml`: new string `add` («إضافة»); placeholder «بند جديد… (Enter للإضافة)» →
+  «بند جديد…» (resx entry renamed accordingly in `SharedResource.en.resx`).
+
+**Verification:** `node --check` OK; a headless Chromium test of `task-card.js` with a stubbed `TaskApi` posted the
+item from the button and from Enter, skipped an empty submit, and kept the text + showed the error on a failed post.
+`dotnet build` **not run** (no .NET SDK in that environment); not tried in the real app or on a phone.
+
+## 2026-10-13 — Own columns on «مهامي» (Trello board phase 2a)
+
+**Request:** make the board like Trello — the user adds their own columns instead of the three fixed ones. Agreed
+with the user (option «أ» + all the proposals): columns are **per user, on «مهامي»**; every column has a **kind**
+(لم تبدأ / جارية / منجزة = WorkTaskStatus) so completion, notifications, «مفتوحة» counts and escalation keep working;
+the three defaults stay (renamable); add / reorder / delete; ≥ 1 column of every kind; delete moves the cards to a
+column of the same kind; max 10; the «قائمة» view groups by the user's columns. Not asked for: colours, WIP limits,
+shared boards (option «ب») — not built.
+
+**Built:**
+- **Domain/data:** `TaskColumn` (`UserId`, `Name?` (null = default name of the kind), `Kind`, `Position`, `IsActive`) +
+  `WorkTask.ColumnId`. Migration `20261013120657_AddTaskColumns`, idempotent `sql/AddTaskColumns.sql` (after
+  `AddTaskBoard.sql`, `sqlcmd -I` — filtered unique index `(UserId, Kind) WHERE Name IS NULL AND IsActive = 1` so two
+  first requests can't both create the defaults). No data step. **Not applied anywhere.**
+- **`Services/TaskColumnService` (`ITaskColumnService`) — the one place for columns:** `EnsureColumnsAsync` (lazy
+  defaults), `Create` (end of board, max 10, name ≤ 60), `Rename`, `Move` (midpoint/renumber like cards; **pins every
+  card to the column it shows in first**, so reordering never moves cards), `Delete` (needs another column of the same
+  kind; cards → bottom of the target in their order, archived copies too; soft delete). `Resolve(columns, columnId,
+  status)` = the card's column: its ColumnId if that's an active column of its status, else the first column of its
+  status — so status changes made elsewhere (Complete, «إعادة فتح», audits) still land somewhere sensible.
+- `TaskBoardService`: «مهامي» builds the user's columns (`TaskBoardColumn.Id/Key "c{id}"/KindName/CanDelete`); other
+  boards unchanged (one column per status, key = status). `PlaceAsync(task, columnId, status, …)` orders inside the
+  resolved column and sets `ColumnId`. Details: the assignee's column picker lists their own columns (`Columns`,
+  `ColumnKey`; `StatusName` = the column name).
+- `TasksController`: Move / QuickCreate take `columnId` (only the caller's own active column; status = its kind);
+  new POST JSON `ColumnCreate` / `ColumnRename` / `ColumnMove` / `ColumnDelete`; `List` passes `TaskGroups` (open tasks
+  by column) to `_MyWorkList`.
+- UI (`Index.cshtml`, `task-board.js`, `task-card.js`, `task-pickers.js`, `task-board.css`): columns addressed by key;
+  «إضافة عمود» tile (name + kind + hint); column menu: «نوع العمود: …», «تعديل الاسم» (also double-click the name),
+  «تقديم/تأخير العمود», «حذف العمود» (popover: where the cards go); drag a column by its header (SortableJS);
+  «نقل» popovers list the user's columns; «أرشفة كل المنجز» clears every «منجزة» column. 22 new English strings.
+
+**Files:** Domain `Entities/TaskColumn.cs`, `Entities/WorkTask.cs`; Application `IApplicationDbContext.cs`;
+Infrastructure `ApplicationDbContext.cs`, `Configurations/TaskBoardConfiguration.cs`, `WorkTaskConfiguration.cs`,
+`Migrations/20261013120657_AddTaskColumns*`, snapshot; WebApi `Services/TaskColumnService.cs`, `TaskBoardService.cs`,
+`Controllers/TasksController.cs`, `Models/TaskBoardViewModels.cs`, `TasksViewModels.cs`, `Program.cs`,
+`Views/Tasks/Index.cshtml`, `_TaskCard.cshtml`, `_MyWorkList.cshtml`, `_TaskScriptsConfig.cshtml`,
+`wwwroot/js/task-board.js`, `task-card.js`, `task-pickers.js`, `css/task-board.css`, `Resources/SharedResource.en.resx`;
+`sql/AddTaskColumns.sql`.
+
+**Build:** 0 errors, the 10 known ImageSharp NuGet warnings. `has-pending-model-changes`: clean.
+
+**Verified (no SQL Server in that environment — its download is blocked):**
+- A throwaway console harness on SQLite in-memory (real `ApplicationDbContext` + configurations, SQL Server-only
+  filters stripped except the TaskColumns one) ran `TaskColumnService` + `TaskBoardService.PlaceAsync`: 27/27 checks —
+  defaults created once and in order, the filtered unique index rejects a 2nd default, create/rename/move/delete rules
+  (empty / 61-char names, unknown kind, max 10, other user → 404, last of a kind, target of another kind), cards placed
+  and ordered in a custom column, stale ColumnId falls back, reordering keeps cards where they were (this caught a bug —
+  fixed by pinning), delete moves cards (incl. the first column's fallback cards) to the target in order, soft delete,
+  another user's tasks untouched.
+- `task-board.js` in headless Chromium on a stub board (5 columns, stubbed `TaskApi`): header «مهمة جديدة» and a
+  custom column's composer post the right `columnId`/status; «إضافة عمود» posts name + kind; rename updates the header;
+  «تقديم العمود» posts the right neighbours and reorders the DOM; «حذف العمود» offers only same-kind columns; the «نقل»
+  popover lists the given columns. `node --check` on the 3 JS files.
+
+**Not verified:** the real app on SQL Server (the SQL script, the page rendering, drag & drop of cards/columns with a
+real pointer or touch, the details window, the «قائمة» grouping, English UI, mobile layout of the new tile/menu).
+
+## 2026-10-13 — Fix: column add/rename/move/delete gave «حدث خطأ»
+
+- **Request:** adding or renaming a column on «مهامي» showed «حدث خطأ».
+- **Cause:** the 2026-10-13 "Own columns" entry (and `current-state.md`) listed `ColumnCreate/ColumnRename/ColumnMove/ColumnDelete`, and `task-board.js` + `_TaskScriptsConfig` call them, but the actions were never added to `TasksController` → 404 → the generic error.
+- **Built:** the four POST JSON actions (`[ValidateAntiForgeryToken]`, body `ColumnRequest {id, name, kind, beforeId, afterId, moveToId}`), thin wrappers over `ITaskColumnService` with the caller's own user id; errors → `{error}` with the service's status (400/404); success → `{id, name, kind}` (rename uses `name`).
+- **Files:** `Controllers/TasksController.cs`.
+- **Build:** 0 errors (warnings are only the existing ImageSharp NuGet advisories).
+- **Not verified:** not run in the browser. Needs `sql/AddTaskColumns.sql` applied on the DB being used.
+
+## 2026-10-13 — «مهمة جديدة» page redesigned to match the board
+
+- **Request:** make `Tasks/Create` look like the «المهام» board.
+- **Built:** layout of `docs/design/tasks/04` in the Raqib Espresso tokens: breadcrumb + `tb-title` heading; main side = title (large) + description (counter) + **live card preview** (a board column with a `tb-card` showing «عاجل» / «للفريق كله» / «كل الفروع» / branch labels, title, due chip, recipients' initials); sticky side panel = «مرسلة لـ» segmented tiles (radios `sr-only`), per-target field (people picker with initials, selected count and search when > 6; branch select; Team / AllBranches notes), due date (`min` = `AppClock.Today`), priority segmented «عادية» / «عاجلة» (`urgent` radios false/true), send / cancel. Stacks to one column under 1024px.
+- **Unchanged:** POST action, field names, validation, `returnUrl` path. Attachments and «اطلب صورة عند تم التنفيذ» from the mockup are NOT built (no backend for them on Create).
+- **Files:** `Views/Tasks/Create.cshtml`, `wwwroot/css/task-board.css` (`tn-*` section; the file is now also loaded by Create), `Resources/SharedResource.en.resx` (7 strings).
+- **Build:** 0 errors. **Not verified:** not opened in a browser (light/dark, phone width, submit).

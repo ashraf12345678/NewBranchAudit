@@ -142,31 +142,22 @@ public class QualityDashboardService : IQualityDashboardService
         var snapshotTimes = pointEnds.Append(now).Append(periodStartUtc).Distinct().ToList();
 
         // 2026-10-09: ScoredResults — a closed «زيارة مجمّعة» is one result (combined score), its parts never count.
-        var scored = ScoredResults.OfActiveBranches(_context); // a variable, so EF can inline it inside the lambda below
-        var snapshots = await scored
-            .SelectMany(a => snapshotTimes
-                .Where(t => a.SubmittedAt < t
-                    && !scored.Any(b => b.BranchId == a.BranchId && b.SubmittedAt < t
-                        && (b.SubmittedAt > a.SubmittedAt || (b.SubmittedAt == a.SubmittedAt && b.Id > a.Id))))
-                .Select(t => new { T = t, a.TotalScore }))
-            .GroupBy(x => x.T)
-            .Select(g => new { T = g.Key, Avg = g.Average(x => x.TotalScore), Branches = g.Count() })
-            .ToListAsync(ct);
-        var byTime = snapshots.ToDictionary(s => s.T);
+        // 2026-10-13: the query itself moved to NetworkScoreSnapshots (shared with the executive home) — same SQL.
+        var byTime = await NetworkScoreSnapshots.AtAsync(_context, snapshotTimes, null, ct);
 
         if (byTime.TryGetValue(now, out var current))
         {
-            vm.ComplianceScore = Math.Round(current.Avg, 1);
+            vm.ComplianceScore = Math.Round(current.Average, 1);
             vm.BranchesInIndex = current.Branches;
         }
         if (byTime.TryGetValue(periodStartUtc, out var atStart))
-            vm.CompliancePrevious = Math.Round(atStart.Avg, 1);
+            vm.CompliancePrevious = Math.Round(atStart.Average, 1);
 
         vm.ComplianceTrend = pointDates
             .Select((d, i) => new TrendPoint
             {
                 Date = d,
-                Score = byTime.TryGetValue(pointEnds[i], out var s) ? Math.Round(s.Avg, 1) : null
+                Score = byTime.TryGetValue(pointEnds[i], out var s) ? Math.Round(s.Average, 1) : null
             })
             .ToList();
     }
@@ -177,32 +168,8 @@ public class QualityDashboardService : IQualityDashboardService
     {
         var (periodStartDt, periodEndDt, _) = LocalWindow(vm.Today, vm.RangeDays);
 
-        var top = await _context.AuditAnswers
-            .Where(ans => !ans.IsChecked && ans.Audit.Template.IncludeInScoring
-                && ans.Audit.VisitDate >= periodStartDt && ans.Audit.VisitDate < periodEndDt)
-            .GroupBy(ans => ans.QuestionId)
-            .Select(g => new { QuestionId = g.Key, Count = g.Count(), Branches = g.Select(x => x.Audit.BranchId).Distinct().Count() })
-            .OrderByDescending(x => x.Count).ThenByDescending(x => x.Branches).ThenBy(x => x.QuestionId)
-            .Take(5)
-            .ToListAsync(ct);
-        var topIds = top.Select(t => t.QuestionId).ToList();
-        var questions = await _context.AuditQuestions
-            .Where(q => topIds.Contains(q.Id))
-            .Select(q => new
-            {
-                q.Id,
-                Text = (UiLanguage.IsEnglish && q.TextEn != null ? q.TextEn : q.Text),
-                Category = (UiLanguage.IsEnglish && q.Category.NameEn != null ? q.Category.NameEn : q.Category.Name)
-            })
-            .ToDictionaryAsync(q => q.Id, ct);
-        vm.TopViolations = top.Select(t => new TopViolationRow
-        {
-            QuestionId = t.QuestionId,
-            Text = questions.GetValueOrDefault(t.QuestionId)?.Text ?? string.Empty,
-            CategoryName = questions.GetValueOrDefault(t.QuestionId)?.Category ?? string.Empty,
-            Count = t.Count,
-            BranchCount = t.Branches
-        }).ToList();
+        // 2026-10-13: the query moved to NetworkQueries (shared with the executive home) — same SQL.
+        vm.TopViolations = await NetworkQueries.TopViolationsAsync(_context, periodStartDt, periodEndDt, 5, null, ct);
     }
 
     /// <summary>The 4 KPIs for the selected ?range (the period and the one before it).</summary>
@@ -250,21 +217,9 @@ public class QualityDashboardService : IQualityDashboardService
                 && t.Severity == SeverityLevel.High, ct);
 
         // ---- KPI: average time to resolve (CreatedAt → first Resolved log), tickets resolved in the period ----
-        // GroupBy على السجلات (مش subquery جوه Average) — SQL Server ما بيقبلش aggregate فوق subquery.
-        var firstResolved = _context.TicketStatusLogs
-            .Where(l => l.Status == TicketStatus.Resolved)
-            .GroupBy(l => new { l.TicketId, l.Ticket.CreatedAt })
-            .Select(g => new { g.Key.CreatedAt, ResolvedAt = g.Min(l => l.ChangedAt) });
-        var avgHours = await firstResolved
-            .Where(x => x.ResolvedAt >= periodStartUtc && x.ResolvedAt < periodEndUtc)
-            .Select(x => (double?)EF.Functions.DateDiffHour(x.CreatedAt, x.ResolvedAt))
-            .AverageAsync(ct);
-        var avgHoursPrevious = await firstResolved
-            .Where(x => x.ResolvedAt >= previousStartUtc && x.ResolvedAt < periodStartUtc)
-            .Select(x => (double?)EF.Functions.DateDiffHour(x.CreatedAt, x.ResolvedAt))
-            .AverageAsync(ct);
-        vm.AvgResolutionDays = avgHours.HasValue ? Math.Round((decimal)avgHours.Value / 24m, 1) : null;
-        vm.AvgResolutionDaysPrevious = avgHoursPrevious.HasValue ? Math.Round((decimal)avgHoursPrevious.Value / 24m, 1) : null;
+        // 2026-10-13: the query moved to NetworkQueries (shared with the executive home) — same SQL.
+        vm.AvgResolutionDays = await NetworkQueries.AverageResolutionDaysAsync(_context, periodStartUtc, periodEndUtc, null, ct);
+        vm.AvgResolutionDaysPrevious = await NetworkQueries.AverageResolutionDaysAsync(_context, previousStartUtc, periodStartUtc, null, ct);
     }
 
     /// <summary>The last <paramref name="days"/> calendar days up to today (local dates): start, exclusive end, previous period start.</summary>

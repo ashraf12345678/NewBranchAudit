@@ -5,13 +5,15 @@
     Extracted verbatim from Dashboard/BranchHome; used by BranchHome (Variant = BranchHome) and the Maintenance
     home (Variant = Row: greeting 1.5fr + 4 cards). Future role homes: use this partial, don't rebuild the header.
     DOM order is greeting first (= the right side in RTL); never give the cards an `order` that moves it.
+    2026-10-13: Variant = Wide (executive home) = the greeting card alone, full width, + an optional Aside block
+    on its end side; the KPI wrapper is only rendered when Stats has items.
 *@
 @{
     var inv = CultureInfo.InvariantCulture;
     const double R = 50, Stroke = 10;
     var circumference = 2 * Math.PI * R;
 }
-<div class="bh-hero @(Model.Variant == HomeHeaderVariant.Row ? "bh-hero--row" : null)">
+<div class="bh-hero @(Model.Variant switch { HomeHeaderVariant.Row => "bh-hero--row", HomeHeaderVariant.Wide => "bh-hero--wide", _ => null })">
     <section class="bh-greet" aria-label="@Model.AriaLabel">
         <div class="bm-ring bh-ring shrink-0" style="--st: var(@Model.RingToneVar)" role="img"
              aria-label="@Model.RingAriaLabel">
@@ -45,12 +47,18 @@
         </div>
         <div class="min-w-0 flex-1 space-y-1.5">
             <h2 class="text-lg sm:text-xl font-black leading-snug">
-                @Model.Greeting <span aria-hidden="true">👋</span>
+                @Model.Greeting @if (Model.Wave) { <span aria-hidden="true">👋</span> }
             </h2>
             @Model.Lines
         </div>
+        @if (Model.Aside is { } aside)
+        {
+            <div class="bh-greet-aside">@aside</div>
+        }
     </section>
 
+    @if (Model.Stats.Count > 0)
+    {
     <div class="bh-kpis">
         @foreach (var stat in Model.Stats)
         {
@@ -78,4 +86,5 @@
             }
         }
     </div>
+    }
 </div>

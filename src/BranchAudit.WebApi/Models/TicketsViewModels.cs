@@ -7,20 +7,7 @@ namespace BranchAudit.WebApi.Models;
 // types and QualityManagerViewModels' ticket types, which were identical/near-identical
 // duplicates split only by which role controller happened to declare them. ----
 
-public class TicketsViewModel
-{
-    public List<TicketRow> Tickets { get; set; } = new();
-
-    /// <summary>
-    /// Set when Index was reached with a ?severity= filter (2026-09-16, dashboard stat-box
-    /// deep links) — null means "all severities". Used by the view to show which filter is
-    /// active and offer a way to clear it.
-    /// </summary>
-    public SeverityLevel? FilterSeverity { get; set; }
-
-    /// <summary>Set when Index was reached with ?openOnly=true (same 2026-09-16 change).</summary>
-    public bool FilterOpenOnly { get; set; }
-}
+// 2026-10-13: the old TicketsViewModel (rows + severity/openOnly) was replaced by TicketsPageViewModel + TicketsFilter.
 
 public class TicketRow
 {
@@ -89,6 +76,165 @@ public class TicketRow
     /// ticket Resolved; lists use the stage to show «بانتظار تأكيد الفرع» vs «بانتظار الإغلاق».</summary>
     public int? WorkOrderId { get; set; }
     public BranchAudit.Domain.Enums.WorkOrderStage? WorkOrderStage { get; set; }
+
+    // ---- 2026-10-13: the Tickets page redesign ----
+    public string? BranchCity { get; set; }
+    public DateTime? ClosedAt { get; set; }
+
+    /// <summary>«اعتماد الإغلاق» / «رفض»: ValidateTickets + Resolved (+ stage 8 for a work-order ticket). Set by
+    /// TicketListQuery.SetActions together with CanResolve / CanConfirmMaintenance — the one place the row rules live.</summary>
+    public bool CanValidateClose { get; set; }
+
+    /// <summary>«بانتظار قراري»: any of the three row actions.</summary>
+    public bool CanAct => CanResolve || CanConfirmMaintenance || CanValidateClose;
+}
+
+/// <summary>2026-10-13: the «الوقت المتبقي (SLA)» cell — CreatedAt → DueDate in business dates; overdue = TicketRow.IsOverdue.</summary>
+public enum TicketSlaKind { None, OnTrack, Soon, Overdue, ClosedOnTime, ClosedLate }
+
+public readonly record struct TicketSla(TicketSlaKind Kind, int Days, int TotalDays, double Percent)
+{
+    /// <summary>≤ this many days left → orange.</summary>
+    public const int SoonDays = 2;
+
+    public static TicketSla Of(TicketRow t, DateOnly today)
+    {
+        if (!t.DueDate.HasValue)
+            return new(TicketSlaKind.None, 0, 0, 0);
+        var due = DateOnly.FromDateTime(t.DueDate.Value);
+        var created = DateOnly.FromDateTime(AppClock.ToBusinessTime(t.CreatedAt));
+        var total = Math.Max(1, due.DayNumber - created.DayNumber);
+        if (t.Status == nameof(TicketStatus.Closed))
+        {
+            if (!t.ClosedAt.HasValue)
+                return new(TicketSlaKind.None, 0, total, 0);
+            var closed = DateOnly.FromDateTime(AppClock.ToBusinessTime(t.ClosedAt.Value));
+            return closed <= due ? new(TicketSlaKind.ClosedOnTime, 0, total, 100) : new(TicketSlaKind.ClosedLate, closed.DayNumber - due.DayNumber, total, 100);
+        }
+        if (t.IsOverdue)
+            return new(TicketSlaKind.Overdue, today.DayNumber - due.DayNumber, total, 100);
+        var left = due.DayNumber - today.DayNumber;
+        var percent = Math.Clamp((today.DayNumber - created.DayNumber) * 100.0 / total, 0, 100);
+        return new(left <= SoonDays ? TicketSlaKind.Soon : TicketSlaKind.OnTrack, left, total, percent);
+    }
+}
+
+public class TicketOption
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? City { get; set; }
+}
+
+/// <summary>2026-10-13: the dropdown contents of the filter bar — branches inside the caller's ViewTickets scope only.</summary>
+public class TicketFilterOptions
+{
+    public List<string> Cities { get; set; } = new();
+    public List<TicketOption> Branches { get; set; } = new();
+    public List<TicketOption> Types { get; set; } = new();
+    public List<TicketOption> Departments { get; set; } = new();
+
+    /// <summary>False for a branch manager (one branch): no city / branch filters, no branch column, no «أكثر الفروع تذاكر».</summary>
+    public bool ShowBranches { get; set; }
+}
+
+public class TicketFilterChip
+{
+    public string Label { get; set; } = string.Empty;
+    public TicketsFilter Without { get; set; } = new();
+}
+
+/// <summary>2026-10-13: Views/Tickets/_TicketsResults.cshtml — tab counts, chips, table, pager.</summary>
+public class TicketResultsModel
+{
+    public TicketsFilter Filter { get; set; } = new();
+    public TicketFilterOptions Options { get; set; } = new();
+    public List<TicketRow> Rows { get; set; } = new();
+    public int Total { get; set; }
+    public int PageCount { get; set; } = 1;
+
+    /// <summary>Per status tab, respecting every other filter; key "" = «الكل».</summary>
+    public Dictionary<string, int> TabCounts { get; set; } = new();
+    public List<TicketFilterChip> Chips { get; set; } = new();
+    public bool CanValidate { get; set; }
+    public DateOnly Today { get; set; }
+}
+
+public class TicketStatusSlice
+{
+    public string Status { get; set; } = string.Empty;
+    public int Count { get; set; }
+}
+
+public class TicketBranchBar
+{
+    public string Name { get; set; } = string.Empty;
+    public int Open { get; set; }
+    public int Closed { get; set; }
+}
+
+/// <summary>
+/// 2026-10-13: Views/Tickets/_TicketsStats.cshtml — every number from Services/TicketStatsService (period + city + branch).
+/// Null = cannot be computed honestly → the view shows «—» or leaves the sparkline / delta out.
+/// </summary>
+public class TicketStatsModel
+{
+    /// <summary>The filter the stats were built for (no-JS fallback links of the cards keep its period / city / branch).</summary>
+    public TicketsFilter Filter { get; set; } = new();
+    public string Range { get; set; } = ExecutiveRanges.Month;
+    public int RangeDays { get; set; }
+    public DateTime Now { get; set; }
+    public string FirstName { get; set; } = string.Empty;
+    public int BranchCount { get; set; }
+    public bool ShowBranches { get; set; }
+    public bool CanValidate { get; set; }
+
+    // hero
+    public double? OnTimePercent { get; set; }
+    public int OnTimeBase { get; set; }
+    public int ClosedInPeriod { get; set; }
+    public int AwaitingMe { get; set; }
+    public decimal? AvgResolutionDays { get; set; }
+    public decimal? AvgResolutionDaysPrevious { get; set; }
+
+    // KPI cards
+    public int OpenNow { get; set; }
+    public int? OpenWeekDelta { get; set; }
+    public List<int>? OpenSpark { get; set; }
+    public int Overdue { get; set; }
+    public int? OldestOverdueDays { get; set; }
+    public int AwaitingClosure { get; set; }
+    public int? OldestClosureDays { get; set; }
+    public int HighOpen { get; set; }
+    public int? HighOpenWeekDelta { get; set; }
+    public List<int>? HighOpenSpark { get; set; }
+    public int ReopenedNow { get; set; }
+    public decimal? ReopenRate { get; set; }
+    public List<int> ReopenSpark { get; set; } = new();
+
+    // charts
+    public const int Weeks = 12;
+    public List<string> WeekLabels { get; set; } = new();
+    public List<int> OpenedPerWeek { get; set; } = new();
+    public List<int> ClosedPerWeek { get; set; } = new();
+    public List<int> OverduePerWeek { get; set; } = new();
+    public List<TicketStatusSlice> StatusSlices { get; set; } = new();
+    public List<TicketBranchBar> TopBranches { get; set; } = new();
+
+    /// <summary>Open tickets by age from AppClock.Today: 0–3, 4–7, 8–14, 15+ days.</summary>
+    public int[] AgeBuckets { get; set; } = new int[4];
+}
+
+/// <summary>2026-10-13: the whole Tickets/Index page.</summary>
+public class TicketsPageViewModel
+{
+    public TicketsFilter Filter { get; set; } = new();
+    public TicketFilterOptions Options { get; set; } = new();
+    public TicketResultsModel Results { get; set; } = new();
+    public TicketStatsModel Stats { get; set; } = new();
+    public bool CanCreate { get; set; }
+    public bool CanResolveAny { get; set; }
+    public bool CanValidate { get; set; }
 }
 
 public class BranchTicketsViewModel
@@ -154,6 +300,17 @@ public class TicketDetailsViewModel
     public List<string> ResolutionAttachments { get; set; } = new();
 
     public List<TicketStatusLogRow> StatusLogs { get; set; } = new();
+
+    // ---- 2026-10-13: the Tickets page side panel (Tickets/Preview) ----
+    public string? BranchCity { get; set; }
+    public DateTime? DueDate { get; set; }
+
+    /// <summary>The audit visit that generated the ticket (null = opened manually).</summary>
+    public DateTime? SourceVisitDate { get; set; }
+    public int? SourceAuditId { get; set; }
+
+    /// <summary>ValidateTickets + Resolved (+ stage 8 for a work-order ticket) — same rule as the Details buttons.</summary>
+    public bool CanValidateClose { get; set; }
 }
 
 public class TicketStatusLogRow

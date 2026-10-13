@@ -1,0 +1,248 @@
+@model CalibrationNetworkViewModel
+@using System.Globalization
+@using BranchAudit.Application.Calibrations
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-13: Coffee Calibration — network page (docs/design/coffee-calibration/quality-manager.png; layout/content only,
+    app theme kept). Every row is scoped through IBranchAccessService (CalibrationStatsService). Not built (out of
+    phase-1 scope): «تصدير تقرير الشهر», the week/day period tabs and the warehouse hand-over column.
+*@
+@{
+    ViewData["Title"] = L["معايرة القهوة"].Value;
+    var culture = QmDashboardFormat.DisplayCulture;
+    var inv = CultureInfo.InvariantCulture;
+    var o = Model.Options;
+    var monthKey = Model.Month.ToString("yyyy-MM", inv);
+    string Pct(decimal r) => (r * 100).ToString("0.0", inv) + "%";
+    string BarTone(decimal r) => r >= o.ExcellentPassRate ? "success" : r >= o.GoodPassRate ? "warning" : "danger";
+    var excellent = Model.RatingCount(CalibrationRatingLevel.Excellent);
+    var good = Model.RatingCount(CalibrationRatingLevel.Good);
+    var attention = Model.RatingCount(CalibrationRatingLevel.NeedsAttention);
+    string Share(int n) => Model.BranchCount == 0 ? "0" : (100m * n / Model.BranchCount).ToString("0.#", inv);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/coffee-calibration.css" asp-append-version="true" />
+}
+
+<div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+        <h1 class="font-display text-2xl font-bold text-[rgb(var(--rgb-text-heading))]">@L["معايرة القهوة — كل الفروع"]</h1>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1 flex flex-wrap items-center gap-2">
+            <span>@L["متابعة الالتزام بالوصفات والهدر في الشبكة كلها · شهر {0}", Model.Month.ToString("MMMM yyyy", culture)]</span>
+            <a asp-action="Index" asp-route-month="@Model.Month.AddMonths(-1).ToString("yyyy-MM", inv)" class="text-[rgb(var(--rgb-accent-text))] no-underline">‹ @L["السابق"]</a>
+            @if (!Model.IsCurrentMonth)
+            {
+                <a asp-action="Index" asp-route-month="@Model.Month.AddMonths(1).ToString("yyyy-MM", inv)" class="text-[rgb(var(--rgb-accent-text))] no-underline">@L["التالي"] ›</a>
+            }
+        </div>
+    </div>
+    @if (Model.CanManageRecipes)
+    {
+        <a asp-controller="CoffeeRecipes" asp-action="Index"
+           class="border border-[rgb(var(--rgb-border-strong))] bg-[rgb(var(--rgb-surface))] text-[rgb(var(--rgb-text-heading))] hover:border-[rgb(var(--rgb-accent))] text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 no-underline">
+            <i data-lucide="book-open" class="w-4 h-4"></i> @L["تعديل الوصفات"]
+        </a>
+    }
+</div>
+
+@* ---------------- KPI cards ---------------- *@
+<div class="cc-kpis">
+    <div class="cc-card cc-kpi">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-info)"><i data-lucide="store" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["فروع سجلت النهارده"]</span>
+        <span class="cc-kpi-value">@Model.LoggedToday<small>@L["من {0}", Model.BranchCount]</small></span>
+        <span class="cc-kpi-hint">@L["{0} فترة من {1}", Model.SessionsToday, Model.BranchCount * 3]</span>
+    </div>
+    <div class="cc-card cc-kpi success">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-success)"><i data-lucide="circle-check" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["نسبة الالتزام في الشبكة"]</span>
+        <span class="cc-kpi-value" dir="ltr">@(Model.Pass + Model.Fail == 0 ? "—" : Pct(Model.PassRate))</span>
+        <span class="cc-kpi-hint">@L["{0} مقبولة · {1} غير مقبولة", Model.Pass, Model.Fail]</span>
+    </div>
+    <div class="cc-card cc-kpi accent">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-accent-600)"><i data-lucide="trash-2" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["إجمالي الهدر في الشبكة"]</span>
+        <span class="cc-kpi-value">@Model.Waste.ToString("#,0", inv)<small>@L["جم"]</small></span>
+        <span class="cc-kpi-hint">@L["من أول الشهر"]</span>
+    </div>
+    <div class="cc-card cc-kpi">
+        <span class="cc-kpi-label">@L["التقييم العام للفروع"]</span>
+        <div class="cc-stack my-2" role="img" aria-label="@L["ممتاز {0} · جيد {1} · يحتاج متابعة {2}", excellent, good, attention]">
+            <span style="width: @Share(attention)%; background: rgb(var(--rgb-danger))"></span>
+            <span style="width: @Share(good)%; background: rgb(var(--rgb-info))"></span>
+            <span style="width: @Share(excellent)%; background: rgb(var(--rgb-success))"></span>
+        </div>
+        <div class="text-xs space-y-1">
+            <div class="flex justify-between"><span class="text-[rgb(var(--rgb-success-text))]">● @L["ممتاز"]</span><b>@L["{0} فروع", excellent]</b></div>
+            <div class="flex justify-between"><span class="text-[rgb(var(--rgb-info-text))]">● @L["جيد"]</span><b>@L["{0} فروع", good]</b></div>
+            <div class="flex justify-between"><span class="text-[rgb(var(--rgb-danger-text))]">● @L["يحتاج متابعة"]</span><b class="text-[rgb(var(--rgb-danger-text))]">@L["{0} فروع", attention]</b></div>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-5 items-start">
+    @* ---------------- ranking ---------------- *@
+    <section class="cc-card !p-0 overflow-hidden" id="cc-ranking">
+        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="cc-card-title font-display">@L["ترتيب الفروع"]</h2>
+                <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@L["مرتبة حسب نسبة الالتزام · اضغط على أي فرع تفتح سجله"]</p>
+            </div>
+            <div class="cc-seg" role="tablist" aria-label="@L["تصفية الفروع"]">
+                <button type="button" class="on" data-cc-rank="all" role="tab" aria-selected="true">@L["الكل"]</button>
+                <button type="button" data-cc-rank="attention" role="tab" aria-selected="false">@L["يحتاج متابعة"]</button>
+                @if (Model.IsCurrentMonth)
+                {
+                    <button type="button" data-cc-rank="notoday" role="tab" aria-selected="false">@L["ما سجلش النهارده"]</button>
+                }
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))] cc-table">
+                <thead class="cc-thead">
+                    <tr>
+                        <th class="text-start">#</th>
+                        <th class="text-start">@L["الفرع"]</th>
+                        <th class="text-start">@L["فترات اليوم"]</th>
+                        <th class="text-start">@L["مقبول"]</th>
+                        <th class="text-start">@L["مرفوض"]</th>
+                        <th class="text-start">@L["نسبة الالتزام"]</th>
+                        <th class="text-start">@L["الهدر"]</th>
+                        <th class="text-start">@L["التقييم"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ var rank = 0; }
+                    @foreach (var r in Model.Rows)
+                    {
+                        rank++;
+                        var noToday = Model.IsCurrentMonth && r.TodayShifts.Count == 0;
+                        var url = Url.Action("Index", new { branchId = r.BranchId, month = monthKey });
+                        <tr class="border-t border-[rgb(var(--rgb-border))] cursor-pointer hover:bg-[rgb(var(--rgb-surface-2)/60%)] @(noToday ? "bg-[rgb(var(--rgb-danger-bg)/35%)]" : null)"
+                            data-cc-attention="@(r.Month.Rating == CalibrationRatingLevel.NeedsAttention ? "1" : "0")" data-cc-notoday="@(noToday ? "1" : "0")"
+                            onclick="location.href='@url'">
+                            <td class="text-[rgb(var(--rgb-text-faint))] font-bold">@rank</td>
+                            <td class="font-bold text-[rgb(var(--rgb-text-heading))] whitespace-nowrap"><a href="@url" class="no-underline text-inherit">@r.BranchName</a></td>
+                            <td>
+                                <span class="cc-dots" aria-label="@L["فترات اليوم"]">
+                                    @foreach (var shift in Enum.GetValues<CalibrationShift>())
+                                    {
+                                        var done = r.TodayShifts.Contains(shift);
+                                        <span class="cc-dot @(done ? "done" : "todo")" title="@CalibrationText.Shift(shift) — @(done ? L["اتسجلت"] : L["لسه"])">@((int)shift + 1)</span>
+                                    }
+                                </span>
+                            </td>
+                            <td class="font-bold">@r.Month.Pass</td>
+                            <td class="font-bold text-[rgb(var(--rgb-danger-text))]">@r.Month.Fail</td>
+                            <td>
+                                <div class="flex items-center gap-2 min-w-[8rem]">
+                                    <div class="cc-bar @BarTone(r.Month.PassRate) w-16 shrink-0"><span style="width: @Math.Clamp(r.Month.PassRate * 100, 0, 100).ToString("0.#", inv)%"></span></div>
+                                    <b dir="ltr">@(r.Month.Total == 0 ? "—" : Pct(r.Month.PassRate))</b>
+                                </div>
+                            </td>
+                            <td class="@(r.Month.TotalWasteGrams > o.ExcellentMaxMonthlyWaste ? "text-[rgb(var(--rgb-accent-text))] font-bold" : null) whitespace-nowrap">@CalibrationText.Grams(r.Month.TotalWasteGrams) @L["جم"]</td>
+                            <td><span class="cc-pill @CalibrationText.RatingTone(r.Month.Rating)">@CalibrationText.Rating(r.Month.Rating)</span></td>
+                        </tr>
+                    }
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="8" class="p-8 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد فروع."]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="px-5 py-3 text-[11px] text-[rgb(var(--rgb-text-faint))] border-t border-[rgb(var(--rgb-border))]">
+            @L["الفترات: 1 الصباحية · 2 المسائية 1 · 3 المسائية 2 · ممتاز: التزام ≥ {0}% وهدر ≤ {1} جم · جيد: ≥ {0}% وهدر ≤ {2}، أو ≥ {3}% وهدر ≤ {1}",
+                (o.ExcellentPassRate * 100).ToString("0.#", inv), CalibrationText.Grams(o.ExcellentMaxMonthlyWaste), CalibrationText.Grams(o.GoodMaxMonthlyWaste), (o.GoodPassRate * 100).ToString("0.#", inv)]
+        </div>
+    </section>
+
+    <div class="flex flex-col gap-5 min-w-0">
+        @* ---------------- waste by bean ---------------- *@
+        <section class="cc-card">
+            <h2 class="cc-card-title font-display mb-3">@L["الهدر حسب نوع البن"]</h2>
+            @if (Model.BeanWaste.Count == 0)
+            {
+                <div class="text-center text-xs text-[rgb(var(--rgb-text-faint))] py-6">@L["لسه مفيش هدر متسجل الشهر ده."]</div>
+            }
+            else
+            {
+                <ul class="space-y-3.5">
+                    @foreach (var b in Model.BeanWaste)
+                    {
+                        var tone = b.Level switch { WasteShareLevel.High => "danger", WasteShareLevel.Normal => "warning", _ => "success" };
+                        <li>
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <b class="text-[rgb(var(--rgb-text-heading))]">@b.BeanName</b>
+                                <span class="flex items-center gap-2">
+                                    <span dir="ltr" class="inline-block text-[rgb(var(--rgb-text-muted))]">@CalibrationText.Grams(b.WasteGrams) g · @((b.Share * 100).ToString("0.0", inv))%</span>
+                                    <span class="cc-pill no-dot cc-tone-@tone">@CalibrationText.ShareLevel(b.Level)</span>
+                                </span>
+                            </div>
+                            <div class="cc-bar @tone mt-1.5"><span style="width: @Math.Clamp(b.Share * 100, 0, 100).ToString("0.#", inv)%"></span></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @* ---------------- alerts ---------------- *@
+        <section class="cc-card">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="cc-card-title font-display">@L["تنبيهات"]</h2>
+                @if (Model.Alerts.Count > 0)
+                {
+                    <span class="cc-pill no-dot cc-tone-danger">@Model.Alerts.Count</span>
+                }
+            </div>
+            @if (Model.Alerts.Count == 0)
+            {
+                <div class="text-center text-xs text-[rgb(var(--rgb-text-faint))] py-6">@L["مفيش تنبيهات 👌"]</div>
+            }
+            else
+            {
+                <ul class="space-y-2.5 max-h-[34rem] overflow-y-auto">
+                    @foreach (var a in Model.Alerts)
+                    {
+                        var (icon, tone) = a.Kind switch
+                        {
+                            "high-waste" => ("trash-2", "cc-tone-danger"),
+                            "water-tds" => ("triangle-alert", "cc-tone-warning"),
+                            _ => ("clock", "cc-tone-danger")
+                        };
+                        <li>
+                            <a href="@(a.BranchId is int bid ? Url.Action("Index", new { branchId = bid, month = monthKey }) : "#")" class="cc-alert @tone no-underline">
+                                <i data-lucide="@icon" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                                <span class="min-w-0">
+                                    <span class="cc-alert-title block">@a.Title</span>
+                                    <span class="cc-alert-detail block">@a.Detail</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var buttons = document.querySelectorAll('[data-cc-rank]');
+            var rows = document.querySelectorAll('#cc-ranking tbody tr[data-cc-attention]');
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var mode = btn.getAttribute('data-cc-rank');
+                    buttons.forEach(function (b) { b.classList.toggle('on', b === btn); b.setAttribute('aria-selected', b === btn ? 'true' : 'false'); });
+                    rows.forEach(function (tr) {
+                        var show = mode === 'all'
+                            || (mode === 'attention' && tr.getAttribute('data-cc-attention') === '1')
+                            || (mode === 'notoday' && tr.getAttribute('data-cc-notoday') === '1');
+                        tr.hidden = !show;
+                    });
+                });
+            });
+        })();
+    </script>
+}

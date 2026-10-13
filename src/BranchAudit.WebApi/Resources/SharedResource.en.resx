@@ -2715,7 +2715,7 @@ logo</value></data>
   <data name="الوسم" xml:space="preserve"><value>Label</value></data>
   <data name="الوسوم" xml:space="preserve"><value>Labels</value></data>
   <data name="بس مدير القسم يقدر يبعت مهام لغيره." xml:space="preserve"><value>Only a department manager can send tasks to others.</value></data>
-  <data name="بند جديد… (Enter للإضافة)" xml:space="preserve"><value>New item… (Enter to add)</value></data>
+  <data name="بند جديد…" xml:space="preserve"><value>New item…</value></data>
   <data name="تاريخ غير صحيح." xml:space="preserve"><value>Invalid date.</value></data>
   <data name="تحميل" xml:space="preserve"><value>Download</value></data>
   <data name="تذاكر وزيارات وامتحانات" xml:space="preserve"><value>Tickets, visits and exams</value></data>
@@ -2786,4 +2786,419 @@ logo</value></data>
   <data name="الموظفين المسؤولين" xml:space="preserve"><value>Assignees</value></data>
   <data name="موظف أو أكتر من قسمك" xml:space="preserve"><value>One or more people from your department</value></data>
   <data name="المسؤولين بيتغيروا في مهمة «شخص» بس — مش مهمة فريق أو فروع." xml:space="preserve"><value>Assignees can only be changed on a “person” task — not a team or branch task.</value></data>
+  <data name="العمود مش موجود." xml:space="preserve"><value>Column not found.</value></data>
+  <data name="نوع العمود غير معروف." xml:space="preserve"><value>Unknown column type.</value></data>
+  <data name="أقصى عدد {0} أعمدة." xml:space="preserve"><value>At most {0} columns.</value></data>
+  <data name="لازم يفضل عمود واحد على الأقل من نوع «{0}»." xml:space="preserve"><value>Keep at least one «{0}» column.</value></data>
+  <data name="اختار عمود من نفس النوع تتنقل له المهام." xml:space="preserve"><value>Choose a column of the same type to move the tasks to.</value></data>
+  <data name="اكتب اسم العمود." xml:space="preserve"><value>Enter the column name.</value></data>
+  <data name="اسم العمود طويل جدًا (الحد الأقصى {0} حرف)." xml:space="preserve"><value>The column name is too long ({0} characters max).</value></data>
+  <data name="جارية" xml:space="preserve"><value>In progress</value></data>
+  <data name="منجزة" xml:space="preserve"><value>Done</value></data>
+  <data name="لم تبدأ" xml:space="preserve"><value>Not started</value></data>
+  <data name="نوع العمود: {0}" xml:space="preserve"><value>Column type: {0}</value></data>
+  <data name="تقديم العمود" xml:space="preserve"><value>Move column earlier</value></data>
+  <data name="تأخير العمود" xml:space="preserve"><value>Move column later</value></data>
+  <data name="حذف العمود" xml:space="preserve"><value>Delete column</value></data>
+  <data name="إضافة عمود" xml:space="preserve"><value>Add column</value></data>
+  <data name="اسم العمود" xml:space="preserve"><value>Column name</value></data>
+  <data name="مثلاً: مستني رد" xml:space="preserve"><value>e.g. Waiting for reply</value></data>
+  <data name="نوع العمود" xml:space="preserve"><value>Column type</value></data>
+  <data name="النوع بيحدد حالة المهام اللي فيه — نقل مهمة لعمود «منجزة» يسجّلها إنها اتنفذت." xml:space="preserve"><value>The type sets the status of its tasks — moving a task to a «Done» column marks it done.</value></data>
+  <data name="المهام اللي فيه ({0}) تتنقل لـ:" xml:space="preserve"><value>Move its tasks ({0}) to:</value></data>
+  <data name="العمود فاضي — هيتحذف على طول." xml:space="preserve"><value>The column is empty — it will be deleted right away.</value></data>
+  <data name="مهام" xml:space="preserve"><value>Tasks</value></data>
+  <data name="عنوان المهمة" xml:space="preserve"><value>Task title</value></data>
+  <data name="مثلاً: تحديث لوحة الأسعار عند الكاشير" xml:space="preserve"><value>e.g. Update the price board at the cashier</value></data>
+  <data name="معاينة الكارت" xml:space="preserve"><value>Card preview</value></data>
+  <data name="كده هتظهر المهمة على لوحة المستلم." xml:space="preserve"><value>This is how the task will look on the recipient's board.</value></data>
+  <data name="مرسلة لـ" xml:space="preserve"><value>Send to</value></data>
+  <data name="ابحث عن موظف" xml:space="preserve"><value>Search employees</value></data>
+  <data name="{0} مدير فرع" xml:space="preserve"><value>{0} branch managers</value></data>
+  <data name="لوحة المدير التنفيذي" xml:space="preserve"><value>Executive dashboard</value></data>
+  <data name="{0}: {1} فرعًا في {2} مدن · آخر تحديث {3}" xml:space="preserve"><value>{0}: {1} branches in {2} cities · updated {3}</value></data>
+  <data name="شبكة الفروع" xml:space="preserve"><value>Branch network</value></data>
+  <data name="فرع {0}% فأكثر" xml:space="preserve"><value>branches at {0}% or more</value></data>
+  <data name="متوسط" xml:space="preserve"><value>average</value></data>
+  <data name="تحت {0}%" xml:space="preserve"><value>below {0}%</value></data>
+  <data name="{0} نقطة عن بداية الفترة" xml:space="preserve"><value>{0} pts vs the start of the period</value></data>
+  <data name="لا توجد مقارنة بعد" xml:space="preserve"><value>No comparison yet</value></data>
+  <data name="المؤشر العام {0}% — متوسط آخر تقييم لـ {1} فرع" xml:space="preserve"><value>Overall index {0}% — average of the latest score of {1} branches</value></data>
+  <data name="لا توجد تقييمات بعد" xml:space="preserve"><value>No scores yet</value></data>
+  <data name="السنة" xml:space="preserve"><value>Year</value></data>
+  <data name="خريطة الشبكة" xml:space="preserve"><value>Network map</value></data>
+  <data name="الملخص التنفيذي" xml:space="preserve"><value>Executive summary</value></data>
+  <data name="كل المدن" xml:space="preserve"><value>All cities</value></data>
+  <data name="تبويبات اللوحة" xml:space="preserve"><value>Dashboard tabs</value></data>
+  <data name="الملخص" xml:space="preserve"><value>Summary</value></data>
+  <data name="نفس الفلاتر (الفترة · المدينة) للتبويبين" xml:space="preserve"><value>Same filters (period · city) on both tabs</value></data>
+  <data name="على مستوى الشبكة" xml:space="preserve"><value>Network-wide</value></data>
+  <data name="هذا الأسبوع" xml:space="preserve"><value>This week</value></data>
+  <data name="قبل {0} أسابيع" xml:space="preserve"><value>{0} weeks ago</value></data>
+  <data name="زيارات الجودة المنفذة" xml:space="preserve"><value>Quality visits done</value></data>
+  <data name="لا توجد زيارات مجدولة في الفترة" xml:space="preserve"><value>No visits scheduled in the period</value></data>
+  <data name="الزيارات المنفذة أسبوعيًا — آخر {0} أسابيع" xml:space="preserve"><value>Visits done per week — last {0} weeks</value></data>
+  <data name="منها {0} متأخرة" xml:space="preserve"><value>{0} overdue</value></data>
+  <data name="لا توجد متأخرة" xml:space="preserve"><value>None overdue</value></data>
+  <data name="متوسط وقت حل التذكرة" xml:space="preserve"><value>Average ticket resolution time</value></data>
+  <data name="{0} يوم أسرع" xml:space="preserve"><value>{0} days faster</value></data>
+  <data name="{0} يوم أبطأ" xml:space="preserve"><value>{0} days slower</value></data>
+  <data name="نفس الفترة السابقة" xml:space="preserve"><value>Same as the previous period</value></data>
+  <data name="لا توجد تذاكر محلولة في الفترة" xml:space="preserve"><value>No tickets resolved in the period</value></data>
+  <data name="متوسط وقت الحل أسبوعيًا — آخر {0} أسابيع" xml:space="preserve"><value>Average resolution time per week — last {0} weeks</value></data>
+  <data name="إنفاق الصيانة الشهر" xml:space="preserve"><value>Maintenance spend this month</value></data>
+  <data name="{0}% من ميزانية {1}" xml:space="preserve"><value>{0}% of a {1} budget</value></data>
+  <data name="لا توجد صلاحية لعرض الصيانة" xml:space="preserve"><value>No access to maintenance</value></data>
+  <data name="اتجاه المؤشر العام — آخر {0} أسبوع" xml:space="preserve"><value>Overall index trend — last {0} weeks</value></data>
+  <data name="متوسط آخر تقييم لكل فرع" xml:space="preserve"><value>Average of each branch's latest score</value></data>
+  <data name="الهدف" xml:space="preserve"><value>Target</value></data>
+  <data name="يحتاج انتباهك" xml:space="preserve"><value>Needs your attention</value></data>
+  <data name="{0} نقاط" xml:space="preserve"><value>{0} items</value></data>
+  <data name="لا يوجد ما يستدعي انتباهك الآن" xml:space="preserve"><value>Nothing needs your attention right now</value></data>
+  <data name="المسؤول: {0}" xml:space="preserve"><value>Owner: {0}</value></data>
+  <data name="الأفضل أداءً" xml:space="preserve"><value>Top performers</value></data>
+  <data name="الأضعف أداءً" xml:space="preserve"><value>Lowest performers</value></data>
+  <data name="لا توجد فروع كافية للمقارنة" xml:space="preserve"><value>Not enough branches to compare</value></data>
+  <data name="الأداء حسب المدينة" xml:space="preserve"><value>Performance by city</value></data>
+  <data name="متوسط الفروع" xml:space="preserve"><value>Branch average</value></data>
+  <data name="لا توجد فروع" xml:space="preserve"><value>No branches</value></data>
+  <data name="{0} فروع" xml:space="preserve"><value>{0} branches</value></data>
+  <data name="كل مربع فرع — اضغطه لفتح ملف الفرع" xml:space="preserve"><value>Each tile is a branch — click it to open the branch profile</value></data>
+  <data name="أقل من {0}%" xml:space="preserve"><value>below {0}%</value></data>
+  <data name="الأضعف أولًا داخل كل مدينة" xml:space="preserve"><value>weakest first within each city</value></data>
+  <data name="متوسط {0}" xml:space="preserve"><value>average {0}</value></data>
+  <data name="بدون تقييم" xml:space="preserve"><value>No score</value></data>
+  <data name="{0} نقطة" xml:space="preserve"><value>{0} pts</value></data>
+  <data name="{0} فقط" xml:space="preserve"><value>{0} only</value></data>
+  <data name="لا توجد مخالفات في الفترة" xml:space="preserve"><value>No violations in the period</value></data>
+  <data name="التشغيل والصيانة" xml:space="preserve"><value>Operations and maintenance</value></data>
+  <data name="أوامر صيانة جارية" xml:space="preserve"><value>Running work orders</value></data>
+  <data name="{0}% في SLA" xml:space="preserve"><value>{0}% within SLA</value></data>
+  <data name="لا يوجد SLA في الفترة" xml:space="preserve"><value>No SLA data in the period</value></data>
+  <data name="إنفاق الصيانة من الميزانية" xml:space="preserve"><value>Maintenance spend vs budget</value></data>
+  <data name="{0} — لم تُحدد الميزانية" xml:space="preserve"><value>{0} — no budget set</value></data>
+  <data name="، و{0} فروع أخرى تحت {1}%" xml:space="preserve"><value>, and {0} more branches below {1}%</value></data>
+  <data name="{0} هبط {1} نقطة" xml:space="preserve"><value>{0} dropped {1} pts</value></data>
+  <data name="{0} عند {1}%" xml:space="preserve"><value>{0} at {1}%</value></data>
+  <data name="آخر تقييم {0}% (كان {1}%) — تحت {2}%" xml:space="preserve"><value>Latest score {0}% (was {1}%) — below {2}%</value></data>
+  <data name="آخر تقييم {0}% — تحت {1}%" xml:space="preserve"><value>Latest score {0}% — below {1}%</value></data>
+  <data name="{0} تذاكر عالية الخطورة متأخرة" xml:space="preserve"><value>{0} high-severity tickets overdue</value></data>
+  <data name="أقدمها متأخرة {0} يوم — {1}." xml:space="preserve"><value>The oldest is {0} days overdue — {1}.</value></data>
+  <data name="من {0}% إلى {1}% عن التقييم السابق" xml:space="preserve"><value>From {0}% to {1}% vs the previous score</value></data>
+  <data name="، و{0} فروع أخرى هبطت {1} نقاط أو أكثر" xml:space="preserve"><value>, and {0} more branches dropped {1} pts or more</value></data>
+  <data name="إنفاق الصيانة {0}% من ميزانية الشهر" xml:space="preserve"><value>Maintenance spend at {0}% of the month's budget</value></data>
+  <data name="باقي {0} يوم في الشهر — المتوقع {1}% آخر الشهر." xml:space="preserve"><value>{0} days left this month — projected {1}% by month end.</value></data>
+  <data name="الأسبوع الماضي" xml:space="preserve"><value>Last week</value></data>
+  <data name="التشغيل" xml:space="preserve"><value>Operations</value></data>
+  <data name="بحث في التذاكر" xml:space="preserve"><value>Search tickets</value></data>
+  <data name="ابحث برقم التذكرة، الفرع، الوصف..." xml:space="preserve"><value>Search by ticket number, branch, description...</value></data>
+  <data name="انتهت الجلسة — سجّل الدخول عشان تكمل" xml:space="preserve"><value>Your session has expired — sign in to continue</value></data>
+  <data name="الفلاتر محفوظة في عنوان الصفحة. بعد تسجيل الدخول ارجع هنا واضغط «إعادة المحاولة»." xml:space="preserve"><value>Your filters are kept in the page address. After signing in, come back here and press “Retry”.</value></data>
+  <data name="فلاتر التذاكر" xml:space="preserve"><value>Ticket filters</value></data>
+  <data name="الفلاتر" xml:space="preserve"><value>Filters</value></data>
+  <data name="المدينة: الكل" xml:space="preserve"><value>City: all</value></data>
+  <data name="الفرع: الكل" xml:space="preserve"><value>Branch: all</value></data>
+  <data name="النوع: الكل" xml:space="preserve"><value>Type: all</value></data>
+  <data name="المسؤول / القسم" xml:space="preserve"><value>Owner / department</value></data>
+  <data name="المسؤول / القسم: الكل" xml:space="preserve"><value>Owner / department: all</value></data>
+  <data name="بانتظار قراري" xml:space="preserve"><value>Awaiting my decision</value></data>
+  <data name="تطبيق" xml:space="preserve"><value>Apply</value></data>
+  <data name="تعذّر تحميل النتائج — النتائج المعروضة هي آخر نتائج ناجحة." xml:space="preserve"><value>Could not load the results — the list shown is the last successful one.</value></data>
+  <data name="تعذّر تحميل ملخص التذكرة." xml:space="preserve"><value>Could not load the ticket summary.</value></data>
+  <data name="مش مسموح لك تشوف التذكرة دي." xml:space="preserve"><value>You are not allowed to view this ticket.</value></data>
+  <data name="جارٍ التحميل…" xml:space="preserve"><value>Loading…</value></data>
+  <data name="هذا الربع" xml:space="preserve"><value>This quarter</value></data>
+  <data name="هذه السنة" xml:space="preserve"><value>This year</value></data>
+  <data name="أُغلقت هذا الأسبوع" xml:space="preserve"><value>closed this week</value></data>
+  <data name="أُغلقت هذا الربع" xml:space="preserve"><value>closed this quarter</value></data>
+  <data name="أُغلقت هذه السنة" xml:space="preserve"><value>closed this year</value></data>
+  <data name="أُغلقت هذا الشهر" xml:space="preserve"><value>closed this month</value></data>
+  <data name="{0} فرعًا · آخر تحديث {1} · الفترة: {2}" xml:space="preserve"><value>{0} branches · updated {1} · period: {2}</value></data>
+  <data name="بانتظار إجرائك" xml:space="preserve"><value>awaiting your action</value></data>
+  <data name="متوسط وقت الحل" xml:space="preserve"><value>Average resolution time</value></data>
+  <data name="أسرع بـ {0} يوم عن الفترة السابقة" xml:space="preserve"><value>{0} days faster than the previous period</value></data>
+  <data name="أبطأ بـ {0} يوم عن الفترة السابقة" xml:space="preserve"><value>{0} days slower than the previous period</value></data>
+  <data name="ملخص التذاكر" xml:space="preserve"><value>Tickets summary</value></data>
+  <data name="التذاكر — كل الفروع" xml:space="preserve"><value>Tickets — all branches</value></data>
+  <data name="{0}% من التذاكر المغلقة في الفترة أُغلقت في موعدها ({1} تذكرة لها موعد)" xml:space="preserve"><value>{0}% of the tickets closed in the period were closed on time ({1} tickets with a due date)</value></data>
+  <data name="لا توجد تذاكر مغلقة لها موعد نهائي في الفترة" xml:space="preserve"><value>No tickets with a due date were closed in the period</value></data>
+  <data name="بدون تغيير عن الأسبوع الماضي" xml:space="preserve"><value>No change from last week</value></data>
+  <data name="{0} {1} عن الأسبوع الماضي" xml:space="preserve"><value>{0} {1} vs last week</value></data>
+  <data name="فُتحت" xml:space="preserve"><value>Opened</value></data>
+  <data name="أُغلقت" xml:space="preserve"><value>Closed</value></data>
+  <data name="٠–٣ أيام" xml:space="preserve"><value>0–3 days</value></data>
+  <data name="٤–٧" xml:space="preserve"><value>4–7</value></data>
+  <data name="٨–١٤" xml:space="preserve"><value>8–14</value></data>
+  <data name="١٥+" xml:space="preserve"><value>15+</value></data>
+  <data name="مفتوحة الآن" xml:space="preserve"><value>Open now</value></data>
+  <data name="متأخرة عن الموعد" xml:space="preserve"><value>Overdue</value></data>
+  <data name="أقدمها متأخرة {0} يوم" xml:space="preserve"><value>Oldest is {0} days overdue</value></data>
+  <data name="لا توجد تذاكر متأخرة" xml:space="preserve"><value>No overdue tickets</value></data>
+  <data name="بانتظار اعتماد الإغلاق" xml:space="preserve"><value>Awaiting closure approval</value></data>
+  <data name="أقدمها من اليوم" xml:space="preserve"><value>Oldest is from today</value></data>
+  <data name="أقدمها منذ {0} يوم" xml:space="preserve"><value>Oldest waiting {0} days</value></data>
+  <data name="لا يوجد شيء بانتظار الاعتماد" xml:space="preserve"><value>Nothing awaiting approval</value></data>
+  <data name="عالية الخطورة مفتوحة" xml:space="preserve"><value>High severity open</value></data>
+  <data name="نسبة إعادة الفتح {0}%" xml:space="preserve"><value>Reopen rate {0}%</value></data>
+  <data name="نسبة إعادة الفتح —" xml:space="preserve"><value>Reopen rate —</value></data>
+  <data name="المفتوح مقابل المغلق" xml:space="preserve"><value>Opened vs closed</value></data>
+  <data name="آخر ١٢ أسبوعًا" xml:space="preserve"><value>last 12 weeks</value></data>
+  <data name="التذاكر المفتوحة والمغلقة في كل أسبوع من آخر ١٢ أسبوعًا" xml:space="preserve"><value>Tickets opened and closed in each of the last 12 weeks</value></data>
+  <data name="حسب الحالة" xml:space="preserve"><value>By status</value></data>
+  <data name="اضغط لتصفية الجدول" xml:space="preserve"><value>click to filter the table</value></data>
+  <data name="توزيع تذاكر الفترة حسب الحالة" xml:space="preserve"><value>The period's tickets by status</value></data>
+  <data name="التذاكر اللي اتفتحت {0}" xml:space="preserve"><value>Tickets opened {0}</value></data>
+  <data name="أكثر الفروع تذاكر" xml:space="preserve"><value>Branches with most tickets</value></data>
+  <data name="مفتوحة / مغلقة" xml:space="preserve"><value>open / closed</value></data>
+  <data name="لا توجد تذاكر في الفترة" xml:space="preserve"><value>No tickets in the period</value></data>
+  <data name="{0}: {1} مفتوحة · {2} مغلقة" xml:space="preserve"><value>{0}: {1} open · {2} closed</value></data>
+  <data name="عمر المفتوحة" xml:space="preserve"><value>Age of open tickets</value></data>
+  <data name="قائمة التذاكر" xml:space="preserve"><value>Tickets list</value></data>
+  <data name="لا توجد نتائج" xml:space="preserve"><value>No results</value></data>
+  <data name="عرض {0}–{1} من {2} تذكرة" xml:space="preserve"><value>Showing {0}–{1} of {2} tickets</value></data>
+  <data name="الفلاتر النشطة" xml:space="preserve"><value>Active filters</value></data>
+  <data name="الفلاتر النشطة:" xml:space="preserve"><value>Active filters:</value></data>
+  <data name="إزالة الفلتر {0}" xml:space="preserve"><value>Remove filter {0}</value></data>
+  <data name="مسح الكل" xml:space="preserve"><value>Clear all</value></data>
+  <data name="النوع والوصف" xml:space="preserve"><value>Type and description</value></data>
+  <data name="الوقت المتبقي (SLA)" xml:space="preserve"><value>Time left (SLA)</value></data>
+  <data name="تذكرة #{0} — اضغط Enter لعرض الملخص" xml:space="preserve"><value>Ticket #{0} — press Enter to see the summary</value></data>
+  <data name="أمر عمل · مرحلة {0}/8" xml:space="preserve"><value>Work order · stage {0}/8</value></data>
+  <data name="أُغلقت في موعدها" xml:space="preserve"><value>Closed on time</value></data>
+  <data name="أُغلقت متأخرة" xml:space="preserve"><value>Closed late</value></data>
+  <data name="الموعد النهائي {0}" xml:space="preserve"><value>Due {0}</value></data>
+  <data name="آخر يوم اليوم" xml:space="preserve"><value>Due today</value></data>
+  <data name="باقي {0} يوم" xml:space="preserve"><value>{0} days left</value></data>
+  <data name="{0} أيام" xml:space="preserve"><value>{0} days</value></data>
+  <data name="عرض التذكرة #{0}" xml:space="preserve"><value>View ticket #{0}</value></data>
+  <data name="لا توجد تذاكر بهذه الفلاتر" xml:space="preserve"><value>No tickets match these filters</value></data>
+  <data name="صفحات النتائج" xml:space="preserve"><value>Result pages</value></data>
+  <data name="الصفحة السابقة" xml:space="preserve"><value>Previous page</value></data>
+  <data name="الصفحة التالية" xml:space="preserve"><value>Next page</value></data>
+  <data name="المصدر" xml:space="preserve"><value>Source</value></data>
+  <data name="زيارة {0}" xml:space="preserve"><value>Visit {0}</value></data>
+  <data name="يدوي · {0}" xml:space="preserve"><value>Manual · {0}</value></data>
+  <data name="طريقة الحل" xml:space="preserve"><value>Resolution</value></data>
+  <data name="الصور" xml:space="preserve"><value>Photos</value></data>
+  <data name="لا توجد صور مرفقة." xml:space="preserve"><value>No photos attached.</value></data>
+  <data name="فتح التفاصيل" xml:space="preserve"><value>Open details</value></data>
+  <data name="الحالة: {0}" xml:space="preserve"><value>Status: {0}</value></data>
+  <data name="الخطورة: {0}" xml:space="preserve"><value>Severity: {0}</value></data>
+  <data name="المدينة: {0}" xml:space="preserve"><value>City: {0}</value></data>
+  <data name="الفرع: {0}" xml:space="preserve"><value>Branch: {0}</value></data>
+  <data name="النوع: {0}" xml:space="preserve"><value>Type: {0}</value></data>
+  <data name="التاريخ: {0} – {1}" xml:space="preserve"><value>Date: {0} – {1}</value></data>
+  <data name="بحث: {0}" xml:space="preserve"><value>Search: {0}</value></data>
+  <data name="قبل أسبوع" xml:space="preserve"><value>1 week ago</value></data>
+  <data name="قبل أسبوعين" xml:space="preserve"><value>2 weeks ago</value></data>
+  <data name="قبل {0} أسبوعًا" xml:space="preserve"><value>{0} weeks ago</value></data>
+  <!-- 2026-10-13: Coffee Calibration («معايرة القهوة»), phase 1 -->
+  <data name="+ نوع بن جديد" xml:space="preserve"><value>+ New coffee bean</value></data>
+  <data name="{0} أنواع" xml:space="preserve"><value>{0} types</value></data>
+  <data name="{0} اتسجلت النهارده بالفعل — افتحها من السجل لو عايز تعدّلها." xml:space="preserve"><value>{0} is already logged today — open it from the log if you want to edit it.</value></data>
+  <data name="{0}: اكتب تاريخ التحميص." xml:space="preserve"><value>{0}: enter the roast date.</value></data>
+  <data name="{0}: اكتب رقم الطحنة." xml:space="preserve"><value>{0}: enter the grind setting.</value></data>
+  <data name="{0}: الجرعة لازم تكون بين 5 و 40 جم." xml:space="preserve"><value>{0}: the dose must be between 5 and 40 g.</value></data>
+  <data name="{0}: المستخلص لازم يكون بين 10 و 600 جم." xml:space="preserve"><value>{0}: the yield must be between 10 and 600 g.</value></data>
+  <data name="{0}: الملاحظة طويلة جدًا." xml:space="preserve"><value>{0}: the note is too long.</value></data>
+  <data name="{0}: النتيجة غير صحيحة." xml:space="preserve"><value>{0}: invalid result.</value></data>
+  <data name="{0}: النظام اقترح «{1}» — لو هتغيّر النتيجة لازم تكتب السبب." xml:space="preserve"><value>{0}: the system suggested “{1}” — write a reason if you change the result.</value></data>
+  <data name="{0}: الهدر لازم يكون بين 0 و 2000 جم." xml:space="preserve"><value>{0}: waste must be between 0 and 2000 g.</value></data>
+  <data name="{0}: الوقت لازم يكون بين 5 و 600 ثانية (مثلاً 27 أو 3:05)." xml:space="preserve"><value>{0}: the time must be between 5 and 600 seconds (e.g. 27 or 3:05).</value></data>
+  <data name="{0}: تاريخ التحميص مينفعش يكون في المستقبل." xml:space="preserve"><value>{0}: the roast date can't be in the future.</value></data>
+  <data name="{0}: حرارة المية لازم تكون بين 80 و 100 °م." xml:space="preserve"><value>{0}: the water temperature must be between 80 and 100 °C.</value></data>
+  <data name="{0}: رقم الطحنة طويل جدًا." xml:space="preserve"><value>{0}: the grind setting is too long.</value></data>
+  <data name="{0} فترة من {1}" xml:space="preserve"><value>{0} of {1} shifts</value></data>
+  <data name="{0} مقبولة · {1} غير مقبولة" xml:space="preserve"><value>{0} passed · {1} failed</value></data>
+  <data name="أقصى أيام" xml:space="preserve"><value>Max days</value></data>
+  <data name="أقصى وقت" xml:space="preserve"><value>Max time</value></data>
+  <data name="أقل أيام" xml:space="preserve"><value>Min days</value></data>
+  <data name="أقل وقت" xml:space="preserve"><value>Min time</value></data>
+  <data name="أملاح المية (PPM)" xml:space="preserve"><value>Water TDS (PPM)</value></data>
+  <data name="أملاح المية برا المدى — المعايرة هتتحسب غير مقبولة" xml:space="preserve"><value>Water TDS is out of range — the calibration will count as failed</value></data>
+  <data name="أملاح المية عالية ({0} PPM)" xml:space="preserve"><value>High water TDS ({0} PPM)</value></data>
+  <data name="أملاح المية لازم تكون بين 0 و 1000 PPM." xml:space="preserve"><value>Water TDS must be between 0 and 1000 PPM.</value></data>
+  <data name="أملاح المية واطية ({0} PPM)" xml:space="preserve"><value>Low water TDS ({0} PPM)</value></data>
+  <data name="أنواع البن اللي اتعايرت" xml:space="preserve"><value>Beans calibrated</value></data>
+  <data name="أي نوع هدره أكتر من {0} جم بيظهر تنبيه لفريق الجودة" xml:space="preserve"><value>Any bean wasting more than {0} g shows an alert to the quality team</value></data>
+  <data name="إجمالي الهدر" xml:space="preserve"><value>Total waste</value></data>
+  <data name="إجمالي الهدر في الشبكة" xml:space="preserve"><value>Network waste</value></data>
+  <data name="إدارة الوصفات القياسية" xml:space="preserve"><value>Manage standard coffee recipes</value></data>
+  <data name="إسبريسو" xml:space="preserve"><value>Espresso</value></data>
+  <data name="إسبريسو للإسبريسو، وV60 / Chemex للفلتر." xml:space="preserve"><value>Espresso for espresso; V60 / Chemex for filter.</value></data>
+  <data name="إضافة وصفة" xml:space="preserve"><value>Add recipe</value></data>
+  <data name="اتسجلت" xml:space="preserve"><value>Logged</value></data>
+  <data name="اختار الفترة." xml:space="preserve"><value>Choose the shift.</value></data>
+  <data name="اختار كل أنواع البن اللي اتعايرت في الفترة دي، وكل نوع بيظهرله سطر بالوصفة بتاعته" xml:space="preserve"><value>Select every bean calibrated in this shift; each one gets a row with its recipe</value></data>
+  <data name="اختار نوع البن أو اكتب اسم نوع جديد." xml:space="preserve"><value>Choose a bean or type a new bean name.</value></data>
+  <data name="اختار نوع بن واحد على الأقل من فوق." xml:space="preserve"><value>Select at least one bean above.</value></data>
+  <data name="اختار نوع بن واحد على الأقل." xml:space="preserve"><value>Select at least one bean.</value></data>
+  <data name="اسم الباريستا" xml:space="preserve"><value>Barista name</value></data>
+  <data name="اسم الباريستا طويل جدًا." xml:space="preserve"><value>The barista name is too long.</value></data>
+  <data name="اسم نوع البن طويل جدًا." xml:space="preserve"><value>The bean name is too long.</value></data>
+  <data name="اقتراح النظام" xml:space="preserve"><value>System suggestion</value></data>
+  <data name="اقتراح النظام: {0}" xml:space="preserve"><value>System suggested: {0}</value></data>
+  <data name="اكتب اسم الباريستا." xml:space="preserve"><value>Enter the barista's name.</value></data>
+  <data name="الأيام اللي فاتت مقفولة للتعديل" xml:space="preserve"><value>Past days are locked for editing</value></data>
+  <data name="الأيام اللي فاتت مقفولة للتعديل." xml:space="preserve"><value>Past days are locked for editing.</value></data>
+  <data name="الاسم بالعربي" xml:space="preserve"><value>Arabic name</value></data>
+  <data name="الباريستا {0}" xml:space="preserve"><value>Barista {0}</value></data>
+  <data name="الباريستا · أملاح المية" xml:space="preserve"><value>Barista · Water TDS</value></data>
+  <data name="البن" xml:space="preserve"><value>Bean</value></data>
+  <data name="البن · الطريقة" xml:space="preserve"><value>Bean · Method</value></data>
+  <data name="البن قديم" xml:space="preserve"><value>Beans are stale</value></data>
+  <data name="البن لسه ما ارتاحش" xml:space="preserve"><value>Beans haven't rested yet</value></data>
+  <data name="التاريخ · الفترة" xml:space="preserve"><value>Date · Shift</value></data>
+  <data name="التقييم" xml:space="preserve"><value>Rating</value></data>
+  <data name="التقييم العام للفروع" xml:space="preserve"><value>Overall branch rating</value></data>
+  <data name="التقييم العام: {0}" xml:space="preserve"><value>Overall rating: {0}</value></data>
+  <data name="الجرعة" xml:space="preserve"><value>Dose</value></data>
+  <data name="الجرعة (جم)" xml:space="preserve"><value>Dose (g)</value></data>
+  <data name="الجرعة جم" xml:space="preserve"><value>Dose g</value></data>
+  <data name="الجرعة لازم تكون بين 5 و 40 جم." xml:space="preserve"><value>The dose must be between 5 and 40 g.</value></data>
+  <data name="الجرعة ← المستخلص" xml:space="preserve"><value>Dose → Yield</value></data>
+  <data name="الجرعة ← المية" xml:space="preserve"><value>Dose → Water</value></data>
+  <data name="الحرارة" xml:space="preserve"><value>Temp</value></data>
+  <data name="الخط = حد الـ {0}% للتقييم الممتاز" xml:space="preserve"><value>Line = the {0}% threshold for Excellent</value></data>
+  <data name="الريشيو" xml:space="preserve"><value>Ratio</value></data>
+  <data name="الريشيو بيتحسب لوحده من الجرعة والمستخلص · الخانة الحمرا = بعيدة عن وصفة النوع ده · الصفرا = تنبيه بس" xml:space="preserve"><value>The ratio is calculated from dose and yield · red cell = off this bean's recipe · amber = warning only</value></data>
+  <data name="السجل" xml:space="preserve"><value>Log</value></data>
+  <data name="السماحية" xml:space="preserve"><value>Tolerance</value></data>
+  <data name="الشهر اللي بعده" xml:space="preserve"><value>Next month</value></data>
+  <data name="الشهر اللي فات" xml:space="preserve"><value>Previous month</value></data>
+  <data name="الصباحية" xml:space="preserve"><value>Morning</value></data>
+  <data name="الطحن" xml:space="preserve"><value>Grind</value></data>
+  <data name="الطريقة" xml:space="preserve"><value>Method</value></data>
+  <data name="الفترات التلاتة اتسجلت النهارده." xml:space="preserve"><value>All three shifts are already logged today.</value></data>
+  <data name="الفترات: 1 الصباحية · 2 المسائية 1 · 3 المسائية 2 · ممتاز: التزام ≥ {0}% وهدر ≤ {1} جم · جيد: ≥ {0}% وهدر ≤ {2}، أو ≥ {3}% وهدر ≤ {1}" xml:space="preserve"><value>Shifts: 1 Morning · 2 Afternoon · 3 Evening · Excellent: pass rate ≥ {0}% and waste ≤ {1} g · Good: ≥ {0}% and waste ≤ {2}, or ≥ {3}% and waste ≤ {1}</value></data>
+  <data name="الفترة الصباحية" xml:space="preserve"><value>Morning shift</value></data>
+  <data name="الفترة المسائية 1" xml:space="preserve"><value>Afternoon shift</value></data>
+  <data name="الفترة المسائية 2" xml:space="preserve"><value>Evening shift</value></data>
+  <data name="المثالي {0} · المقبول {1}–{2}" xml:space="preserve"><value>Ideal {0} · acceptable {1}–{2}</value></data>
+  <data name="المسائية 1" xml:space="preserve"><value>Afternoon</value></data>
+  <data name="المسائية 2" xml:space="preserve"><value>Evening</value></data>
+  <data name="المستخلص" xml:space="preserve"><value>Yield</value></data>
+  <data name="المستخلص / المية (جم)" xml:space="preserve"><value>Yield / water (g)</value></data>
+  <data name="المستخلص / المية لازم يكون بين 10 و 600 جم." xml:space="preserve"><value>Yield / water must be between 10 and 600 g.</value></data>
+  <data name="المستخلص جم" xml:space="preserve"><value>Yield g</value></data>
+  <data name="المعايرات المقبولة" xml:space="preserve"><value>Passed calibrations</value></data>
+  <data name="المعايرات غير المقبولة" xml:space="preserve"><value>Failed calibrations</value></data>
+  <data name="المية جم" xml:space="preserve"><value>Water g</value></data>
+  <data name="النطاق = معايرة أنهي فروع يشوفها" xml:space="preserve"><value>Scope = which branches' calibrations they see</value></data>
+  <data name="النطاق = يسجّل معايرة لأنهي فروع" xml:space="preserve"><value>Scope = which branches they log calibrations for</value></data>
+  <data name="النوع أو الطريقة غير صحيحة." xml:space="preserve"><value>Invalid type or method.</value></data>
+  <data name="الهدر" xml:space="preserve"><value>Waste</value></data>
+  <data name="الهدر جم" xml:space="preserve"><value>Waste g</value></data>
+  <data name="الهدر حسب نوع البن" xml:space="preserve"><value>Waste by bean</value></data>
+  <data name="الوصفات القياسية" xml:space="preserve"><value>Standard recipes</value></data>
+  <data name="الوصفات المعتمدة" xml:space="preserve"><value>Approved recipes</value></data>
+  <data name="الوصفات دي بتتطبق على كل الفروع. التعديل مش بيغيّر المعايرات اللي اتسجلت قبل كده." xml:space="preserve"><value>These recipes apply to every branch. Editing one never changes calibrations already logged.</value></data>
+  <data name="الوصفات واحدة للشركة كلها — مالهاش نطاق" xml:space="preserve"><value>Recipes are company-wide — no scope</value></data>
+  <data name="الوصفة مش موجودة." xml:space="preserve"><value>Recipe not found.</value></data>
+  <data name="الوقت (ث أو د:ث)" xml:space="preserve"><value>Time (s or m:ss)</value></data>
+  <data name="بطيء / زيادة استخلاص — خشّن الطحنة" xml:space="preserve"><value>Slow / over-extracted — grind coarser</value></data>
+  <data name="بيحددها مدير الجودة لكل الفروع" xml:space="preserve"><value>Set by the quality manager for all branches</value></data>
+  <data name="تاريخ التحميص" xml:space="preserve"><value>Roast date</value></data>
+  <data name="ترتيب الفروع" xml:space="preserve"><value>Branch ranking</value></data>
+  <data name="تسجيل معايرة" xml:space="preserve"><value>Log calibration</value></data>
+  <data name="تسجيل معايرة الفترة" xml:space="preserve"><value>Log shift calibration</value></data>
+  <data name="تسجيل معايرة القهوة" xml:space="preserve"><value>Log coffee calibrations</value></data>
+  <data name="تصفية السجل" xml:space="preserve"><value>Filter the log</value></data>
+  <data name="تعديل الوصفات" xml:space="preserve"><value>Edit recipes</value></data>
+  <data name="تعديل الوصفة" xml:space="preserve"><value>Edit recipe</value></data>
+  <data name="تعديل معايرة الفترة" xml:space="preserve"><value>Edit shift calibration</value></data>
+  <data name="تم إيقاف الوصفة." xml:space="preserve"><value>Recipe deactivated.</value></data>
+  <data name="تم تفعيل الوصفة." xml:space="preserve"><value>Recipe activated.</value></data>
+  <data name="تم حفظ الوصفة." xml:space="preserve"><value>Recipe saved.</value></data>
+  <data name="تم حفظ تعديلات {0}." xml:space="preserve"><value>{0} changes saved.</value></data>
+  <data name="تم حفظ معايرة {0} ({1})." xml:space="preserve"><value>{0} calibration saved ({1}).</value></data>
+  <data name="تمت إضافة الوصفة." xml:space="preserve"><value>Recipe added.</value></data>
+  <data name="تنبيه بس — عمره ما بيخلّي المعايرة غير مقبولة." xml:space="preserve"><value>Warning only — it never fails a calibration.</value></data>
+  <data name="تنبيهات" xml:space="preserve"><value>Alerts</value></data>
+  <data name="تواصل مع مسؤول النظام لربط حسابك بفرع." xml:space="preserve"><value>Contact the system administrator to link your account to a branch.</value></data>
+  <data name="ث" xml:space="preserve"><value>s</value></data>
+  <data name="جم" xml:space="preserve"><value>g</value></data>
+  <data name="حرارة المية" xml:space="preserve"><value>Water temp</value></data>
+  <data name="حرارة المية (°م)" xml:space="preserve"><value>Water temperature (°C)</value></data>
+  <data name="حرارة المية °م" xml:space="preserve"><value>Water temp °C</value></data>
+  <data name="حرارة المية لازم تكون بين 80 و 100 °م." xml:space="preserve"><value>The water temperature must be between 80 and 100 °C.</value></data>
+  <data name="حسب اقتراح النظام" xml:space="preserve"><value>As suggested</value></data>
+  <data name="حسب اقتراح النظام ({0})" xml:space="preserve"><value>As suggested ({0})</value></data>
+  <data name="حفظ المعايرة ({0} أنواع)" xml:space="preserve"><value>Save calibration ({0} types)</value></data>
+  <data name="د" xml:space="preserve"><value>min</value></data>
+  <data name="درجة الطحن طويلة جدًا." xml:space="preserve"><value>The grind setting is too long.</value></data>
+  <data name="راجع الفلتر" xml:space="preserve"><value>Check the water filter</value></data>
+  <data name="راحة البن (يوم)" xml:space="preserve"><value>Bean rest (days)</value></data>
+  <data name="راحة البن بعد التحميص (يوم) — اختياري" xml:space="preserve"><value>Rest after roasting (days) — optional</value></data>
+  <data name="راحة {0}–{1} يوم" xml:space="preserve"><value>Rest {0}–{1} days</value></data>
+  <data name="راحة: غير محدد" xml:space="preserve"><value>Rest: not set</value></data>
+  <data name="رقم الطحنة" xml:space="preserve"><value>Grind setting</value></data>
+  <data name="سبب تغيير النتيجة (مطلوب)" xml:space="preserve"><value>Reason for changing the result (required)</value></data>
+  <data name="سبب تغيير النتيجة: {0}" xml:space="preserve"><value>Reason for changing the result: {0}</value></data>
+  <data name="سجل معايرة القهوة اليومي" xml:space="preserve"><value>Daily coffee calibration log</value></data>
+  <data name="سريع / ناقص استخلاص — نعّم الطحنة" xml:space="preserve"><value>Fast / under-extracted — grind finer</value></data>
+  <data name="سماحية الجرعة ±جم" xml:space="preserve"><value>Dose tolerance ±g</value></data>
+  <data name="سماحية الحرارة ±°م" xml:space="preserve"><value>Temp tolerance ±°C</value></data>
+  <data name="سماحية المستخلص ±جم" xml:space="preserve"><value>Yield tolerance ±g</value></data>
+  <data name="شهر {0}" xml:space="preserve"><value>{0}</value></data>
+  <data name="طريقة الإسبريسو للإسبريسو بس، وV60 / Chemex للفلتر بس." xml:space="preserve"><value>The espresso method is for espresso only, and V60 / Chemex for filter only.</value></data>
+  <data name="عرض معايرة القهوة" xml:space="preserve"><value>View coffee calibrations</value></data>
+  <data name="عمر البن" xml:space="preserve"><value>Bean age</value></data>
+  <data name="غير مقبول" xml:space="preserve"><value>Failed</value></data>
+  <data name="غير مقبولة" xml:space="preserve"><value>Failed</value></data>
+  <data name="فترات اليوم" xml:space="preserve"><value>Today's shifts</value></data>
+  <data name="فترة راحة البن لازم تكون بين 0 و 365 يوم والأدنى أقل من الأقصى." xml:space="preserve"><value>The rest window must be between 0 and 365 days, with the minimum below the maximum.</value></data>
+  <data name="فترة راحة البن محتاجة الحد الأدنى والأقصى مع بعض، أو سيبهم فاضيين." xml:space="preserve"><value>The rest window needs both minimum and maximum, or leave both empty.</value></data>
+  <data name="فروع سجلت النهارده" xml:space="preserve"><value>Branches logged today</value></data>
+  <data name="فلتر" xml:space="preserve"><value>Filter</value></data>
+  <data name="فيه نوع بن بنفس الاسم — اختاره من القائمة." xml:space="preserve"><value>A bean with this name exists — pick it from the list.</value></data>
+  <data name="فيه وصفة نشطة لنفس البن ونفس الطريقة بالفعل." xml:space="preserve"><value>There is already an active recipe for this bean and method.</value></data>
+  <data name="لا توجد فروع." xml:space="preserve"><value>No branches.</value></data>
+  <data name="لا توجد وصفات بعد." xml:space="preserve"><value>No recipes yet.</value></data>
+  <data name="لا توجد وصفات نشطة." xml:space="preserve"><value>No active recipes.</value></data>
+  <data name="لازم تكتب رقم أو درجة الطحن." xml:space="preserve"><value>Enter the grind setting.</value></data>
+  <data name="لسه مفيش معايرات متسجلة الشهر ده." xml:space="preserve"><value>No calibrations logged this month yet.</value></data>
+  <data name="لسه مفيش هدر متسجل الشهر ده." xml:space="preserve"><value>No waste logged this month yet.</value></data>
+  <data name="للفلتر ده وزن المية. الريشيو بيتحسب لوحده = المستخلص ÷ الجرعة." xml:space="preserve"><value>For filter this is the water weight. The ratio is calculated = yield ÷ dose.</value></data>
+  <data name="لو فاضي الوقت بيتسجل بس مش بيتحاسب عليه." xml:space="preserve"><value>If empty, the time is recorded but not judged.</value></data>
+  <data name="ما سجلش النهارده" xml:space="preserve"><value>Not logged today</value></data>
+  <data name="ما سجلوش أي معايرة النهارده" xml:space="preserve"><value>No calibration logged today</value></data>
+  <data name="متابعة الالتزام بالوصفات والهدر في الشبكة كلها · شهر {0}" xml:space="preserve"><value>Recipe compliance and waste across the network · {0}</value></data>
+  <data name="محمص {0} · {1} يوم" xml:space="preserve"><value>Roasted {0} · {1} days</value></data>
+  <data name="مدى الوقت" xml:space="preserve"><value>Time range</value></data>
+  <data name="مدى الوقت (ثانية) — اختياري" xml:space="preserve"><value>Time range (seconds) — optional</value></data>
+  <data name="مدى الوقت لازم يكون بين 5 و 600 ثانية والأدنى أقل من الأقصى." xml:space="preserve"><value>The time range must be between 5 and 600 seconds, with the minimum below the maximum.</value></data>
+  <data name="مدى الوقت محتاج الحد الأدنى والأقصى مع بعض، أو سيبهم فاضيين." xml:space="preserve"><value>The time range needs both minimum and maximum, or leave both empty.</value></data>
+  <data name="مرتبة حسب نسبة الالتزام · اضغط على أي فرع تفتح سجله" xml:space="preserve"><value>Sorted by pass rate · click a branch to open its log</value></data>
+  <data name="مرتفع" xml:space="preserve"><value>High</value></data>
+  <data name="معايرة القهوة" xml:space="preserve"><value>Coffee calibration</value></data>
+  <data name="معايرة القهوة اليوم" xml:space="preserve"><value>Today's coffee calibration</value></data>
+  <data name="معايرة القهوة — كل الفروع" xml:space="preserve"><value>Coffee calibration — all branches</value></data>
+  <data name="معتدل" xml:space="preserve"><value>Normal</value></data>
+  <data name="مفيش تنبيهات 👌" xml:space="preserve"><value>No alerts 👌</value></data>
+  <data name="مفيش معايرات بالتصفية دي." xml:space="preserve"><value>No calibrations match this filter.</value></data>
+  <data name="مقبول" xml:space="preserve"><value>Passed</value></data>
+  <data name="مقبولة" xml:space="preserve"><value>Passed</value></data>
+  <data name="ممتاز {0} · جيد {1} · يحتاج متابعة {2}" xml:space="preserve"><value>Excellent {0} · Good {1} · Needs attention {2}</value></data>
+  <data name="ممتاز ≤ {0} جم · جيد ≤ {1} جم في الشهر" xml:space="preserve"><value>Excellent ≤ {0} g · Good ≤ {1} g per month</value></data>
+  <data name="من أول الشهر" xml:space="preserve"><value>Since the start of the month</value></data>
+  <data name="من أول الشهر · كل نوع بن بيتحسب معايرة" xml:space="preserve"><value>Since the start of the month · each bean counts as one calibration</value></data>
+  <data name="من {0} معايرة الشهر ده" xml:space="preserve"><value>of {0} calibrations this month</value></data>
+  <data name="منخفض" xml:space="preserve"><value>Low</value></data>
+  <data name="موقوفة" xml:space="preserve"><value>Inactive</value></data>
+  <data name="نتيجة الجودة" xml:space="preserve"><value>Quality result</value></data>
+  <data name="نسبة الالتزام" xml:space="preserve"><value>Pass rate</value></data>
+  <data name="نسبة الالتزام {0}" xml:space="preserve"><value>Pass rate {0}</value></data>
+  <data name="نسبة الالتزام الشهر ده" xml:space="preserve"><value>Pass rate this month</value></data>
+  <data name="نسبة الالتزام في الشبكة" xml:space="preserve"><value>Network pass rate</value></data>
+  <data name="نشطة" xml:space="preserve"><value>Active</value></data>
+  <data name="نفس الوصفة متكررة." xml:space="preserve"><value>The same recipe is repeated.</value></data>
+  <data name="نوع البن" xml:space="preserve"><value>Coffee bean</value></data>
+  <data name="نوع البن · التحميص" xml:space="preserve"><value>Bean · Roast</value></data>
+  <data name="نوع البن غير موجود." xml:space="preserve"><value>Bean not found.</value></data>
+  <data name="هدر {0} جم في معايرة واحدة" xml:space="preserve"><value>{0} g waste in one calibration</value></data>
+  <data name="هدر الفترة دي" xml:space="preserve"><value>This shift's waste</value></data>
+  <data name="هوامش السماح خارج المدى المعقول." xml:space="preserve"><value>Tolerances are out of a sensible range.</value></data>
+  <data name="وصفة" xml:space="preserve"><value>recipe</value></data>
+  <data name="وصفة غير متاحة." xml:space="preserve"><value>Recipe not available.</value></data>
 </root>

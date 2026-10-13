@@ -1,0 +1,31 @@
+@model BranchAudit.WebApi.ViewComponents.CoffeeCalibrationTodayModel
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-13: «معايرة القهوة اليوم» — small card in the Branch Manager home's side column (CoffeeCalibrationTodayViewComponent).
+    Uses the existing .bh-card classes + the shared shift-dot styles (inline here: coffee-calibration.css is not loaded on BranchHome).
+*@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+<section class="bh-card bh-coffee" aria-labelledby="bh-coffee-title">
+    <div class="bh-card-head">
+        <h2 id="bh-coffee-title" class="bh-card-title"><i data-lucide="coffee" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["معايرة القهوة اليوم"]</h2>
+        <a asp-controller="Calibrations" asp-action="Index" class="bh-link">@L["السجل ←"]</a>
+    </div>
+    <div class="flex items-center justify-between gap-3">
+        <div class="flex gap-2">
+            @foreach (var shift in Enum.GetValues<CalibrationShift>())
+            {
+                var done = Model.TodayShifts.Contains(shift);
+                <span title="@CalibrationText.Shift(shift)"
+                      class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold @(done ? "bg-[rgb(var(--rgb-success-bg))] text-[rgb(var(--rgb-success-text))] border-[rgb(var(--rgb-success-border))]" : "bg-[rgb(var(--rgb-danger-bg))] text-[rgb(var(--rgb-danger-text))] border-[rgb(var(--rgb-danger-border))]")">
+                    <i data-lucide="@(done ? "check" : "clock")" class="w-3 h-3"></i> @CalibrationText.ShiftShort(shift)
+                </span>
+            }
+        </div>
+        <div class="text-end">
+            <div class="text-lg font-black text-[rgb(var(--rgb-text-heading))]" dir="ltr">@(Model.Month.Total == 0 ? "—" : (Model.Month.PassRate * 100).ToString("0.0", inv) + "%")</div>
+            <div class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@L["نسبة الالتزام الشهر ده"]</div>
+        </div>
+    </div>
+</section>

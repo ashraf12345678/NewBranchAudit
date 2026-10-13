@@ -1,0 +1,147 @@
+@model CoffeeRecipeFormViewModel
+@using BranchAudit.Domain.Enums
+@{
+    // 2026-10-13: shared by CoffeeRecipes/Create and CoffeeRecipes/Edit (posts to Create or Update).
+    const string field = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
+    const string label = "block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5";
+    const string help = "text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1";
+    var isEdit = Model.Id.HasValue;
+    string? N(decimal? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger">
+        <ul class="list-disc ps-5 space-y-1">
+            @foreach (var err in Model.ErrorMessages)
+            {
+                <li>@err</li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-5">
+    <form asp-action="@(isEdit ? "Update" : "Create")" method="post" class="grid grid-cols-1 md:grid-cols-2 gap-3" id="cc-recipe-form">
+        @if (isEdit)
+        {
+            <input type="hidden" name="Id" value="@Model.Id" />
+        }
+        <div>
+            <label class="@label" for="cc-bean">@L["نوع البن"]</label>
+            <select name="CoffeeBeanId" id="cc-bean" class="@field">
+                @foreach (var b in Model.Beans)
+                {
+                    <option value="@b.Id" selected="@(Model.CoffeeBeanId == b.Id)">@b.Name</option>
+                }
+                <option value="0" selected="@(Model.CoffeeBeanId == 0 && !isEdit && Model.NewBeanNameAr != null)">@L["+ نوع بن جديد"]</option>
+            </select>
+        </div>
+        <div id="cc-new-bean" class="grid grid-cols-2 gap-3 @(Model.CoffeeBeanId == 0 && Model.NewBeanNameAr != null ? null : "hidden")">
+            <div>
+                <label class="@label">@L["الاسم بالعربي"]</label>
+                <input type="text" name="NewBeanNameAr" value="@Model.NewBeanNameAr" maxlength="100" class="@field" />
+            </div>
+            <div>
+                <label class="@label">@L["الاسم بالإنجليزي"]</label>
+                <input type="text" name="NewBeanNameEn" value="@Model.NewBeanNameEn" maxlength="100" dir="ltr" class="@field" />
+            </div>
+        </div>
+        <div>
+            <label class="@label">@L["النوع"]</label>
+            <select name="Category" class="@field">
+                @foreach (var c in Enum.GetValues<CoffeeCategory>())
+                {
+                    <option value="@c" selected="@(Model.Category == c)">@CalibrationText.Category(c)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label class="@label">@L["الطريقة"]</label>
+            <select name="Method" class="@field">
+                @foreach (var m in Enum.GetValues<BrewMethod>())
+                {
+                    <option value="@m" selected="@(Model.Method == m)">@CalibrationText.Method(m)</option>
+                }
+            </select>
+            <p class="@help">@L["إسبريسو للإسبريسو، وV60 / Chemex للفلتر."]</p>
+        </div>
+        <div>
+            <label class="@label">@L["الجرعة (جم)"]</label>
+            <input type="number" name="DoseGrams" value="@N(Model.DoseGrams)" step="0.1" min="5" max="40" required dir="ltr" class="@field" />
+        </div>
+        <div>
+            <label class="@label">@L["المستخلص / المية (جم)"]</label>
+            <input type="number" name="YieldGrams" value="@N(Model.YieldGrams)" step="0.1" min="10" max="600" required dir="ltr" class="@field" />
+            <p class="@help">@L["للفلتر ده وزن المية. الريشيو بيتحسب لوحده = المستخلص ÷ الجرعة."]</p>
+        </div>
+        <div>
+            <label class="@label">@L["حرارة المية (°م)"]</label>
+            <input type="number" name="WaterTempC" value="@N(Model.WaterTempC)" step="0.5" min="80" max="100" required dir="ltr" class="@field" />
+        </div>
+        <div>
+            <label class="@label">@L["الطحن"]</label>
+            <input type="text" name="GrindSetting" value="@Model.GrindSetting" maxlength="50" required dir="ltr" class="@field" placeholder="1.5 / Medium-Coarse" />
+        </div>
+        <div>
+            <label class="@label">@L["مدى الوقت (ثانية) — اختياري"]</label>
+            <div class="grid grid-cols-2 gap-2">
+                <input type="number" name="MinTimeSeconds" value="@Model.MinTimeSeconds" min="5" max="600" dir="ltr" class="@field" placeholder="@L["من"]" aria-label="@L["أقل وقت"]" />
+                <input type="number" name="MaxTimeSeconds" value="@Model.MaxTimeSeconds" min="5" max="600" dir="ltr" class="@field" placeholder="@L["إلى"]" aria-label="@L["أقصى وقت"]" />
+            </div>
+            <p class="@help">@L["لو فاضي الوقت بيتسجل بس مش بيتحاسب عليه."]</p>
+        </div>
+        <div>
+            <label class="@label">@L["راحة البن بعد التحميص (يوم) — اختياري"]</label>
+            <div class="grid grid-cols-2 gap-2">
+                <input type="number" name="MinRestDays" value="@Model.MinRestDays" min="0" max="365" dir="ltr" class="@field" placeholder="@L["من"]" aria-label="@L["أقل أيام"]" />
+                <input type="number" name="MaxRestDays" value="@Model.MaxRestDays" min="0" max="365" dir="ltr" class="@field" placeholder="@L["إلى"]" aria-label="@L["أقصى أيام"]" />
+            </div>
+            <p class="@help">@L["تنبيه بس — عمره ما بيخلّي المعايرة غير مقبولة."]</p>
+        </div>
+        <div class="md:col-span-2 grid grid-cols-3 gap-3">
+            <div>
+                <label class="@label">@L["سماحية الجرعة ±جم"]</label>
+                <input type="number" name="DoseToleranceGrams" value="@N(Model.DoseToleranceGrams)" step="0.1" min="0" max="10" required dir="ltr" class="@field" />
+            </div>
+            <div>
+                <label class="@label">@L["سماحية المستخلص ±جم"]</label>
+                <input type="number" name="YieldToleranceGrams" value="@N(Model.YieldToleranceGrams)" step="0.5" min="0" max="100" required dir="ltr" class="@field" />
+            </div>
+            <div>
+                <label class="@label">@L["سماحية الحرارة ±°م"]</label>
+                <input type="number" name="TempToleranceC" value="@N(Model.TempToleranceC)" step="0.5" min="0" max="10" required dir="ltr" class="@field" />
+            </div>
+        </div>
+        @if (isEdit)
+        {
+            <div>
+                <label class="@label">@L["الحالة"]</label>
+                <select name="IsActive" class="@field">
+                    <option value="true" selected="@Model.IsActive">@L["نشطة"]</option>
+                    <option value="false" selected="@(!Model.IsActive)">@L["موقوفة"]</option>
+                </select>
+            </div>
+        }
+        else
+        {
+            <input type="hidden" name="IsActive" value="true" />
+        }
+        <div class="md:col-span-2 flex items-center gap-3">
+            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i> @(isEdit ? L["حفظ التعديلات"] : L["إضافة"])
+            </button>
+            <a asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-primary))] no-underline text-sm">@L["إلغاء"]</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    (function () {
+        var bean = document.getElementById('cc-bean');
+        var box = document.getElementById('cc-new-bean');
+        function sync() { box.classList.toggle('hidden', bean.value !== '0'); }
+        bean.addEventListener('change', sync);
+        sync();
+    })();
+</script>

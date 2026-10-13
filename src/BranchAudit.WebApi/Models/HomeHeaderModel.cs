@@ -21,6 +21,9 @@ public class HomeHeaderModel
     /// <summary>«صباح الخير يا X» / «مساء الخير يا X» (the 👋 is added by the partial).</summary>
     public string Greeting { get; set; } = string.Empty;
 
+    /// <summary>2026-10-13: false = a page title instead of a greeting (Tickets page): no 👋.</summary>
+    public bool Wave { get; set; } = true;
+
     /// <summary>The lines under the greeting (BranchHome: rank + «عندك N حاجات»; maintenance: the action line).</summary>
     public IHtmlContent? Lines { get; set; }
 
@@ -35,12 +38,17 @@ public class HomeHeaderModel
     public string RingAriaLabel { get; set; } = string.Empty;
 
     public List<HomeHeaderStat> Stats { get; set; } = new();
+
+    /// <summary>2026-10-13 (executive home): a block on the end side of the greeting card (after a divider), e.g. «المؤشر العام».</summary>
+    public IHtmlContent? Aside { get; set; }
 }
 
 public enum HomeHeaderVariant
 {
     BranchHome = 0,
-    Row = 1
+    Row = 1,
+    /// <summary>2026-10-13: the greeting card alone, full width, larger ring (executive home — its KPI cards sit under the tabs).</summary>
+    Wide = 2
 }
 
 /// <summary>One KPI card: label, value, optional hint line, optional link (the whole card becomes the link).</summary>

@@ -1,245 +1,245 @@
-@model TicketsViewModel
-@using BranchAudit.Domain.Enums
-@using Microsoft.AspNetCore.Authorization
-@inject IAuthorizationService AuthorizationService
+@model TicketsPageViewModel
+@*
+    2026-10-13: Tickets page redesign (docs/design/tickets; the numbers in the images are samples).
+    • The filters are ONE <form method="get" id="tk-filter"> (the search box and the period switch in the top bar join it
+      with form="tk-filter"), so without JS a submit gives the same result with a reload. With JS
+      (wwwroot/js/tickets-index.js) no filter ever reloads the page: the table part comes from Tickets/Results, the
+      header/cards/charts from Tickets/Stats (only when period / city / branch change), the URL follows with
+      history.replaceState.
+    • Filtering, scope and counts: Services/TicketListQuery; numbers: Services/TicketStatsService.
+    • Row / panel actions keep their POSTs, modals and guards; they post returnUrl = the current filtered list.
+    • Branch managers: no city / branch filters, no branch column, no «أكثر الفروع تذاكر» (server-scoped anyway).
+    • Not built (follow-ups): export, kanban view, row checkboxes + bulk actions, comments in the panel.
+*@
 @{
     ViewData["Title"] = L["التذاكر"].Value;
-    // BranchManager بيشوف تذاكر فرعه بس (عمود الفرع مش محتاج يتعرض)، QualityManager بيشوف كل
-    // الفروع (والفرع بيتعرض) — نفس الفرق اللي كان بين BranchManagerController.Tickets و
-    // QualityManagerController.Tickets قبل الدمج، هنا بقى شرط عرض واحد بدل صفحتين منفصلتين.
-    // 2026-09-16: also show the branch column for every full-access role (OperationsManager/
-    // MaintenanceManager/CEO now see every branch too, not just QualityManager — see
-    // BranchAccessService.IsFullAccessRole).
-    // 2026-10-09 (positions plan, phase 2): permission-based (was role names) — same result for the seeded positions.
-    var isBranchManagerUser = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ViewBranchHome)).Succeeded;
-    var showBranchColumn = !isBranchManagerUser;
-    // 2026-09-15: resolve/validate split. BranchManager (Handler) can only resolve a ticket
-    // (Open/Reopened → Resolved); QualityManager (Validator) can only approve/reject a Resolved
-    // ticket (→ Closed/Reopened). Neither role can jump straight to Closed anymore.
-    // 2026-09-16: department routing. Resolve rights are now per-row (t.CanResolve) — a
-    // department-routed ticket can only be resolved by that department's manager, not just any
-    // BranchManager. canValidate stays role-level since approve/reject is unaffected by routing.
-    // 2026-09-16, later same day: OperationsManager/MaintenanceManager share QualityManager's
-    // validation rights (Policies.ValidateTickets); CEO (read-only) stays excluded.
-    // 2026-10-06: MaintenanceManager no longer validates (security fix — Policies.ValidateTickets),
-    // but keeps the actions column for the per-row «حل التذكرة» on its department's tickets.
-    var canValidate = (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.ValidateTickets)).Succeeded;
-    // 2026-10-06 (maintenance phase 2): stage 7 «تأكيد الاستلام» for the branch's own manager (POST re-checks).
-    // 2026-10-10 (positions plan, phase 5): per row — anyone whose «فروعه» covers the branch (CanConfirmMaintenance).
-    var awaitingConfirmation = Model.Tickets.Count(t => t.CanConfirmMaintenance);
-    var showActionsColumn = isBranchManagerUser || canValidate || awaitingConfirmation > 0 || Model.Tickets.Any(t => t.CanResolve);
-    var columnCount = 8 + (showBranchColumn ? 1 : 0) + (showActionsColumn ? 1 : 0);
-    // 2026-09-16: dashboard stat-box deep links (?severity=High, ?openOnly=true) — see
-    // TicketsController.Index.
-    var isFiltered = Model.FilterSeverity.HasValue || Model.FilterOpenOnly;
-}
-@functions {
-    string SeverityBadgeClass(string severity) => severity switch
+    var f = Model.Filter;
+    var o = Model.Options;
+    var counts = Model.Results.TabCounts;
+    var ranges = new (string Key, string Label)[]
     {
-        "High" => "badge-high",
-        "Medium" => "badge-medium",
-        _ => "badge-low"
+        (ExecutiveRanges.Week, L["الأسبوع"].Value),
+        (ExecutiveRanges.Month, L["الشهر"].Value),
+        (ExecutiveRanges.Quarter, L["الربع"].Value),
+        (ExecutiveRanges.Year, L["السنة"].Value)
     };
-
-    string SeverityLabel(string severity) => severity switch
+    var tabs = new (string Value, string Label)[]
     {
-        "High" => L["عالية"],
-        "Medium" => L["متوسطة"],
-        _ => L["منخفضة"]
+        ("", L["الكل"].Value),
+        ("Open", L["مفتوحة"].Value),
+        ("InProgress", L["قيد المعالجة"].Value),
+        ("Resolved", L["تم الحل"].Value),
+        ("Reopened", L["أعيد فتحها"].Value),
+        ("Closed", L["مغلقة"].Value)
     };
-
-    string StatusBadgeClass(string status) => status switch
-    {
-        "Open" => "status-open",
-        "InProgress" => "status-inprogress",
-        "Resolved" => "status-resolved",
-        "Reopened" => "status-reopened",
-        "Closed" => "status-closed",
-        _ => "status-rejected"
-    };
-
-    string StatusLabel(string status) => status switch
-    {
-        "Open" => L["مفتوحة"],
-        "InProgress" => L["قيد المعالجة"],
-        "Resolved" => L["تم الحل"],
-        "Reopened" => L["أعيد فتحها"],
-        "Closed" => L["مغلقة"],
-        _ => L["مرفوضة"]
-    };
+    var severities = new (string Value, string Label)[] { ("High", L["عالية"].Value), ("Medium", L["متوسطة"].Value), ("Low", L["منخفضة"].Value) };
+    var status = f.Status ?? "";
 }
 
-@if (awaitingConfirmation > 0)
-{
-    <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-[rgb(var(--rgb-info)/40%)] bg-[rgb(var(--rgb-info)/10%)] px-5 py-4 text-sm text-[rgb(var(--rgb-text-secondary))]">
-        <i data-lucide="wrench" class="w-4 h-4 text-[rgb(var(--rgb-info-text))]"></i>
-        <span class="font-bold">@L["أعمال صيانة بانتظار تأكيد استلامك: {0}", awaitingConfirmation]</span>
-        <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["افتح التذكرة، راجع صور «بعد»، واضغط «تم الاستلام» أو ارفض بسبب."]</span>
+@section Styles {
+    <link rel="stylesheet" href="~/css/tickets-index.css" asp-append-version="true" />
+}
+
+@section TopBarTitle {
+    <div class="text-sm text-[rgb(var(--rgb-text-muted))]">@L["التشغيل"] · <b class="text-[rgb(var(--rgb-text-heading))]">@L["التذاكر"]</b></div>
+}
+
+@section TopBarActions {
+    <label class="tk-search">
+        <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+        <span class="sr-only">@L["بحث في التذاكر"]</span>
+        <input type="search" name="q" form="tk-filter" value="@f.Q" maxlength="100" autocomplete="off" data-tk-search
+               placeholder="@L["ابحث برقم التذكرة، الفرع، الوصف..."]" />
+        <kbd aria-hidden="true">/</kbd>
+    </label>
+    <div class="topbar-tabs tk-range" role="radiogroup" aria-label="@L["الفترة"]">
+        @foreach (var rg in ranges)
+        {
+            var on = rg.Key == f.Range;
+            <label class="topbar-tab @(on ? "on" : null)">
+                <input type="radio" name="range" value="@rg.Key" form="tk-filter" class="sr-only" checked="@on" />@rg.Label
+            </label>
+        }
     </div>
+    @if (Model.CanCreate)
+    {
+        <a asp-controller="Tickets" asp-action="Create" class="topbar-primary no-underline">
+            <i data-lucide="plus" class="w-4 h-4"></i> @L["تذكرة جديدة"]
+        </a>
+    }
 }
 
-<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
-    <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@(showBranchColumn ? L["كل التذاكر — جميع الفروع"] : L["تذاكر فرعك"])</h2>
-            @if (Model.FilterSeverity == SeverityLevel.High)
-            {
-                <span class="text-[11px] font-semibold text-[rgb(var(--rgb-danger-text))] bg-[rgb(var(--rgb-danger)/10%)] border border-[rgb(var(--rgb-danger-border)/60%)] rounded-full px-2.5 py-0.5">@L["عالية الخطورة فقط"]</span>
-            }
-            @if (Model.FilterOpenOnly)
-            {
-                <span class="text-[11px] font-semibold text-[rgb(var(--rgb-accent-text))] bg-[rgb(var(--rgb-accent)/10%)] border border-[rgb(var(--rgb-accent-800)/60%)] rounded-full px-2.5 py-0.5">@L["المفتوحة فقط"]</span>
-            }
-            @if (isFiltered)
-            {
-                <a asp-controller="Tickets" asp-action="Index" class="text-[11px] text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] no-underline hover:underline">@L["مسح الفلتر"]</a>
-            }
-        </div>
-        <div class="flex items-center gap-3">
-            <span class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["{0} تذكرة", Model.Tickets.Count]</span>
-            @* 2026-10-07: QualityManager / OperationsManager open tickets for any branch (CreateTickets; the BranchManager
-               keeps its home-page entry point). Server re-checks the policy. *@
-            @if (!isBranchManagerUser && (await AuthorizationService.AuthorizeAsync(User, BranchAudit.WebApi.Authorization.Policies.CreateTickets)).Succeeded)
-            {
-                <a asp-controller="Tickets" asp-action="Create" class="text-xs font-bold px-3.5 py-2 rounded-xl bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] transition no-underline inline-flex items-center gap-1.5">
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> @L["تذكرة جديدة"]
-                </a>
-            }
+<div id="tk-page" class="tk-page"
+     data-index-url="@Url.Action("Index", "Tickets")"
+     data-results-url="@Url.Action("Results", "Tickets")"
+     data-stats-url="@Url.Action("Stats", "Tickets")"
+     data-preview-url="@Url.Content("~/Tickets/Preview/")">
+
+    @* expired session during a filter change — same pattern as Audits/Create; the page and its filters stay. *@
+    <div id="tk-session" class="hidden sticky top-0 z-30" role="alert" aria-live="assertive">
+        <div class="alert-box alert-danger flex-wrap shadow-lg backdrop-blur">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div class="flex-1 space-y-1">
+                <div>@L["انتهت الجلسة — سجّل الدخول عشان تكمل"]</div>
+                <div class="text-[11px] font-normal">
+                    @L["الفلاتر محفوظة في عنوان الصفحة. بعد تسجيل الدخول ارجع هنا واضغط «إعادة المحاولة»."]
+                    <a href="@Url.Action("Login", "Account")" target="_blank" rel="noopener" class="underline font-bold ms-1">@L["تسجيل الدخول في تبويب جديد"]</a>
+                    <button type="button" data-tk-retry class="underline font-bold ms-2">@L["إعادة المحاولة"]</button>
+                </div>
+            </div>
         </div>
     </div>
-    <div class="overflow-x-auto">
-        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
-            <thead class="bg-[rgb(var(--rgb-surface)/80%)] uppercase text-[10px] text-[rgb(var(--rgb-text-muted))] font-semibold tracking-wider">
-                <tr>
-                    @if (showBranchColumn)
-                    {
-                        <th class="p-3.5 text-start">@L["الفرع"]</th>
-                    }
-                    <th class="p-3.5 text-start">@L["النوع"]</th>
-                    <th class="p-3.5 text-start">@L["الخطورة"]</th>
-                    <th class="p-3.5 text-start">@L["الحالة"]</th>
-                    <th class="p-3.5 text-start">@L["الوصف"]</th>
-                    <th class="p-3.5 text-start">@L["المسؤول"]</th>
-                    <th class="p-3.5 text-start">@L["تاريخ الفتح"]</th>
-                    <th class="p-3.5 text-start">@L["الموعد النهائي"]</th>
-                    <th class="p-3.5 text-start">@L["التفاصيل"]</th>
-                    @if (showActionsColumn)
-                    {
-                        <th class="p-3.5 text-start"></th>
-                    }
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
-                @foreach (var t in Model.Tickets)
+
+    <div id="tk-stats" class="tk-stats">
+        <partial name="_TicketsStats" model="Model.Stats" />
+    </div>
+
+    <form id="tk-filter" method="get" asp-controller="Tickets" asp-action="Index" class="tk-card tk-filterbar" role="search" aria-label="@L["فلاتر التذاكر"]">
+        <div class="tk-filter-top">
+            <div class="tk-tabs" role="radiogroup" aria-label="@L["الحالة"]">
+                <span class="tk-tab-pill" aria-hidden="true"></span>
+                @foreach (var tab in tabs)
                 {
-                    <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition">
-                        @if (showBranchColumn)
-                        {
-                            <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@t.BranchName</td>
-                        }
-                        <td class="p-3.5 font-semibold text-[rgb(var(--rgb-text-heading))]">@t.TicketTypeName</td>
-                        <td class="p-3.5"><span class="badge-severity @SeverityBadgeClass(t.Severity)">@SeverityLabel(t.Severity)</span></td>
-                        <td class="p-3.5">
-                            <span class="badge-status @StatusBadgeClass(t.Status)">@StatusLabel(t.Status)</span>
-                            @* 2026-10-06 (maintenance phase 2): stages 7 and 8 are both Resolved — the work-order stage tells them apart. *@
-                            @if (t.WorkOrderStage is WorkOrderStage woStage)
-                            {
-                                <div class="mt-1 text-[10px] font-semibold whitespace-nowrap inline-flex items-center gap-1" style="color: rgb(var(@MaintenanceText.StageTone(woStage)))"><i data-lucide="wrench" class="w-3 h-3"></i>@MaintenanceText.StageChip(woStage)</div>
-                            }
-                        </td>
-                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] max-w-xs truncate">@t.Description</td>
-                        <td class="p-3.5 text-[rgb(var(--rgb-text-secondary))]">
-                            @if (!string.IsNullOrWhiteSpace(t.AssignedToDepartmentName))
-                            {
-                                <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-accent-text))]">
-                                    <i data-lucide="network" class="w-3 h-3"></i> @t.AssignedToDepartmentName
-                                </span>
-                            }
-                            else
-                            {
-                                @(t.AssignedToName ?? L["غير محدد"])
-                            }
-                        </td>
-                        <td class="p-3.5 text-[rgb(var(--rgb-text-muted))] font-mono">@t.CreatedAt.ToString("yyyy-MM-dd")</td>
-                        <td class="p-3.5 font-mono">
-                            @if (!t.DueDate.HasValue)
-                            {
-                                <span class="text-[rgb(var(--rgb-text-subtle))]">-</span>
-                            }
-                            else if (t.IsOverdue)
-                            {
-                                <span class="inline-flex items-center gap-1 text-[rgb(var(--rgb-danger-text))] font-bold" title="@L["متأخرة"]">
-                                    <i data-lucide="alert-circle" class="w-3 h-3"></i> @t.DueDate.Value.ToString("yyyy-MM-dd")
-                                </span>
-                            }
-                            else
-                            {
-                                <span class="text-[rgb(var(--rgb-text-muted))]">@t.DueDate.Value.ToString("yyyy-MM-dd")</span>
-                            }
-                        </td>
-                        <td class="p-3.5">
-                            <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
-                               class="text-[rgb(var(--rgb-accent-text))] hover:text-[rgb(var(--rgb-accent-text-hover))] no-underline hover:underline inline-flex items-center gap-1">
-                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> @L["عرض"]
-                            </a>
-                        </td>
-                        @if (showActionsColumn)
-                        {
-                            <td class="p-3.5">
-                                <div class="flex items-center gap-1.5">
-                                    @if (t.CanConfirmMaintenance)
-                                    {
-                                        <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id"
-                                           class="text-xs no-underline bg-[rgb(var(--rgb-info)/15%)] text-[rgb(var(--rgb-info-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-info)/40%)] whitespace-nowrap">@L["تأكيد الاستلام"]</a>
-                                    }
-                                    @if (t.CanResolve)
-                                    {
-                                        <button type="button" onclick="openResolveTicketModal(@t.Id)"
-                                                class="text-xs bg-[rgb(var(--rgb-accent-600)/20%)] hover:bg-[rgb(var(--rgb-accent-600)/30%)] text-[rgb(var(--rgb-accent-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-accent-800)/60%)] transition whitespace-nowrap">
-                                            @L["حل التذكرة"]
-                                        </button>
-                                    }
-                                    @if (canValidate && t.Status == "Resolved" && (t.WorkOrderStage is null || t.WorkOrderStage == WorkOrderStage.Closure))
-                                    {
-                                        <form asp-controller="Tickets" asp-action="Approve" method="post"
-                                              onsubmit="return confirm(@Json.Serialize(L["تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟"].Value));" class="inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="ticketId" value="@t.Id" />
-                                            <button type="submit"
-                                                    class="text-xs bg-[rgb(var(--rgb-accent-600)/20%)] hover:bg-[rgb(var(--rgb-accent-600)/30%)] text-[rgb(var(--rgb-accent-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-accent-800)/60%)] transition whitespace-nowrap">
-                                                @L["اعتماد الإغلاق"]
-                                            </button>
-                                        </form>
-                                        <button type="button" onclick="openRejectTicketModal(@t.Id)"
-                                                class="text-xs bg-[rgb(var(--rgb-warning)/20%)] hover:bg-[rgb(var(--rgb-warning)/30%)] text-[rgb(var(--rgb-warning-text))] px-3 py-1.5 rounded-lg border border-[rgb(var(--rgb-warning-border)/60%)] transition whitespace-nowrap">
-                                            @L["رفض"]
-                                        </button>
-                                    }
-                                </div>
-                            </td>
-                        }
-                    </tr>
+                    var on = status == tab.Value;
+                    <label class="tk-tab @(on ? "on" : null)">
+                        <input type="radio" name="status" value="@tab.Value" class="sr-only" checked="@on" />
+                        <span>@tab.Label</span>
+                        <span class="tk-tab-count" data-tk-count="@tab.Value">@counts.GetValueOrDefault(tab.Value)</span>
+                    </label>
                 }
-                @if (!Model.Tickets.Any())
+                @* values reachable from the cards / old links only (shown as a chip, no tab of their own) *@
+                <input type="radio" name="status" value="@TicketsFilter.StatusActive" class="hidden" checked="@(status == TicketsFilter.StatusActive)" tabindex="-1" aria-hidden="true" />
+                <input type="radio" name="status" value="@TicketsFilter.StatusAwaitingClose" class="hidden" checked="@(status == TicketsFilter.StatusAwaitingClose)" tabindex="-1" aria-hidden="true" />
+            </div>
+            <button type="button" class="tk-filters-toggle" data-tk-filters-toggle aria-expanded="false" aria-controls="tk-filter-more">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> @L["الفلاتر"]
+            </button>
+        </div>
+
+        <div id="tk-filter-more" class="tk-filter-more">
+            <div class="tk-sev" role="group" aria-label="@L["الخطورة"]">
+                @foreach (var s in severities)
                 {
-                    <tr><td colspan="@columnCount" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد تذاكر حاليًا."]</td></tr>
+                    var on = f.Sev.Contains(s.Value);
+                    <label class="tk-toggle tk-sev-@s.Value.ToLowerInvariant() @(on ? "on" : null)">
+                        <input type="checkbox" name="sev" value="@s.Value" class="sr-only" checked="@on" />
+                        <span class="tk-dot" aria-hidden="true"></span>@s.Label
+                    </label>
                 }
-            </tbody>
-        </table>
+            </div>
+
+            @if (o.ShowBranches)
+            {
+                <label class="tk-select">
+                    <i data-lucide="map-pin" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span class="sr-only">@L["المدينة"]</span>
+                    <select name="city">
+                        <option value="">@L["المدينة: الكل"]</option>
+                        @foreach (var c in o.Cities)
+                        {
+                            <option value="@c" selected="@(c == f.City)">@c</option>
+                        }
+                    </select>
+                </label>
+                <label class="tk-select">
+                    <i data-lucide="store" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span class="sr-only">@L["الفرع"]</span>
+                    <select name="branch">
+                        <option value="">@L["الفرع: الكل"]</option>
+                        @foreach (var b in o.Branches)
+                        {
+                            <option value="@b.Id" data-city="@b.City" selected="@(b.Id == f.Branch)" hidden="@(f.City is not null && b.City != f.City)">@b.Name</option>
+                        }
+                    </select>
+                </label>
+            }
+            <label class="tk-select">
+                <i data-lucide="tag" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span class="sr-only">@L["النوع"]</span>
+                <select name="type">
+                    <option value="">@L["النوع: الكل"]</option>
+                    @foreach (var t in o.Types)
+                    {
+                        <option value="@t.Id" selected="@(t.Id == f.Type)">@t.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="tk-select">
+                <i data-lucide="network" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span class="sr-only">@L["المسؤول / القسم"]</span>
+                <select name="handler">
+                    <option value="">@L["المسؤول / القسم: الكل"]</option>
+                    <option value="@TicketsFilter.HandlerBranchManager" selected="@(f.Handler == TicketsFilter.HandlerBranchManager)">@L["مدير الفرع"]</option>
+                    @foreach (var d in o.Departments)
+                    {
+                        <option value="d@(d.Id)" selected="@(f.HandlerDepartmentId == d.Id)">@d.Name</option>
+                    }
+                </select>
+            </label>
+            <div class="tk-select tk-dates" role="group" aria-label="@L["تاريخ الفتح"]">
+                <i data-lucide="calendar" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <label><span class="sr-only">@L["من"]</span><input type="date" name="from" value="@f.From" max="@f.To" /></label>
+                <span aria-hidden="true">–</span>
+                <label><span class="sr-only">@L["إلى"]</span><input type="date" name="to" value="@f.To" min="@f.From" /></label>
+            </div>
+
+            <div class="tk-switches">
+                <label class="tk-switch">
+                    <input type="checkbox" name="overdue" value="true" role="switch" checked="@f.Overdue" />
+                    <span class="tk-switch-track" aria-hidden="true"></span>@L["المتأخرة فقط"]
+                </label>
+                <label class="tk-switch">
+                    <input type="checkbox" name="mine" value="true" role="switch" checked="@f.Mine" />
+                    <span class="tk-switch-track" aria-hidden="true"></span>@L["بانتظار قراري"]
+                </label>
+            </div>
+
+            <input type="hidden" name="sort" value="@f.Sort" />
+            <input type="hidden" name="dir" value="@f.Dir" />
+            <input type="hidden" name="page" value="@f.Page" />
+            <button type="submit" class="tk-btn tk-btn-primary tk-apply">@L["تطبيق"]</button>
+        </div>
+    </form>
+
+    <div id="tk-error" class="tk-error hidden" role="alert">
+        <i data-lucide="wifi-off" class="w-4 h-4"></i>
+        <span>@L["تعذّر تحميل النتائج — النتائج المعروضة هي آخر نتائج ناجحة."]</span>
+        <button type="button" data-tk-retry class="tk-btn tk-btn-ghost">@L["إعادة المحاولة"]</button>
+    </div>
+
+    <div id="tk-results" class="tk-results-host" aria-live="polite" aria-busy="false">
+        <partial name="_TicketsResults" model="Model.Results" />
     </div>
 </div>
 
-@if (Model.Tickets.Any(t => t.CanResolve))
+@* side panel (Tickets/Preview/{id}) — from the end side; Esc / the dim background close it; the URL never changes *@
+<div id="tk-drawer" class="tk-drawer" hidden>
+    <div class="tk-drawer-backdrop" data-tk-drawer-close></div>
+    <aside class="tk-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="tk-drawer-title" tabindex="-1">
+        <div data-tk-drawer-body></div>
+    </aside>
+</div>
+
+@if (Model.CanResolveAny)
 {
     @await Html.PartialAsync("_CloseTicketModal")
 }
-@if (canValidate)
+@if (Model.CanValidate)
 {
     @await Html.PartialAsync("_RejectTicketModal")
 }
 
 @section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <script>
+        window.tkText = {
+            loadError: @Json.Serialize(L["تعذّر تحميل النتائج — النتائج المعروضة هي آخر نتائج ناجحة."].Value),
+            previewError: @Json.Serialize(L["تعذّر تحميل ملخص التذكرة."].Value),
+            forbidden: @Json.Serialize(L["مش مسموح لك تشوف التذكرة دي."].Value),
+            retry: @Json.Serialize(L["إعادة المحاولة"].Value),
+            loading: @Json.Serialize(L["جارٍ التحميل…"].Value),
+            close: @Json.Serialize(L["إغلاق"].Value)
+        };
         function openResolveTicketModal(ticketId) {
             var form = document.getElementById('resolve-ticket-form');
             if (form) form.reset();
@@ -268,4 +268,5 @@
             overlay.classList.remove('flex');
         }
     </script>
+    <script src="~/js/tickets-index.js" asp-append-version="true"></script>
 }

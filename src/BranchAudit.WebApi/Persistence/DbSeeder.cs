@@ -13,7 +13,9 @@ public static class DbSeeder
 {
     private static readonly string[] PhaseTwoKeys =
     {
-        PermissionCatalog.ViewBranchHome, PermissionCatalog.ViewQualityDashboard, PermissionCatalog.ViewOperationsDashboard
+        PermissionCatalog.ViewBranchHome, PermissionCatalog.ViewQualityDashboard, PermissionCatalog.ViewOperationsDashboard,
+        // 2026-10-13: coffee calibration keys — topped up the same way (sql/AddCoffeeCalibration.sql does the same).
+        PermissionCatalog.ViewCalibrations, PermissionCatalog.SubmitCalibrations, PermissionCatalog.ManageCoffeeRecipes
     };
 
     public static async Task SeedAsync(IServiceProvider services)

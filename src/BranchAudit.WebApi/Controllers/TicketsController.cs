@@ -39,6 +39,8 @@ public class TicketsController : Controller
     private readonly IPermissionService _permissions;
     private readonly IOrgScopeService _scope;
     private readonly IHierarchyResolver _hierarchy;
+    private readonly TicketListQuery _list;
+    private readonly TicketStatsService _stats;
 
     public TicketsController(
         IApplicationDbContext context,
@@ -50,8 +52,12 @@ public class TicketsController : Controller
         IAuthorizationService authorization,
         IPermissionService permissions,
         IOrgScopeService scope,
-        IHierarchyResolver hierarchy)
+        IHierarchyResolver hierarchy,
+        TicketListQuery list,
+        TicketStatsService stats)
     {
+        _list = list;
+        _stats = stats;
         _context = context;
         _userManager = userManager;
         _branchAccess = branchAccess;
@@ -75,98 +81,84 @@ public class TicketsController : Controller
     /// department needs to see Maintenance-routed tickets on branches they don't personally
     /// supervise) — see Ticket.AssignedToDepartmentId.
     ///
-    /// Optional <paramref name="severity"/> / <paramref name="openOnly"/> query-string filters
+    /// Optional <c>severity</c> / <c>openOnly</c> query-string filters
     /// (also 2026-09-16), so the Home dashboard's "تذاكر عالية الخطورة" and "التذاكر المفتوحة" stat
     /// boxes can deep-link to just the tickets they're counting instead of the full unfiltered
-    /// list (flagged as a gap in the 2026-09-15 clickable-stat-boxes work). <paramref
-    /// name="openOnly"/> uses the same "still open" definition as every open-ticket count
+    /// list (flagged as a gap in the 2026-09-15 clickable-stat-boxes work). <c>openOnly</c>
+    /// uses the same "still open" definition as every open-ticket count
     /// elsewhere in this controller/DashboardController (Status != Closed && Status != Rejected
     /// — i.e. also covers InProgress/Resolved/Reopened, not just the literal "Open" status), so
     /// the list a box links to always matches the number printed on that box.
+    ///
+    /// 2026-10-13: the page redesign (docs/design/tickets). Every filter lives in <see cref="TicketsFilter"/> (query string)
+    /// and is applied only by Services/TicketListQuery — the scope Where above is unchanged and runs first. Index renders
+    /// the full page; <see cref="Results"/> / <see cref="Stats"/> return the two partials the page swaps in without a
+    /// reload (wwwroot/js/tickets-index.js). ?severity= / ?openOnly= still work (TicketsFilter.Normalize).
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Index(SeverityLevel? severity, bool openOnly = false)
+    public async Task<IActionResult> Index(TicketsFilter filter)
     {
-        // 2026-10-10 (positions plan, phase 4): the ViewTickets SCOPE — All, or the user's «فروعه» branches, or
-        // tickets routed to their department, or tickets created by someone the scope covers — plus, as before, the
-        // tickets routed to the department they manage (they are its handler).
-        var spec = await _scope.ScopeAsync(User, Policies.ViewTickets);
-        var currentUser = await GetCurrentUserAsync();
-        var managedDepartmentId = currentUser?.ManagedDepartmentId;
-
-        var query = _context.Tickets
-            .Include(t => t.TicketType)
-            .Include(t => t.Branch)
-            .Include(t => t.AssignedToDepartment)
-            .AsQueryable();
-
-        if (!spec.IsAll)
+        filter.Normalize();
+        var ctx = await _list.ContextAsync(User);
+        var options = await _list.OptionsAsync(ctx);
+        return View(new TicketsPageViewModel
         {
-            var branchIds = spec.BranchIds;
-            var userIds = spec.UserIds;
-            var scopeDepartmentId = spec.DepartmentId;
-            query = query.Where(t => branchIds.Contains(t.BranchId)
-                || (managedDepartmentId.HasValue && t.AssignedToDepartmentId == managedDepartmentId)
-                || (scopeDepartmentId.HasValue && t.AssignedToDepartmentId == scopeDepartmentId)
-                || (t.CreatedById != null && userIds.Contains(t.CreatedById)));
-        }
-
-        if (severity.HasValue)
-            query = query.Where(t => t.Severity == severity.Value);
-
-        if (openOnly)
-            query = query.Where(t => t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected);
-
-        var tickets = await query
-            .OrderByDescending(t => t.CreatedAt)
-            .Select(t => new TicketRow
-            {
-                Id = t.Id,
-                TicketTypeName = (UiLanguage.IsEnglish && t.TicketType.NameEn != null ? t.TicketType.NameEn : t.TicketType.Name),
-                Severity = t.Severity.ToString(),
-                Status = t.Status.ToString(),
-                Description = t.Description,
-                CreatedAt = t.CreatedAt,
-                DueDate = t.DueDate,
-                BranchName = (UiLanguage.IsEnglish && t.Branch.NameEn != null ? t.Branch.NameEn : t.Branch.Name),
-                BranchId = t.BranchId,
-                AssignedToDepartmentId = t.AssignedToDepartmentId,
-                AssignedToDepartmentName = t.AssignedToDepartment != null ? (UiLanguage.IsEnglish && t.AssignedToDepartment.NameEn != null ? t.AssignedToDepartment.NameEn : t.AssignedToDepartment.Name) : null
-            })
-            .ToListAsync();
-
-        var managerByBranchId = await GetManagerByBranchIdAsync();
-        // 2026-10-10 (phase 5): the «فروعه» branches the caller resolves tickets for.
-        var resolveBranchIds = currentUser is null ? new HashSet<int>() : await _hierarchy.ActorBranchIdsAsync(currentUser, Policies.ResolveTickets);
-        var confirmBranchIds = currentUser is null ? new HashSet<int>() : await _hierarchy.ActorBranchIdsAsync(currentUser, Policies.ConfirmMaintenanceWork);
-        // 2026-10-06: tickets with a work order leave the «حل التذكرة» flow (maintenance module).
-        var departmentTicketIds = tickets.Where(t => t.AssignedToDepartmentId.HasValue).Select(t => t.Id).ToList();
-        // 2026-10-06 (phase 2): + the stage, so lists can tell «بانتظار تأكيد الفرع» (7) from «بانتظار الإغلاق» (8)
-        // without a new TicketStatus value.
-        var workOrderByTicketId = departmentTicketIds.Count == 0
-            ? new Dictionary<int, (int Id, WorkOrderStage Stage)>()
-            : (await _context.WorkOrders.Where(w => departmentTicketIds.Contains(w.TicketId))
-                    .Select(w => new { w.TicketId, w.Id, w.Stage }).ToListAsync())
-                .ToDictionary(w => w.TicketId, w => (w.Id, w.Stage));
-        foreach (var ticket in tickets)
-        {
-            ticket.AssignedToName = managerByBranchId.TryGetValue(ticket.BranchId, out var manager) ? manager.FullName : null;
-            if (workOrderByTicketId.TryGetValue(ticket.Id, out var wo))
-            {
-                ticket.WorkOrderId = wo.Id;
-                ticket.WorkOrderStage = wo.Stage;
-            }
-            ticket.CanResolve = ticket.WorkOrderId is null
-                && CanResolveTicket(ticket.AssignedToDepartmentId, ticket.Status, resolveBranchIds.Contains(ticket.BranchId), managedDepartmentId);
-            ticket.CanConfirmMaintenance = ticket.WorkOrderStage == WorkOrderStage.BranchConfirmation && confirmBranchIds.Contains(ticket.BranchId);
-        }
-
-        return View(new TicketsViewModel
-        {
-            Tickets = tickets,
-            FilterSeverity = severity,
-            FilterOpenOnly = openOnly
+            Filter = filter,
+            Options = options,
+            Results = await _list.ResultsAsync(filter, ctx, options),
+            Stats = await _stats.BuildAsync(filter, ctx, options),
+            CanCreate = !ctx.IsBranchManager && (await _authorization.AuthorizeAsync(User, Policies.CreateTickets)).Succeeded,
+            CanResolveAny = ctx.CanResolveAny,
+            CanValidate = ctx.CanValidate
         });
+    }
+
+    /// <summary>2026-10-13: the table part of Tickets/Index (tab counts, chips, rows, pager) for the same filter — same
+    /// policy, same scope (TicketListQuery).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Results(TicketsFilter filter)
+    {
+        filter.Normalize();
+        var ctx = await _list.ContextAsync(User);
+        var options = await _list.OptionsAsync(ctx);
+        return PartialView("_TicketsResults", await _list.ResultsAsync(filter, ctx, options));
+    }
+
+    /// <summary>2026-10-13: the header + KPI cards + charts of Tickets/Index (period / city / branch only).</summary>
+    [HttpGet]
+    public async Task<IActionResult> Stats(TicketsFilter filter)
+    {
+        filter.Normalize();
+        var ctx = await _list.ContextAsync(User);
+        var options = await _list.OptionsAsync(ctx);
+        return PartialView("_TicketsStats", await _stats.BuildAsync(filter, ctx, options));
+    }
+
+    /// <summary>2026-10-13: the side panel of Tickets/Index — the same access check as <see cref="Details"/>.</summary>
+    [HttpGet("Tickets/Preview/{ticketId:int}")]
+    public async Task<IActionResult> Preview(int ticketId)
+    {
+        var ticket = await LoadTicketForDetailsAsync(ticketId);
+        if (ticket is null)
+            return NotFound();
+        var currentUser = await GetCurrentUserAsync();
+        if (!await CanViewTicketAsync(ticket, currentUser))
+            return NotFound();
+
+        var vm = await BuildTicketDetailsViewModelAsync(ticket, currentUser);
+        vm.BranchCity = ticket.Branch.City;
+        vm.DueDate = ticket.DueDate;
+        vm.CanValidateClose = (await _authorization.AuthorizeAsync(User, Policies.ValidateTickets)).Succeeded
+            && ticket.Status == TicketStatus.Resolved
+            && (vm.WorkOrderStage is null || vm.WorkOrderStage == WorkOrderStage.Closure);
+        if (ticket.SourceAuditAnswerId is { } answerId)
+        {
+            var source = await _context.AuditAnswers.Where(a => a.Id == answerId)
+                .Select(a => new { a.AuditId, a.Audit.VisitDate }).FirstOrDefaultAsync();
+            vm.SourceAuditId = source?.AuditId;
+            vm.SourceVisitDate = source?.VisitDate;
+        }
+        return PartialView("_TicketPreview", vm);
     }
 
     /// <summary>
@@ -240,27 +232,36 @@ public class TicketsController : Controller
     [HttpGet]
     public async Task<IActionResult> Details(int ticketId)
     {
-        var ticket = await _context.Tickets
-            .Include(t => t.TicketType)
-            .Include(t => t.Branch)
-            .Include(t => t.StatusLogs)
-            .Include(t => t.Attachments)
-            .Include(t => t.AssignedToDepartment)
-            .FirstOrDefaultAsync(t => t.Id == ticketId);
-
+        var ticket = await LoadTicketForDetailsAsync(ticketId);
         if (ticket is null)
             return NotFound();
 
         var currentUser = await GetCurrentUserAsync();
-        var canAccessByDepartment = ticket.AssignedToDepartmentId.HasValue
-            && currentUser?.ManagedDepartmentId == ticket.AssignedToDepartmentId;
-
-        // 2026-10-10 (positions plan, phase 4): the ViewTickets scope (branches, department, own).
-        if (!canAccessByDepartment && !TicketVisible(await _scope.ScopeAsync(User, Policies.ViewTickets), ticket.BranchId, ticket.AssignedToDepartmentId, ticket.CreatedById))
+        if (!await CanViewTicketAsync(ticket, currentUser))
             return NotFound();
 
         var vm = await BuildTicketDetailsViewModelAsync(ticket, currentUser);
         return View(vm);
+    }
+
+    private Task<Ticket?> LoadTicketForDetailsAsync(int ticketId) => _context.Tickets
+        .Include(t => t.TicketType)
+        .Include(t => t.Branch)
+        .Include(t => t.StatusLogs)
+        .Include(t => t.Attachments)
+        .Include(t => t.AssignedToDepartment)
+        .FirstOrDefaultAsync(t => t.Id == ticketId);
+
+    /// <summary>The Details access check (2026-10-13: shared with Preview, never a weaker copy): the department the caller
+    /// manages, or the ViewTickets scope (branches, department, own).</summary>
+    private async Task<bool> CanViewTicketAsync(Ticket ticket, ApplicationUser? currentUser)
+    {
+        var canAccessByDepartment = ticket.AssignedToDepartmentId.HasValue
+            && currentUser?.ManagedDepartmentId == ticket.AssignedToDepartmentId;
+
+        // 2026-10-10 (positions plan, phase 4): the ViewTickets scope (branches, department, own).
+        return canAccessByDepartment
+            || TicketVisible(await _scope.ScopeAsync(User, Policies.ViewTickets), ticket.BranchId, ticket.AssignedToDepartmentId, ticket.CreatedById);
     }
 
     /// <summary>
@@ -462,9 +463,10 @@ public class TicketsController : Controller
         List<IFormFile>? evidenceImages,
         bool requiredInvoice,
         List<decimal?>? invoiceAmounts,
-        List<IFormFile>? invoiceImages)
+        List<IFormFile>? invoiceImages,
+        string? returnUrl = null)
     {
-        var redirectBack = RedirectBackOr(nameof(Index));
+        var redirectBack = RedirectBackOr(nameof(Index), returnUrl);
 
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId);
         if (ticket is null)
@@ -622,9 +624,9 @@ public class TicketsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = Policies.ValidateTickets)]
-    public async Task<IActionResult> Approve(int ticketId)
+    public async Task<IActionResult> Approve(int ticketId, string? returnUrl = null)
     {
-        var redirectBack = RedirectBackOr(nameof(Index));
+        var redirectBack = RedirectBackOr(nameof(Index), returnUrl);
 
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId);
         if (ticket is null || !await _branchAccess.CanAccessBranchAsync(ticket.BranchId))
@@ -690,9 +692,9 @@ public class TicketsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = Policies.ValidateTickets)]
-    public async Task<IActionResult> Reopen(int ticketId, string? rejectionReason)
+    public async Task<IActionResult> Reopen(int ticketId, string? rejectionReason, string? returnUrl = null)
     {
-        var redirectBack = RedirectBackOr(nameof(Index));
+        var redirectBack = RedirectBackOr(nameof(Index), returnUrl);
 
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == ticketId);
         if (ticket is null || !await _branchAccess.CanAccessBranchAsync(ticket.BranchId))
@@ -752,9 +754,13 @@ public class TicketsController : Controller
     /// Sends the user back to whichever ticket view (Index/Branch/Details) the popup was opened
     /// from, so acting from a ticket's Details page doesn't dump them back on the list. Falls
     /// back to the given action if there's no usable Referer (e.g. a direct POST).
+    /// 2026-10-13: a posted local <paramref name="returnUrl"/> wins (the Tickets list sends its current filtered URL, so
+    /// the user lands on the same filtered list); a non-local one is ignored.
     /// </summary>
-    private IActionResult RedirectBackOr(string fallbackAction)
+    private IActionResult RedirectBackOr(string fallbackAction, string? returnUrl = null)
     {
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return LocalRedirect(returnUrl);
         var referer = Request.Headers.Referer.ToString();
         return string.IsNullOrWhiteSpace(referer) ? RedirectToAction(fallbackAction) : Redirect(referer);
     }
@@ -862,15 +868,9 @@ public class TicketsController : Controller
     /// department (2026-09-16) overrides this for display purposes — see
     /// TicketRow.AssignedToDepartmentName — but this dictionary itself is unchanged.
     /// </summary>
-    private async Task<Dictionary<int, ApplicationUser>> GetManagerByBranchIdAsync()
-    {
-        // 2026-10-09 (phase 2): branch managers = holders of ViewBranchHome (was the BranchManager role).
-        var branchManagers = await _permissions.UsersHoldingAsync(Policies.ViewBranchHome);
-        return branchManagers
-            .Where(u => u.ManagedBranchId.HasValue)
-            .GroupBy(u => u.ManagedBranchId!.Value)
-            .ToDictionary(g => g.Key, g => g.First());
-    }
+    // 2026-10-09 (phase 2): branch managers = holders of ViewBranchHome (was the BranchManager role).
+    // 2026-10-13: the lookup itself moved to TicketListQuery (shared with the list).
+    private Task<Dictionary<int, ApplicationUser>> GetManagerByBranchIdAsync() => _list.ManagerByBranchIdAsync();
 
     private async Task<TicketDetailsViewModel> BuildTicketDetailsViewModelAsync(Ticket ticket, ApplicationUser? currentUser)
     {

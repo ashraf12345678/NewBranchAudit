@@ -1,0 +1,288 @@
+@model ExecutiveHomeViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    // 2026-10-13: «الملخص» tab of the executive home (image 1). Every number: Services/ExecutiveHomeService.
+    var inv = CultureInfo.InvariantCulture;
+    string Pct(decimal v) => v.ToString("0.#", inv) + "%";
+    const string muted = "text-[rgb(var(--rgb-text-faint))]";
+    var s = Model.MaintenanceSettings;
+    var networkWideHint = Model.City is not null ? L["على مستوى الشبكة"].Value : null;
+
+    // sparkline points (server-drawn SVG, viewBox 0..100 × 0..28; oldest left → newest right, mirrored in LTR by .exh-spark)
+    string? Spark(IReadOnlyList<decimal?> values)
+    {
+        var known = values.Where(v => v.HasValue).Select(v => v!.Value).ToList();
+        if (known.Count < 2) return null;
+        decimal min = known.Min(), max = known.Max(), span = max - min == 0 ? 1 : max - min;
+        var step = 100m / (values.Count - 1);
+        return string.Join(" ", values.Select((v, i) => v is decimal x
+            ? $"{(i * step).ToString("0.##", inv)},{(24 - (x - min) / span * 20).ToString("0.##", inv)}" : null).Where(p => p != null));
+    }
+    var visitsSpark = Model.VisitsSpark.Any(v => v > 0) ? Spark(Model.VisitsSpark.Select(v => (decimal?)v).ToList()) : null;
+    var resolutionSpark = Spark(Model.ResolutionSpark);
+
+    // trend chart data (oldest first; the last point = this week)
+    var weeks = Model.Trend.Count;
+    var trendLabels = Enumerable.Range(0, weeks).Select(i =>
+    {
+        var ago = weeks - 1 - i;
+        return ago switch { 0 => L["هذا الأسبوع"].Value, 1 => L["الأسبوع الماضي"].Value, _ => L["قبل {0} أسابيع", ago].Value };
+    }).ToList();
+    var hasTrend = Model.Trend.Any(v => v.HasValue);
+}
+
+@* ================= 1. KPI cards (2×2 on phones) ================= *@
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 lg:gap-5">
+    @* visits *@
+    <div class="bh-card exh-kpi">
+        <div class="bh-kpi-label">@L["زيارات الجودة المنفذة"]</div>
+        <div class="exh-kpi-row">
+            <div class="min-w-0">
+                <div class="bh-kpi-value"><span dir="ltr" class="inline-block">@Model.VisitsCompleted / @Model.VisitsPlanned</span></div>
+                <div class="bh-kpi-hint @(Model.VisitsPlanned > 0 ? "text-[rgb(var(--rgb-success-text))]" : muted)">
+                    @if (Model.VisitsPlanned > 0)
+                    {
+                        @L["{0}% من الخطة", Math.Round(Model.VisitsCompleted * 100m / Model.VisitsPlanned).ToString("0", inv)]
+                    }
+                    else
+                    {
+                        @L["لا توجد زيارات مجدولة في الفترة"]
+                    }
+                </div>
+            </div>
+            @if (visitsSpark is not null)
+            {
+                <svg class="exh-spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="@L["الزيارات المنفذة أسبوعيًا — آخر {0} أسابيع", ExecutiveHomeViewModel.SparkWeeks]">
+                    <polyline points="@visitsSpark" fill="none" stroke="rgb(var(--rgb-navy-chart))" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+                </svg>
+            }
+        </div>
+    </div>
+
+    @* open tickets — no sparkline: a per-week open count would need the status history rebuilt per point *@
+    <a href="@Url.Action("Index", "Tickets")" class="bh-card exh-kpi bh-kpi-link no-underline">
+        <div class="bh-kpi-label">@L["التذاكر المفتوحة"]</div>
+        <div class="bh-kpi-value">@Model.OpenTickets</div>
+        <div class="bh-kpi-hint @(Model.OverdueTickets > 0 ? "text-[rgb(var(--rgb-danger-text))]" : muted)">
+            @(Model.OverdueTickets > 0 ? L["منها {0} متأخرة", Model.OverdueTickets] : L["لا توجد متأخرة"])
+        </div>
+    </a>
+
+    @* resolution time *@
+    <div class="bh-card exh-kpi">
+        <div class="bh-kpi-label">@L["متوسط وقت حل التذكرة"]</div>
+        <div class="exh-kpi-row">
+            <div class="min-w-0">
+                <div class="bh-kpi-value @(Model.AvgResolutionDays is null ? "text-[rgb(var(--rgb-text-subtle))]" : null)">
+                    @(Model.AvgResolutionDays is decimal days ? L["{0} يوم", days.ToString("0.#", inv)] : "—")
+                </div>
+                @if (Model.AvgResolutionDays is decimal now && Model.AvgResolutionDaysPrevious is decimal before)
+                {
+                    var diff = before - now;
+                    <div class="bh-kpi-hint @(diff > 0 ? "text-[rgb(var(--rgb-success-text))]" : diff < 0 ? "text-[rgb(var(--rgb-danger-text))]" : muted)">
+                        @if (diff > 0) { <span aria-hidden="true">▼</span> @L["{0} يوم أسرع", diff.ToString("0.#", inv)] }
+                        else if (diff < 0) { <span aria-hidden="true">▲</span> @L["{0} يوم أبطأ", (-diff).ToString("0.#", inv)] }
+                        else { @L["نفس الفترة السابقة"] }
+                    </div>
+                }
+                else
+                {
+                    <div class="bh-kpi-hint @muted">@(Model.AvgResolutionDays is null ? L["لا توجد تذاكر محلولة في الفترة"] : L["لا توجد مقارنة بعد"])</div>
+                }
+            </div>
+            @if (resolutionSpark is not null)
+            {
+                <svg class="exh-spark" viewBox="0 0 100 28" preserveAspectRatio="none" role="img" aria-label="@L["متوسط وقت الحل أسبوعيًا — آخر {0} أسابيع", ExecutiveHomeViewModel.SparkWeeks]">
+                    <polyline points="@resolutionSpark" fill="none" stroke="rgb(var(--rgb-navy-chart))" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+                </svg>
+            }
+        </div>
+    </div>
+
+    @* maintenance spend this month vs budget (IMaintenanceMetricsService; network-wide) *@
+    <div class="bh-card exh-kpi" title="@networkWideHint">
+        <div class="bh-kpi-label">@L["إنفاق الصيانة الشهر"]</div>
+        <div class="exh-kpi-row">
+            <div class="min-w-0">
+                <div class="bh-kpi-value exh-money @(!Model.CanViewMaintenance ? "text-[rgb(var(--rgb-text-subtle))]" : null)">
+                    @(Model.CanViewMaintenance && s is not null ? MaintenanceText.Money(Model.MonthSpend, s) : "—")
+                </div>
+                <div class="bh-kpi-hint @(Model.BudgetPercent is > 100 ? "text-[rgb(var(--rgb-danger-text))]" : Model.BudgetPercent is >= 80 ? "text-[rgb(var(--rgb-warning-text))]" : muted)">
+                    @if (Model.CanViewMaintenance && Model.BudgetPercent is int bp && s is not null)
+                    {
+                        @L["{0}% من ميزانية {1}", bp, MaintenanceText.Money(Model.MonthBudget!.Value, s)]
+                    }
+                    else if (Model.CanViewMaintenance)
+                    {
+                        @L["لم تُحدد الميزانية"]
+                    }
+                    else
+                    {
+                        @L["لا توجد صلاحية لعرض الصيانة"]
+                    }
+                </div>
+            </div>
+            @{
+                const double R = 22, Stroke = 6;
+                var circ = 2 * Math.PI * R;
+                var ringPct = Model.CanViewMaintenance ? Model.BudgetPercent : null;
+            }
+            <div class="exh-mini-ring" role="img" aria-label="@(ringPct is int rp ? L["{0}% من الميزانية", rp].Value : L["لم تُحدد الميزانية"].Value)">
+                <svg viewBox="0 0 56 56" aria-hidden="true">
+                    <circle cx="28" cy="28" r="@R.ToString(inv)" fill="none" stroke="rgb(var(--rgb-surface-3))" stroke-width="@Stroke.ToString(inv)" />
+                    @if (ringPct is int p && p > 0)
+                    {
+                        var dash = circ * Math.Min(p, 100) / 100;
+                        <circle cx="28" cy="28" r="@R.ToString(inv)" fill="none" stroke="rgb(var(@(p > 100 ? "--rgb-danger" : "--rgb-gold")))" stroke-width="@Stroke.ToString(inv)"
+                                stroke-linecap="round" stroke-dasharray="@dash.ToString("0.##", inv) @circ.ToString("0.##", inv)" transform="rotate(-90 28 28)" />
+                    }
+                </svg>
+                <span dir="ltr">@(ringPct is int t ? t.ToString(inv) : "—")</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ================= 2. Trend (start side) + «يحتاج انتباهك» ================= *@
+<div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+    <section class="section-card p-5 lg:col-span-3 min-w-0" aria-labelledby="exh-trend-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+            <h2 id="exh-trend-title" class="section-title text-lg">@L["اتجاه المؤشر العام — آخر {0} أسبوع", ExecutiveHomeViewModel.TrendWeeks]</h2>
+            <span class="text-xs @muted">@L["متوسط آخر تقييم لكل فرع"]</span>
+        </div>
+        @if (hasTrend)
+        {
+            <div class="relative h-64">
+                <canvas id="exhTrend" role="img" aria-label="@L["اتجاه المؤشر العام — آخر {0} أسبوع", ExecutiveHomeViewModel.TrendWeeks]"
+                        data-labels="@JsonSerializer.Serialize(trendLabels)"
+                        data-values="@JsonSerializer.Serialize(Model.Trend)"
+                        data-target="@Model.Target.ToString(inv)"
+                        data-target-label="@L["الهدف"]"
+                        data-series-label="@L["المؤشر العام"]"></canvas>
+            </div>
+        }
+        else
+        {
+            <div class="bh-empty h-64 flex items-center justify-center">@L["لا توجد تقييمات بعد"]</div>
+        }
+    </section>
+
+    <section class="section-card p-5 lg:col-span-2 min-w-0" aria-labelledby="exh-attn-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+            <h2 id="exh-attn-title" class="section-title text-lg">@L["يحتاج انتباهك"]</h2>
+            @if (Model.Attention.Count > 0)
+            {
+                <span class="text-xs @muted">@L["{0} نقاط", Model.Attention.Count]</span>
+            }
+        </div>
+        @if (Model.Attention.Count == 0)
+        {
+            <p class="bh-empty">@L["لا يوجد ما يستدعي انتباهك الآن"]</p>
+        }
+        else
+        {
+            <ul class="space-y-3">
+                @foreach (var item in Model.Attention)
+                {
+                    var tone = item.Tone == AttentionTone.Danger ? "danger" : "warning";
+                    <li class="exh-attn" style="--tone-bg: var(--rgb-@tone-bg); --tone-bar: var(--rgb-@tone); --tone-text: var(--rgb-@tone-text)">
+                        <div class="font-bold text-[rgb(var(--rgb-text-heading))]">
+                            @if (item.BranchId is int bid)
+                            {
+                                <a href="@Url.Action("Branch", "Dashboard", new { id = bid })" class="no-underline text-inherit hover:underline">@item.Title</a>
+                            }
+                            else
+                            {
+                                @item.Title
+                            }
+                        </div>
+                        <p class="text-sm text-[rgb(var(--rgb-text-secondary))] mt-1">@item.Detail</p>
+                        @if (item.Responsible is { } who)
+                        {
+                            <p class="text-xs @muted mt-1.5">@L["المسؤول: {0}", who]</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+
+@* ================= 3. Best · Worst · by city ================= *@
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    @foreach (var (title, list, empty) in new[]
+    {
+        (L["الأفضل أداءً"].Value, Model.Best, L["لا توجد تقييمات بعد"].Value),
+        (L["الأضعف أداءً"].Value, Model.Worst, Model.Best.Count > 0 ? L["لا توجد فروع كافية للمقارنة"].Value : L["لا توجد تقييمات بعد"].Value)
+    })
+    {
+        <section class="section-card p-5 min-w-0">
+            <div class="flex items-baseline justify-between gap-2 mb-3">
+                <h2 class="section-title text-lg">@title</h2>
+                <span class="text-xs @muted">@L["آخر تقييم"]</span>
+            </div>
+            @if (list.Count == 0)
+            {
+                <p class="bh-empty">@empty</p>
+            }
+            else
+            {
+                <ul class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var b in list)
+                    {
+                        var rating = ScoreRating.Of(b.LastScore!.Value, 1);
+                        <li>
+                            <a href="@Url.Action("Branch", "Dashboard", new { id = b.BranchId })" class="exh-rank no-underline">
+                                <span class="min-w-0 truncate">
+                                    <span class="font-bold text-[rgb(var(--rgb-text-heading))]">@b.BranchName</span>
+                                    @if (!string.IsNullOrWhiteSpace(b.AreaRegion))
+                                    {
+                                        <span class="text-xs @muted"> · @b.AreaRegion</span>
+                                    }
+                                </span>
+                                <span class="exh-bar" aria-hidden="true"><span style="width: @Math.Clamp(b.LastScore!.Value, 0, 100).ToString("0.#", inv)%; background: rgb(var(@rating.CssVar))"></span></span>
+                                <span class="font-black text-sm text-[rgb(var(--rgb-text-heading))]" dir="ltr">@Pct(b.LastScore!.Value)</span>
+                                <span class="text-xs font-bold w-12 text-end @(b.ScoreDelta is > 0 ? "text-[rgb(var(--rgb-success-text))]" : b.ScoreDelta is < 0 ? "text-[rgb(var(--rgb-danger-text))]" : muted)">
+                                    @if (b.ScoreDelta is decimal d && d != 0)
+                                    {
+                                        <span aria-hidden="true">@(d > 0 ? "▲" : "▼")</span> <span dir="ltr">@Math.Abs(d).ToString("0.#", inv)</span>
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+
+    <section class="section-card p-5 min-w-0">
+        <div class="flex items-baseline justify-between gap-2 mb-3">
+            <h2 class="section-title text-lg">@L["الأداء حسب المدينة"]</h2>
+            <span class="text-xs @muted">@L["متوسط الفروع"]</span>
+        </div>
+        @if (Model.CityPerformance.Count == 0)
+        {
+            <p class="bh-empty">@L["لا توجد فروع"]</p>
+        }
+        else
+        {
+            <ul class="space-y-2.5">
+                @foreach (var c in Model.CityPerformance)
+                {
+                    <li class="exh-city">
+                        <span class="min-w-0 truncate text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@c.Name</span>
+                        <span class="exh-bar exh-bar--thick" aria-hidden="true"><span style="width: @((c.Average ?? 0).ToString("0.#", inv))%"></span></span>
+                        <span class="font-black text-sm text-[rgb(var(--rgb-text-heading))]" dir="ltr">@(c.Average is decimal a ? Pct(a) : "—")</span>
+                        <span class="text-xs @muted whitespace-nowrap">@L["{0} فروع", c.Branches]</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+</div>

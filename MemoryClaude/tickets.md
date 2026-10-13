@@ -155,3 +155,68 @@ Built, NOT run; SQL `sql/AddUserBranchesAndEscalations.sql` not applied (after `
 - Escalation of missed visits and overdue tickets/tasks (1/3/7 days, `EscalationService`), and approval routing (quotations, invoices, stage-8 close notices → the nearest covering approver above the requester), both through `IHierarchyResolver`.
 - The employee form's «فروعه» picker is a multi-select; the branch manager is assigned only on the Branches screen.
 Full details, the routing-point table (R1–R9), the smoke test and behaviour changes: `permissions.md` → "Phases 4–6".
+
+## 2026-10-13 — Tickets page («التذاكر») redesign: filters without a page reload
+
+**Request:** `docs/design/tickets/PROMPT.md` (images + `tickets-mockup.html`; every number in them is sample data). Header + KPI cards + charts, a sticky filter bar, an SLA table and a side panel; **no filter may reload the page**. The plan was approved before coding, including the definitions of the numbers that had no source (below).
+
+**What was built**
+- **One filter model, one query.** `Models/TicketsFilter.cs` is bound from the query string by `Index`, `Results` and `Stats`. Keys: `status`, `sev` (multi), `city`, `branch`, `type`, `handler` (`bm` = no department → branch manager, `d{id}` = department), `from`/`to` (business dates on CreatedAt), `overdue`, `mine`, `q`, `sort` (id|branch|severity|sla), `dir`, `page` (25 rows), `range` (week|month|quarter|year = `ExecutiveRanges`).
+- `Normalize()` folds the old links in: `?severity=High` → `sev=High`; `?openOnly=true` → `status=active`. `status=active` = Status != Closed && != Rejected. `status=closing` = `ClosureQueue.AwaitingClosure` (the «بانتظار اعتماد الإغلاق» card).
+- **`Services/TicketListQuery`** (scoped) is the only place the filtering lives:
+  - `Scoped` = the old Index scope Where, moved unchanged (ScopeAsync + the managed department).
+  - `ApplyPlace` = city + branch, which affect both the stats and the table.
+  - `ApplyTable` = every other filter; `ApplyStatus`.
+  - The tab counts come from one `GroupBy(Status)` that respects every other filter.
+  - The projection reads only the needed columns; the work-order id and stage are correlated subqueries (no N+1).
+- **Row actions:** `SetActions` = `TicketsController.CanResolveTicket` + the existing confirm (stage 7 + «فروعه») and validate (ValidateTickets + Resolved, stage 8 for a work-order ticket) conditions. «بانتظار قراري» runs `SetActions` over light rows (`AwaitingMeIdsAsync`) — never a SQL copy of the rules.
+- `ManagerByBranchIdAsync` moved here from the controller (same lookup).
+- **`Services/TicketStatsService`** = every number of the header, cards and charts (period + city + branch only):
+  - open = `TicketListQuery.IsOpen`; overdue = `IsOverdueOn` (= `Ticket.IsOverdue` in SQL form); awaiting closure = `ClosureQueue`.
+  - Resolution time = `NetworkQueries.AverageResolutionDaysForTicketsAsync` (new overload of the same formula over a scoped ticket query; the branch-id overload is unchanged).
+- **Numbers that had no source before (definitions agreed in the plan):**
+  - ring «% في موعدها» = of the tickets closed in the period that have a DueDate, the share closed on or before it (business date). No due date → not counted; none → «—».
+  - Reopen rate = of the tickets first resolved in the period, the share with ≥ 1 Reopened log.
+  - Overdue columns per week = DueDate in that week, already passed, and not closed by it.
+  - Open / high-open sparklines + «± عن الأسبوع الماضي» = the state at each week end, rebuilt from TicketStatusLogs. **Left out** when any ticket in the set has no log, or when the rebuilt "now" ≠ the live count.
+  - Reopen sparkline = Reopened logs per week.
+  - No sparkline for overdue / awaiting closure (DueDate edits and stage-8 entry are not logged); they get «أقدمها …» lines instead.
+  - The donut and «أكثر الفروع تذاكر» (top 6) count the tickets opened in the period. «عمر المفتوحة» = all open tickets by age from `AppClock.Today`.
+- **Controller:** `Index(TicketsFilter)`, new `Results`, `Stats`, `Preview/{ticketId}`.
+  - `Preview` = the same access check as Details: `CanViewTicketAsync` + `LoadTicketForDetailsAsync`, extracted and shared.
+  - `Resolve`/`Approve`/`Reopen` take `returnUrl`: local only (`Url.IsLocalUrl` → `LocalRedirect`), otherwise the Referer as before. Rows, panel and the two modals post the current filtered URL (`.js-return-url`, refreshed on submit by the script).
+- **Views:**
+  - `Index.cshtml` (rewritten): a `<form method="get" id="tk-filter">` — the top-bar search + period join it via `form=`, so a no-JS submit gives the same result.
+  - `_TicketsResults` (tab counts as JSON, chips, table → cards on a phone, pager), `_TicketsStats` (`_HomeHeader` Wide + 5 cards + charts), `_TicketPreview` (side panel; photos with `data-lightbox`).
+  - `HomeHeaderModel.Wave` (new, default true) hides the 👋 for a title instead of a greeting.
+- **`wwwroot/js/tickets-index.js`:**
+  - One state (the form); `fetch` + swap; `history.replaceState`; search debounced 300 ms; `/` focuses the search.
+  - An `AbortController` cancels the previous request. Loading = dimmed + shimmer; on error «إعادة المحاولة» and the old results stay.
+  - 401 / redirect → the session banner (same pattern as Audits/Create). `Stats` is fetched only when period, city or branch change.
+  - Chart.js 4.4.4 (same CDN): the trend chart (lines + overdue bars, newest week on the start side) and the donut (a slice click filters the table) are **updated in place** (canvases never replaced) and recoloured on `raqib:themechange`.
+  - Count-up on first load only. The panel is moved under `<body>`: an ancestor of `<main>` creates a containing block for `position: fixed`.
+- **`wwwroot/css/tickets-index.css`:** tokens and logical properties only.
+  - Mobile: KPI cards 2 per row, charts stacked, filters in a collapsible «الفلاتر» sheet, table as cards, panel full width.
+  - `prefers-reduced-motion` turns every animation and transition off.
+  - The overdue dot pulses 4 times, not forever: an endless animation kept Chrome's screenshot capture from ever finishing during the test.
+- Branch managers: no city / branch filters, no branch column, no «أكثر الفروع تذاكر» (the server scope applies anyway).
+- **Follow-ups (not built):** export, kanban view, row checkboxes + bulk actions, comments in the panel («تعليق» in the mockup).
+
+**Files:**
+- New: `Models/TicketsFilter.cs`, `Services/TicketListQuery.cs`, `Services/TicketStatsService.cs`, `Views/Tickets/_TicketsResults.cshtml`, `_TicketsStats.cshtml`, `_TicketPreview.cshtml`, `wwwroot/js/tickets-index.js`, `wwwroot/css/tickets-index.css`.
+- Changed: `Controllers/TicketsController.cs`, `Models/TicketsViewModels.cs` (removed `TicketsViewModel`; added `TicketSla`, `TicketsPageViewModel`, `TicketResultsModel`, `TicketStatsModel`, `TicketFilterOptions`, …), `Models/HomeHeaderModel.cs`, `Views/Shared/_HomeHeader.cshtml`, `Views/Tickets/Index.cshtml`, `_CloseTicketModal.cshtml`, `_RejectTicketModal.cshtml` (hidden `returnUrl`), `Services/NetworkQueries.cs`, `Program.cs` (2 DI lines), `Resources/SharedResource.en.resx` (+103).
+
+**Build:** 0 errors; 10 warnings = the existing SixLabors.ImageSharp NuGet advisories.
+
+**Verified** (app on http://127.0.0.1:5199 against a throwaway copy of the local DB, `BranchAuditDb_TicketsTest`, dropped afterwards; four users given a test password on the copy only; due dates / recent dates added to some tickets on the copy):
+- QM, Ops, BranchManager and CEO: `Index`, `Results` (every filter, bad values), `Stats` (all ranges) → 200. The tab counts match SQL (15 = 11 open / 1 resolved / 3 closed; the branch manager 2).
+- BranchManager: no city / branch filter, no branch column, no top branches; `Preview` of another branch's ticket → 404. CEO: no action buttons and no modals.
+- In Chrome, **without a reload** (a window marker survived every step): severity toggle, «المتأخرة فقط», debounced search, chip ✕, «مسح الكل», KPI cards (open / awaiting closure), header sort (aria-sort), period switch (header and charts refreshed, table kept). The URL stayed in sync and a refresh with filters in the URL reopens the same view.
+- Side panel: opens on a row click; Esc closes it; it shows the right buttons (QM on a Resolved ticket: «اعتماد الإغلاق» / «رفض»; none on an Open branch ticket); the source shows «زيارة …» for an audit ticket.
+- Approve POST with `returnUrl=/Tickets?sev=High&status=Resolved&range=year` → 302 back to exactly that URL + success toast; an external `returnUrl` → ignored.
+- Expired session (signed out in the background, then a filter change) → XHR 401 → the banner shows and the old results stay.
+- Empty DB (all tickets deleted on the copy): every page 200, every section in place with 0 / «—» / short lines.
+- Dark mode. A phone width (390px iframe): no horizontal scroll, 2 cards per row, collapsible filters, table as cards. English UI: every new label translated (only user data stays Arabic).
+- Bugs found and fixed during the test: trend chart without a root type (index labels, overshooting curve); the panel's dim background not covering the top bar / sidebar; the cramped phone top bar; branch / city split apart in the phone cards; the endless pulse.
+
+**Not verified:** the work-order chip «أمر عمل · مرحلة N/8» and «تأكيد الاستلام» (no work orders in the local data); «حل التذكرة» from the row / panel through the real modal (only the Approve POST was tested, with curl — `confirm()` dialogs block the browser tool); reduced motion in a real browser setting (CSS / JS code path only); a real touch device; a large data set (performance only reasoned: grouped counts, light «بانتظار قراري» rows, the status-log rebuild loads the window's logs).

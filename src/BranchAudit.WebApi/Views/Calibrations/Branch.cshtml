@@ -1,0 +1,275 @@
+@model CalibrationBranchViewModel
+@using System.Globalization
+@using BranchAudit.Application.Calibrations
+@using BranchAudit.Domain.Enums
+@*
+    2026-10-13: Coffee Calibration — branch page (docs/design/coffee-calibration/branch-manager.png; layout/content only,
+    app theme kept). Branch manager = its own branch; QualityManager reaches it read-only through ?branchId= from the
+    network page. Not built (out of phase-1 scope): the warehouse waste hand-over card and «تصدير Excel».
+*@
+@{
+    ViewData["Title"] = L["معايرة القهوة"].Value;
+    var culture = QmDashboardFormat.DisplayCulture;
+    var inv = CultureInfo.InvariantCulture;
+    var o = Model.Options;
+    var monthLabel = Model.Month.ToString("MMMM yyyy", culture);
+    var prevMonth = Model.Month.AddMonths(-1).ToString("yyyy-MM", inv);
+    var nextMonth = Model.Month.AddMonths(1).ToString("yyyy-MM", inv);
+    var monthKey = Model.Month.ToString("yyyy-MM", inv);
+    int? routeBranch = Model.FromNetwork ? Model.BranchId : null;
+    string Pct(decimal r) => (r * 100).ToString("0.0", inv) + "%";
+    string Cell(CalibrationEntryView e, string field) => e.Fails(field) ? "cc-bad" : e.Warns(field) ? "cc-warn" : "";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/coffee-calibration.css" asp-append-version="true" />
+}
+
+@if (!Model.HasBranch)
+{
+    <div class="cc-card p-10 text-center space-y-2">
+        <i data-lucide="coffee" class="w-8 h-8 mx-auto text-[rgb(var(--rgb-text-subtle))]"></i>
+        <div class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["لا يوجد فرع مرتبط بحسابك بعد"]</div>
+        <div class="text-xs text-[rgb(var(--rgb-text-faint))]">@L["تواصل مع مسؤول النظام لربط حسابك بفرع."]</div>
+    </div>
+    return;
+}
+
+@* ---------------- header ---------------- *@
+<div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+        @if (Model.FromNetwork)
+        {
+            <a asp-action="Index" asp-route-month="@monthKey" class="text-xs text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1 mb-1">
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5 flip-ltr"></i> @L["معايرة القهوة — كل الفروع"]
+            </a>
+        }
+        <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-display text-2xl font-bold text-[rgb(var(--rgb-text-heading))]">@L["سجل معايرة القهوة اليومي"]</h1>
+            <span class="cc-pill no-dot @CalibrationText.RatingTone(Model.Stats.Rating)">@L["التقييم العام: {0}", CalibrationText.Rating(Model.Stats.Rating)]</span>
+        </div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1 flex flex-wrap items-center gap-2">
+            <span>@BranchDisplay.WithPrefix(Model.BranchName) · @L["شهر {0}", monthLabel]</span>
+            <a asp-action="Index" asp-route-branchId="@routeBranch" asp-route-month="@prevMonth" asp-route-filter="@Model.Filter" class="text-[rgb(var(--rgb-accent-text))] no-underline" aria-label="@L["الشهر اللي فات"]">‹ @L["السابق"]</a>
+            @if (!Model.IsCurrentMonth)
+            {
+                <a asp-action="Index" asp-route-branchId="@routeBranch" asp-route-month="@nextMonth" asp-route-filter="@Model.Filter" class="text-[rgb(var(--rgb-accent-text))] no-underline" aria-label="@L["الشهر اللي بعده"]">@L["التالي"] ›</a>
+            }
+        </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        @* today's 3 shifts *@
+        @foreach (var shift in Enum.GetValues<CalibrationShift>())
+        {
+            var done = Model.TodayShifts.Contains(shift);
+            <span class="cc-shift @(done ? "done" : "todo")">
+                <i data-lucide="@(done ? "check" : "clock")" class="w-4 h-4"></i>
+                <span>@CalibrationText.ShiftShort(shift)<small>@(done ? L["اتسجلت"] : L["لسه"])</small></span>
+            </span>
+        }
+        @if (Model.CanSubmit && Model.NextShift is { } next)
+        {
+            <a asp-action="Create" asp-route-branchId="@routeBranch" asp-route-shift="@next"
+               class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2.5 rounded-xl transition inline-flex items-center gap-2 no-underline">
+                <i data-lucide="plus" class="w-4 h-4"></i> @L["تسجيل معايرة"]
+            </a>
+        }
+    </div>
+</div>
+
+@* ---------------- KPI cards ---------------- *@
+@{
+    var rate = Model.Stats.PassRate;
+    var rateTone = rate >= o.ExcellentPassRate ? "success" : rate >= o.GoodPassRate ? "warning" : "danger";
+    var markPct = (o.ExcellentPassRate * 100).ToString("0.#", inv);
+}
+<div class="cc-kpis">
+    <div class="cc-card cc-kpi success">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-success)"><i data-lucide="check" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["المعايرات المقبولة"]</span>
+        <span class="cc-kpi-value">@Model.Stats.Pass</span>
+        <span class="cc-kpi-hint">@L["من أول الشهر · كل نوع بن بيتحسب معايرة"]</span>
+    </div>
+    <div class="cc-card cc-kpi danger">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-danger)"><i data-lucide="x" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["المعايرات غير المقبولة"]</span>
+        <span class="cc-kpi-value">@Model.Stats.Fail</span>
+        <span class="cc-kpi-hint">@L["من {0} معايرة الشهر ده", Model.Stats.Total]</span>
+    </div>
+    <div class="cc-card cc-kpi">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-info)"><i data-lucide="gauge" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["نسبة الالتزام"]</span>
+        <span class="cc-kpi-value" dir="ltr">@(Model.Stats.Total == 0 ? "—" : Pct(rate))</span>
+        <div class="cc-bar @rateTone mt-1" role="img" aria-label="@L["نسبة الالتزام {0}", Pct(rate)]">
+            <span style="width: @Math.Clamp(rate * 100, 0, 100).ToString("0.#", inv)%"></span>
+            <i class="cc-bar-mark" style="inset-inline-start: @markPct%"></i>
+        </div>
+        <span class="cc-kpi-hint">@L["الخط = حد الـ {0}% للتقييم الممتاز", markPct]</span>
+    </div>
+    <div class="cc-card cc-kpi accent">
+        <span class="cc-kpi-icon" style="--tone: var(--rgb-accent-600)"><i data-lucide="trash-2" class="w-4 h-4"></i></span>
+        <span class="cc-kpi-label">@L["إجمالي الهدر"]</span>
+        <span class="cc-kpi-value">@CalibrationText.Grams(Model.Stats.TotalWasteGrams)<small>@L["جم"]</small></span>
+        <span class="cc-kpi-hint">@L["ممتاز ≤ {0} جم · جيد ≤ {1} جم في الشهر", CalibrationText.Grams(o.ExcellentMaxMonthlyWaste), CalibrationText.Grams(o.GoodMaxMonthlyWaste)]</span>
+    </div>
+</div>
+
+@* ---------------- active recipes ---------------- *@
+<section class="cc-card">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <h2 class="cc-card-title font-display">@L["الوصفات المعتمدة"]</h2>
+        <span class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["بيحددها مدير الجودة لكل الفروع"]</span>
+    </div>
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        @foreach (var (title, rows, isEspresso) in new[] { (L["إسبريسو"].Value, Model.EspressoRecipes, true), (L["فلتر"].Value, Model.FilterRecipes, false) })
+        {
+            <div class="min-w-0">
+                <div class="text-xs font-bold text-[rgb(var(--rgb-text-heading))] mb-1.5">@title</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))] cc-table">
+                        <thead class="text-[10.5px] text-[rgb(var(--rgb-text-muted))] font-semibold border-b border-[rgb(var(--rgb-border))]">
+                            <tr>
+                                <th class="text-start">@(isEspresso ? L["البن"] : L["البن · الطريقة"])</th>
+                                <th class="text-start">@L["الريشيو"]</th>
+                                <th class="text-start">@L["الحرارة"]</th>
+                                <th class="text-start">@L["الطحن"]</th>
+                                <th class="text-start">@(isEspresso ? L["الجرعة ← المستخلص"] : L["الجرعة ← المية"])</th>
+                                <th class="text-start">@L["الوقت"]</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                            @foreach (var r in rows)
+                            {
+                                <tr>
+                                    <td class="font-bold text-[rgb(var(--rgb-text-heading))] whitespace-nowrap">
+                                        <span>@r.BeanName</span>
+                                        @if (!isEspresso)
+                                        {
+                                            <span>· <span dir="ltr" class="inline-block">@CalibrationText.Method(r.Method)</span></span>
+                                        }
+                                    </td>
+                                    <td><span dir="ltr" class="inline-block">@CalibrationText.Ratio(r.TargetRatio)</span></td>
+                                    <td><span dir="ltr" class="inline-block">@CalibrationText.Num(r.WaterTempC)°</span></td>
+                                    <td><span dir="ltr" class="inline-block">@r.GrindSetting</span></td>
+                                    <td><span dir="ltr" class="inline-block">@CalibrationText.Grams(r.DoseGrams) → @CalibrationText.Grams(r.YieldGrams)</span></td>
+                                    <td>
+                                        @if (r.MinTimeSeconds is int mn && r.MaxTimeSeconds is int mx)
+                                        {
+                                            <span dir="ltr" class="inline-block">@CalibrationText.Time(mn)–@CalibrationText.Time(mx)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-[rgb(var(--rgb-text-faint))]">@L["غير محدد"]</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (rows.Count == 0)
+                            {
+                                <tr><td colspan="6" class="text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد وصفات نشطة."]</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+@* ---------------- log ---------------- *@
+<section class="cc-card !p-0 overflow-hidden">
+    <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+            <h2 class="cc-card-title font-display">@L["السجل"]</h2>
+            <span class="cc-pill no-dot cc-tone-muted"><i data-lucide="lock" class="w-3 h-3"></i> @L["الأيام اللي فاتت مقفولة للتعديل"]</span>
+        </div>
+        <nav class="cc-seg" aria-label="@L["تصفية السجل"]">
+            @foreach (var (key, text) in new[] { ("all", L["الكل"].Value), ("fail", L["غير مقبولة"].Value), ("espresso", L["إسبريسو"].Value), ("filter", L["فلتر"].Value) })
+            {
+                <a asp-action="Index" asp-route-branchId="@routeBranch" asp-route-month="@monthKey" asp-route-filter="@key" class="@(Model.Filter == key ? "on" : null)" aria-current="@(Model.Filter == key ? "page" : null)">@text</a>
+            }
+        </nav>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))] cc-table">
+            <thead class="cc-thead">
+                <tr>
+                    <th class="text-start">@L["التاريخ · الفترة"]</th>
+                    <th class="text-start">@L["الباريستا · أملاح المية"]</th>
+                    <th class="text-start">@L["نوع البن · التحميص"]</th>
+                    <th class="text-start">@L["حرارة المية"]</th>
+                    <th class="text-start">@L["رقم الطحنة"]</th>
+                    <th class="text-start">@L["الجرعة"]</th>
+                    <th class="text-start">@L["الوقت"]</th>
+                    <th class="text-start">@L["المستخلص"]</th>
+                    <th class="text-start">@L["الريشيو"]</th>
+                    <th class="text-start">@L["الهدر"]</th>
+                    <th class="text-start">@L["نتيجة الجودة"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Sessions)
+                {
+                    var span = s.Entries.Count + s.Entries.Count(e => e.Hint != null || e.RoastWarning != null || e.ResultOverridden);
+                    var first = true;
+                    foreach (var e in s.Entries)
+                    {
+                        var extra = e.Hint != null || e.RoastWarning != null || e.ResultOverridden;
+                        <tr class="border-t border-[rgb(var(--rgb-border))]">
+                            @if (first)
+                            {
+                                <td rowspan="@span" class="cc-session-head align-top">
+                                    <div class="font-bold text-[rgb(var(--rgb-text-heading))] whitespace-nowrap">@s.BusinessDate.ToString("d MMMM", culture)</div>
+                                    <span class="cc-sub">@CalibrationText.ShiftShort(s.Shift)</span>
+                                    @if (s.CanEdit)
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@s.Id" class="text-[11px] font-bold text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1 mt-1.5"><i data-lucide="pencil" class="w-3 h-3"></i> @L["تعديل"]</a>
+                                    }
+                                </td>
+                                <td rowspan="@span" class="cc-session-head align-top @(s.WaterTdsOut ? "cc-bad" : null)">
+                                    <div class="font-semibold">@s.BaristaName</div>
+                                    <span class="cc-sub @(s.WaterTdsOut ? "!text-[rgb(var(--rgb-danger-text))] font-bold" : null)" dir="ltr">@CalibrationText.Num(s.WaterTdsPpm) PPM</span>
+                                </td>
+                                first = false;
+                            }
+                            <td>
+                                <div class="font-bold text-[rgb(var(--rgb-text-heading))] whitespace-nowrap">@e.BeanName · <span dir="ltr" class="inline-block">@CalibrationText.Method(e.Method)</span></div>
+                                <span class="cc-sub @(e.Warns(CalibrationFields.RoastAge) ? "!text-[rgb(var(--rgb-warning-text))] font-bold" : null)">@L["محمص {0} · {1} يوم", e.RoastDate.ToString("d MMMM", culture), e.RoastAgeDays]</span>
+                            </td>
+                            <td class="@Cell(e, CalibrationFields.WaterTemp)"><span dir="ltr" class="inline-block">@CalibrationText.Num(e.WaterTempC)°</span></td>
+                            <td><span dir="ltr" class="inline-block">@e.GrindSize</span></td>
+                            <td class="@Cell(e, CalibrationFields.Dose)">@CalibrationText.Grams(e.DoseGrams) @L["جم"]</td>
+                            <td class="@Cell(e, CalibrationFields.Time)"><span dir="ltr" class="inline-block">@CalibrationText.Time(e.TimeSeconds)</span> @CalibrationText.TimeUnit(e.TimeSeconds)</td>
+                            <td class="@Cell(e, CalibrationFields.Yield)">@CalibrationText.Grams(e.YieldGrams) @L["جم"]</td>
+                            <td class="@Cell(e, CalibrationFields.Ratio)"><span dir="ltr" class="inline-block">@CalibrationText.Ratio(e.Ratio)</span></td>
+                            <td class="@(e.WasteGrams > o.HighWasteGrams ? "cc-warn" : null)">@CalibrationText.Grams(e.WasteGrams) @L["جم"]</td>
+                            <td>
+                                <span class="cc-pill @(e.Result == CalibrationResult.Pass ? "cc-tone-success" : "cc-tone-danger")">@CalibrationText.Result(e.Result)</span>
+                                @if (e.ResultOverridden)
+                                {
+                                    <span class="cc-sub" title="@e.OverrideNote">@L["اقتراح النظام: {0}", CalibrationText.Result(e.SuggestedResult)]</span>
+                                }
+                            </td>
+                        </tr>
+                        @if (extra)
+                        {
+                            <tr class="cc-hint-row">
+                                <td colspan="9">
+                                    @if (e.Hint != null) { <span class="me-3">↳ @e.Hint</span> }
+                                    @if (e.RoastWarning != null) { <span class="me-3 text-[rgb(var(--rgb-warning-text))]">↳ @e.RoastWarning</span> }
+                                    @if (e.ResultOverridden) { <span class="text-[rgb(var(--rgb-text-muted))]">↳ @L["سبب تغيير النتيجة: {0}", e.OverrideNote ?? ""]</span> }
+                                </td>
+                            </tr>
+                        }
+                    }
+                }
+                @if (Model.Sessions.Count == 0)
+                {
+                    <tr><td colspan="11" class="p-8 text-center text-[rgb(var(--rgb-text-faint))]">@(Model.Filter == "all" ? L["لسه مفيش معايرات متسجلة الشهر ده."] : L["مفيش معايرات بالتصفية دي."])</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="px-5 py-3 text-[11px] text-[rgb(var(--rgb-text-faint))] border-t border-[rgb(var(--rgb-border))]">
+        @L["الريشيو بيتحسب لوحده من الجرعة والمستخلص · الخانة الحمرا = بعيدة عن وصفة النوع ده · الصفرا = تنبيه بس"]
+    </div>
+</section>

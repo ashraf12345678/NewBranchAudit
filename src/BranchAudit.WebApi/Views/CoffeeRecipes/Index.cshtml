@@ -1,0 +1,110 @@
+@model CoffeeRecipesIndexViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["الوصفات القياسية"].Value;
+    // 2026-10-13: Coffee Calibration — «الوصفات القياسية» (ManageCoffeeRecipes). Two sections (إسبريسو / فلتر), admin-page style.
+    const string th = "p-3.5 text-start";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/coffee-calibration.css" asp-append-version="true" />
+}
+
+<div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+        <div class="text-xs text-[rgb(var(--rgb-text-muted))]">@L["معايرة القهوة"]</div>
+        <h1 class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@L["الوصفات القياسية"]</h1>
+        <p class="text-xs text-[rgb(var(--rgb-text-muted))] mt-1">@L["الوصفات دي بتتطبق على كل الفروع. التعديل مش بيغيّر المعايرات اللي اتسجلت قبل كده."]</p>
+    </div>
+    <a asp-action="Create" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-2 no-underline">
+        <i data-lucide="plus" class="w-4 h-4"></i> @L["إضافة وصفة"]
+    </a>
+</div>
+
+@foreach (var (title, rows, category) in new[] { (L["إسبريسو"].Value, Model.Espresso, CoffeeCategory.Espresso), (L["فلتر"].Value, Model.Filter, CoffeeCategory.Filter) })
+{
+    <div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-[rgb(var(--rgb-border))] flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
+                <i data-lucide="@(category == CoffeeCategory.Espresso ? "coffee" : "filter")" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @title
+            </h2>
+            <a asp-action="Create" asp-route-category="@category" class="text-xs font-bold text-[rgb(var(--rgb-accent-text))] no-underline">+ @L["وصفة"] @title</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-[rgb(var(--rgb-text-secondary))]">
+                <thead class="cc-thead">
+                    <tr>
+                        <th class="@th">@L["البن · الطريقة"]</th>
+                        <th class="@th">@L["الريشيو"]</th>
+                        <th class="@th">@L["الحرارة"]</th>
+                        <th class="@th">@L["الطحن"]</th>
+                        <th class="@th">@(category == CoffeeCategory.Espresso ? L["الجرعة ← المستخلص"] : L["الجرعة ← المية"])</th>
+                        <th class="@th">@L["مدى الوقت"]</th>
+                        <th class="@th">@L["راحة البن (يوم)"]</th>
+                        <th class="@th">@L["السماحية"]</th>
+                        <th class="@th">@L["الحالة"]</th>
+                        <th class="@th">@L["الإجراءات"]</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[rgb(var(--rgb-border))]">
+                    @foreach (var r in rows)
+                    {
+                        <tr class="hover:bg-[rgb(var(--rgb-surface)/50%)] transition @(r.IsActive ? null : "opacity-60")">
+                            <td class="p-3.5 font-bold text-[rgb(var(--rgb-text-heading))]">@r.BeanName · <span dir="ltr" class="inline-block">@CalibrationText.Method(r.Method)</span></td>
+                            <td class="p-3.5"><span dir="ltr" class="inline-block font-mono">@CalibrationText.Ratio(r.TargetRatio)</span></td>
+                            <td class="p-3.5"><span dir="ltr" class="inline-block">@CalibrationText.Num(r.WaterTempC)°</span></td>
+                            <td class="p-3.5"><span dir="ltr" class="inline-block">@r.GrindSetting</span></td>
+                            <td class="p-3.5"><span dir="ltr" class="inline-block font-mono">@CalibrationText.Grams(r.DoseGrams) → @CalibrationText.Grams(r.YieldGrams)</span></td>
+                            <td class="p-3.5">
+                                @if (r.MinTimeSeconds is int mn && r.MaxTimeSeconds is int mx)
+                                {
+                                    <span dir="ltr" class="inline-block font-mono">@CalibrationText.Time(mn) – @CalibrationText.Time(mx)</span>
+                                }
+                                else
+                                {
+                                    <span class="text-[rgb(var(--rgb-text-faint))]">@L["غير محدد"]</span>
+                                }
+                            </td>
+                            <td class="p-3.5">
+                                @if (r.MinRestDays is int rmn && r.MaxRestDays is int rmx)
+                                {
+                                    <span dir="ltr" class="inline-block font-mono">@rmn – @rmx</span>
+                                }
+                                else
+                                {
+                                    <span class="text-[rgb(var(--rgb-text-faint))]">@L["غير محدد"]</span>
+                                }
+                            </td>
+                            <td class="p-3.5 text-[11px] text-[rgb(var(--rgb-text-muted))]">
+                                <span dir="ltr" class="inline-block">±@CalibrationText.Num(r.DoseToleranceGrams)g · ±@CalibrationText.Num(r.YieldToleranceGrams)g · ±@CalibrationText.Num(r.TempToleranceC)°</span>
+                            </td>
+                            <td class="p-3.5">
+                                @if (r.IsActive)
+                                {
+                                    <span class="badge-status status-resolved">@L["نشطة"]</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-status status-closed">@L["موقوفة"]</span>
+                                }
+                            </td>
+                            <td class="p-3.5">
+                                <div class="flex items-center gap-3">
+                                    <a asp-action="Edit" asp-route-id="@r.Id" class="text-[rgb(var(--rgb-accent-text))] no-underline inline-flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> @L["تعديل"]</a>
+                                    <form asp-action="ToggleActive" asp-route-id="@r.Id" method="post" class="inline">
+                                        <button type="submit" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-primary))] inline-flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer text-xs">
+                                            <i data-lucide="@(r.IsActive ? "pause" : "play")" class="w-3.5 h-3.5"></i> @(r.IsActive ? L["إيقاف"] : L["تفعيل"])
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @if (rows.Count == 0)
+                    {
+                        <tr><td colspan="10" class="p-6 text-center text-[rgb(var(--rgb-text-faint))]">@L["لا توجد وصفات بعد."]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

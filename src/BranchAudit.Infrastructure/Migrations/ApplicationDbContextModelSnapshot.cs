@@ -1611,6 +1611,477 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.ToTable("Branches");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CalibrationEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CalibrationSessionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CoffeeRecipeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("DoseGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal>("DoseToleranceGrams")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("GrindSize")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("OutOfRangeFields")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("OverrideNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Ratio")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Pass");
+
+                    b.Property<bool>("ResultOverridden")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("RoastAgeDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("RoastDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("SuggestedResult")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("Pass");
+
+                    b.Property<string>("TargetCategory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Espresso");
+
+                    b.Property<decimal>("TargetDoseGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<string>("TargetGrindSetting")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("TargetMaxRestDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetMaxTimeSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TargetMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Espresso");
+
+                    b.Property<int?>("TargetMinRestDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetMinTimeSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TargetRatio")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal>("TargetWaterTempC")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<decimal>("TargetYieldGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal>("TempToleranceC")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<int>("TimeSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("WarningFields")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("WasteGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal>("WaterTempC")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<decimal>("YieldGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal>("YieldToleranceGrams")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoffeeRecipeId");
+
+                    b.HasIndex("CalibrationSessionId", "CoffeeRecipeId")
+                        .IsUnique();
+
+                    b.ToTable("CalibrationEntries", (string)null);
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CalibrationSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BaristaName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("BusinessDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Morning");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("WaterTdsPpm")
+                        .HasColumnType("decimal(7,1)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BusinessDate");
+
+                    b.HasIndex("BranchId", "BusinessDate", "Shift")
+                        .IsUnique();
+
+                    b.ToTable("CalibrationSessions", (string)null);
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CoffeeBean", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameAr")
+                        .IsUnique();
+
+                    b.ToTable("CoffeeBeans", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            NameAr = "كولومبي",
+                            NameEn = "Colombian"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            NameAr = "بليند",
+                            NameEn = "House Blend"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            NameAr = "كيني",
+                            NameEn = "Kenyan"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            NameAr = "إثيوبي",
+                            NameEn = "Ethiopian"
+                        });
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CoffeeRecipe", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Espresso");
+
+                    b.Property<int>("CoffeeBeanId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("DoseGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal>("DoseToleranceGrams")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("GrindSetting")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxRestDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaxTimeSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Espresso");
+
+                    b.Property<int?>("MinRestDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinTimeSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TargetRatio")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<decimal>("TempToleranceC")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal>("WaterTempC")
+                        .HasColumnType("decimal(5,1)");
+
+                    b.Property<decimal>("YieldGrams")
+                        .HasColumnType("decimal(8,2)");
+
+                    b.Property<decimal>("YieldToleranceGrams")
+                        .HasColumnType("decimal(6,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoffeeBeanId", "Method");
+
+                    b.ToTable("CoffeeRecipes", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Category = "Espresso",
+                            CoffeeBeanId = 1,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DoseGrams = 18.0m,
+                            DoseToleranceGrams = 0.5m,
+                            GrindSetting = "1.5",
+                            IsActive = true,
+                            Method = "Espresso",
+                            TargetRatio = 2.0m,
+                            TempToleranceC = 1.0m,
+                            WaterTempC = 93m,
+                            YieldGrams = 36.0m,
+                            YieldToleranceGrams = 2.0m
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Category = "Espresso",
+                            CoffeeBeanId = 2,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DoseGrams = 18.5m,
+                            DoseToleranceGrams = 0.5m,
+                            GrindSetting = "1.8",
+                            IsActive = true,
+                            Method = "Espresso",
+                            TargetRatio = 2.2m,
+                            TempToleranceC = 1.0m,
+                            WaterTempC = 92m,
+                            YieldGrams = 40.0m,
+                            YieldToleranceGrams = 2.0m
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Category = "Espresso",
+                            CoffeeBeanId = 3,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DoseGrams = 18.0m,
+                            DoseToleranceGrams = 0.5m,
+                            GrindSetting = "1.6",
+                            IsActive = true,
+                            Method = "Espresso",
+                            TargetRatio = 2.1m,
+                            TempToleranceC = 1.0m,
+                            WaterTempC = 93m,
+                            YieldGrams = 38.0m,
+                            YieldToleranceGrams = 2.0m
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Category = "Filter",
+                            CoffeeBeanId = 4,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DoseGrams = 20m,
+                            DoseToleranceGrams = 0.5m,
+                            GrindSetting = "Medium-Coarse",
+                            IsActive = true,
+                            Method = "V60",
+                            TargetRatio = 15m,
+                            TempToleranceC = 1.0m,
+                            WaterTempC = 91m,
+                            YieldGrams = 300m,
+                            YieldToleranceGrams = 10.0m
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Category = "Filter",
+                            CoffeeBeanId = 1,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DoseGrams = 20m,
+                            DoseToleranceGrams = 0.5m,
+                            GrindSetting = "Medium",
+                            IsActive = true,
+                            Method = "V60",
+                            TargetRatio = 15m,
+                            TempToleranceC = 1.0m,
+                            WaterTempC = 92m,
+                            YieldGrams = 300m,
+                            YieldToleranceGrams = 10.0m
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Category = "Filter",
+                            CoffeeBeanId = 3,
+                            CreatedAt = new DateTime(2026, 10, 13, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DoseGrams = 22m,
+                            DoseToleranceGrams = 0.5m,
+                            GrindSetting = "Coarse",
+                            IsActive = true,
+                            Method = "Chemex",
+                            TargetRatio = 16m,
+                            TempToleranceC = 1.0m,
+                            WaterTempC = 92m,
+                            YieldGrams = 350m,
+                            YieldToleranceGrams = 10.0m
+                        });
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.CompanySettings", b =>
                 {
                     b.Property<int>("Id")
@@ -4109,6 +4580,47 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("DefaultTicketType");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CalibrationEntry", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.CalibrationSession", "Session")
+                        .WithMany("Entries")
+                        .HasForeignKey("CalibrationSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BranchAudit.Domain.Entities.CoffeeRecipe", "Recipe")
+                        .WithMany()
+                        .HasForeignKey("CoffeeRecipeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Recipe");
+
+                    b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CalibrationSession", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CoffeeRecipe", b =>
+                {
+                    b.HasOne("BranchAudit.Domain.Entities.CoffeeBean", "Bean")
+                        .WithMany()
+                        .HasForeignKey("CoffeeBeanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bean");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.Escalation", b =>
                 {
                     b.HasOne("BranchAudit.Domain.Entities.Position", null)
@@ -4705,6 +5217,11 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("SupervisorBranches");
 
                     b.Navigation("Tickets");
+                });
+
+            modelBuilder.Entity("BranchAudit.Domain.Entities.CalibrationSession", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("BranchAudit.Domain.Entities.Position", b =>

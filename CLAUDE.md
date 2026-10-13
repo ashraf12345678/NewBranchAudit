@@ -70,6 +70,7 @@ dotnet ef migrations has-pending-model-changes --project src/BranchAudit.Infrast
 - `MemoryClaude/assessments.md` — When working on Employee Assessments (التقييمات): exam question bank, exams/builder, assignments + recurrence/reminders, attempts/grading/auto-submit, «تقييماتي», QM results, audit-link hints.
 - `MemoryClaude/maintenance-module-plan.md` — When working on the Maintenance module («الصيانة»): work orders, assets, suppliers, quotations, maintenance invoices, SLA, budget, maintenance reports. **All 5 phases built 2026-10-06 (not verified, migrations not applied) — GO-LIVE CHECKLIST at the end of the file.**
 - `MemoryClaude/permissions.md` — When touching roles, policies, positions, the permission matrix, the hierarchy or who may administer departments/employees/branches/ticket types. Plan + decisions + phase status, catalog, seeded matrix, role-name dependency list (2026-10-10; phases 0–6 built, not run — scope, hierarchy resolver `IHierarchyResolver`, escalation, «فروعه» routing).
+- `MemoryClaude/coffee-calibration.md` — When working on Coffee Calibration («معايرة القهوة»): beans, standard recipes, shift sessions/entries, the evaluator + rating rule, the branch/network pages, the BranchHome card (2026-10-13, phase 1, not run).
 - `MemoryClaude/CLAUDE.backup.md` — The untouched pre-split original (2026-09-26); only for checking that nothing was lost.
 
 ## Employees «إضافة موظف» page — 2026-10-09, NOT run
@@ -173,7 +174,7 @@ Count deduction = 0 / **W (weight) for count 1** / min(count × U, M) for ≥ 2 
 
 - **One source of truth:** the `--rgb-*` variables at the top of `site.css` (light on `:root`, dark on `html.dark`; was `data-theme`). Changing the palette later = edit those variables only. Views use tokens only (`[rgb(var(--rgb-…))]` or the semantic Tailwind names in `Views/Shared/_ThemeHead.cshtml`) — no raw hex, no `dark:` colour overrides.
 - `_ThemeHead` (both layouts): before-paint theme script (localStorage `raqib-theme`, else the OS setting), Tailwind config, fonts (IBM Plex Sans Arabic body, Amiri 700 = `font-display` headings). The toggle lives in `site.js` and fires `raqib:themechange` (charts redraw).
-- **Orange (`--rgb-accent-600`) = primary actions only**, text `--rgb-on-accent` (never white). The sidebar is espresso in both themes with a gold active item and no orange; logo `wwwroot/images/raqib-logo-ondark.png` + tagline. Navy = table headers, avatars, active filters, h2.
+- **Orange (`--rgb-accent-600`) = primary actions only**, text `--rgb-on-accent` (never white). The sidebar is **cream in light mode** (`--side-bg`) and espresso in dark mode, gold active item, no orange; logo pair `raqeeb-logo-onlight/ondark.png` + tagline. Navy = table headers, avatars, active filters, h2.
 - Mapping: good/low/resolved → success, mid/medium/in-progress → warning, bad/high/rejected → danger, open = accent outline, reopened = accent text, closed = muted.
 - Greeting card = navy gradient + orange ring (**supersedes the 2026-10-04 greeting-card standard**).
 - Full token tables, contrast ratios, the «يحتاج قرارك» badge change and the "needs data" list: `MemoryClaude/ui-layout.md` → "2026-10-12".
@@ -182,4 +183,26 @@ Count deduction = 0 / **W (weight) for count 1** / min(count × U, M) for ≥ 2 
 
 - Columns = `WorkTaskStatus` (Pending / **InProgress = 2** / Done). "Open task" = `Application/Tasks/WorkTaskQueries.OpenTasks` (not Done, not archived) — never `Status == Pending`.
 - Status changes only through `ITaskCompletionService` (button, drag and «نقل» alike); recipient rules only in `ITaskRecipientResolver`; access/boards/order in `ITaskBoardService`; uploads in `ITaskAttachmentService` (private `App_Data/uploads`, served by `Tasks/AttachmentDownload`).
-- SQL `sql/AddTaskBoard.sql` after `AddQuestionTaskTrigger.sql` (`sqlcmd -I`; applied on the dev DB only). «شخص» = one or several people (one copy each). Phase 2 (own columns, real boards, templates, @-mentions, calendar) — ask first. Details: `MemoryClaude/notifications-tasks.md` → "2026-10-12".
+- SQL `sql/AddTaskBoard.sql` after `AddQuestionTaskTrigger.sql` (`sqlcmd -I`; applied on the dev DB only). «شخص» = one or several people (one copy each). Rest of phase 2 (real/shared boards, templates, @-mentions, calendar) — ask first. Details: `MemoryClaude/notifications-tasks.md` → "2026-10-12".
+- **2026-10-13 (NOT run on SQL Server): own columns on «مهامي».** `TaskColumn` per user, each with a kind (= the status of its cards); columns only through `Services/TaskColumnService` (`Resolve` = a card's column); ≥ 1 per kind, max 10, delete moves cards to the same kind. Other boards keep one column per status. SQL `sql/AddTaskColumns.sql` after `AddTaskBoard.sql` (`sqlcmd -I`, not applied). Details: `notifications-tasks.md` → "2026-10-13 — Own columns".
+
+## «لوحة المدير التنفيذي» (executive / CEO home) — 2026-10-13, smoke-tested on a DB copy
+
+- `Dashboard/Index` for ViewExecutiveDashboard without the quality/operations dashboard → `Views/Dashboard/ExecutiveHome.cshtml` (`Services/ExecutiveHomeService`, `?tab=summary|map&range=week|month|quarter|year&city=`). Read-only. The old `Index.cshtml` is deleted.
+- **One formula each:** the network score = `Services/NetworkScoreSnapshots` (shared with the QM compliance card); top violations + resolution time = `Services/NetworkQueries`; company name = `CompanyOptions.ResolveNameAsync`; bands = `ScoreRating.GreenFrom/AmberFrom`.
+- «مراقبة الفروع» is hidden in the executive sidebar (`NavItemDef.AlsoAnyOf`); the route is unchanged. «تصدير PDF» = follow-up. Details: `MemoryClaude/dashboards.md` → "2026-10-13".
+
+
+## «التذاكر» page — filters without a reload (2026-10-13, smoke-tested on a DB copy)
+
+- One filter model `Models/TicketsFilter` (query string; old `?severity=` / `?openOnly=` mapped in `Normalize`) and **one query `Services/TicketListQuery`** (scope Where unchanged, then the filters; row actions = `SetActions`, which «بانتظار قراري» reuses). Numbers: `Services/TicketStatsService` (resolution time = `NetworkQueries`).
+- `Index` = full page; `Results` / `Stats` = the two partials swapped by `wwwroot/js/tickets-index.js` (replaceState, AbortController, session banner); `Preview/{id}` = side panel, same access check as Details. Actions post a local `returnUrl` (same filtered list). Details + definitions: `MemoryClaude/tickets.md` → "2026-10-13".
+
+## Coffee Calibration — Phase 1 («معايرة القهوة», 2026-10-13, NOT run)
+
+- **Entities:** `CoffeeBean`, `CoffeeRecipe` (targets + tolerances, optional time range / rest window), `CalibrationSession` (Branch + `BusinessDate` + `CalibrationShift`, unique; barista, `WaterTdsPpm` = **water** TDS «أملاح المية»), `CalibrationEntry` (one per recipe per session; values, computed ratio/roast age, Suggested vs Result + `OverrideNote`, `OutOfRangeFields`/`WarningFields`, **snapshot of the recipe targets** — recipe edits never rewrite history). Migration `AddCoffeeCalibration` → `sql/AddCoffeeCalibration.sql` (after `AddTaskColumns.sql`, `sqlcmd -I`, includes the grants data step; **not applied**; restart after it — permission cache).
+- **One place each:** judging = `Application/Calibrations/CalibrationEvaluator` (the form's `wwwroot/js/coffee-calibration.js` only mirrors it — keep in sync); rating = `CalibrationRating`; numbers = `Services/CalibrationStatsService` (always `IBranchAccessService`-scoped); labels = `Services/CalibrationText`.
+- **Policies (catalog keys, group «معايرة القهوة»):** `ViewCalibrations` (BM Branches, QM All), `SubmitCalibrations` (BM), `ManageCoffeeRecipes` (QM). Routes: `Calibrations/Index?branchId&month=yyyy-MM&filter`, `Create`, `Edit/{id}`; `CoffeeRecipes/Index|Create|Edit|Update|ToggleActive`. Sidebar «معايرة القهوة» + «الإدارة → الوصفات القياسية»; BranchHome card = `CoffeeCalibrationToday` view component.
+- **Config:** `CoffeeCalibration` (WaterTdsMin/Max/TargetPpm 75/250/150 = SCA water, HighWasteGrams 100, ExcellentPassRate 0.85, GoodPassRate 0.70, ExcellentMaxMonthlyWaste 100, GoodMaxMonthlyWaste 200).
+- **Decisions:** multi-bean sessions; recipe snapshot per entry; past days locked server-side (Edit POST → 403); system suggests Pass/Fail, BM may override with a required note; no refractometer in branches → beverage TDS / EY % / sensory scores intentionally not modelled. Out of scope (extension points only): tickets on fails, high-waste notifications, warehouse hand-over, Excel export, machine/grinder tracking.
+- **Smoke test (not done yet):** 1) QM edits a recipe and sets a time range and rest window 2) BM logs a session with 3 beans, one out of range → suggested Fail with the right hint 3) overriding the result without a note is rejected 4) the same shift can't be logged twice 5) a past-day edit POST returns 403 6) BM cannot open another branch's page via `?branchId` 7) QM ranking is sorted by pass rate and ratings match the rule. Details + files: `MemoryClaude/coffee-calibration.md`.

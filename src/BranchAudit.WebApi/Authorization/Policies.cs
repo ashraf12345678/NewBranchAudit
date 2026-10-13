@@ -250,4 +250,15 @@ public static class Policies
     /// (decision 6), never in the matrix.
     /// </summary>
     public const string ManagePositions = nameof(ManagePositions);
+
+    /// <summary>2026-10-13: Coffee Calibration («معايرة القهوة») — the branch page + the network page (CalibrationsController).
+    /// BranchManager + QualityManager. Rows are always scoped through IBranchAccessService (BM = its branch, QM = all).</summary>
+    public const string ViewCalibrations = nameof(ViewCalibrations);
+
+    /// <summary>2026-10-13: log / edit today's shift calibration (Calibrations/Create, Edit). BranchManager only; every
+    /// action also checks the branch is in scope, and Edit only on the session's own business date (AppClock.Today).</summary>
+    public const string SubmitCalibrations = nameof(SubmitCalibrations);
+
+    /// <summary>2026-10-13: «الوصفات القياسية» (CoffeeRecipesController). QualityManager only.</summary>
+    public const string ManageCoffeeRecipes = nameof(ManageCoffeeRecipes);
 }

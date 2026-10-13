@@ -18,7 +18,9 @@ public sealed record NavMatch(string Controller, params string[] Actions);
 
 public sealed record NavItemDef(
     string Key, string Label, string Icon, string Controller, string Action, NavMatch[] Match,
-    string? Policy = null, SidebarBadge Badge = SidebarBadge.None, bool SoftBadge = false);
+    string? Policy = null, SidebarBadge Badge = SidebarBadge.None, bool SoftBadge = false,
+    // 2026-10-13: also requires at least ONE of these policies (null = no extra rule). Permission-based, never a role name.
+    string[]? AlsoAnyOf = null);
 
 public sealed record NavGroupDef(string Key, string Label, string Icon, NavItemDef[] Items);
 
@@ -41,7 +43,10 @@ public static class SidebarNavigation
         }),
         new("monitor", "مراقبة الفروع", "eye", new NavItemDef[]
         {
-            new("branches-overview", "مراقبة الفروع", "eye", "Dashboard", "BranchesOverview", M(C("Dashboard", "BranchesOverview", "Branch")), Policies.ViewExecutiveDashboard),
+            // 2026-10-13: hidden for the executive view (no quality / operations dashboard) — its «خريطة الشبكة» tab replaces
+            // it there. The route itself is unchanged and still open to ViewExecutiveDashboard.
+            new("branches-overview", "مراقبة الفروع", "eye", "Dashboard", "BranchesOverview", M(C("Dashboard", "BranchesOverview", "Branch")), Policies.ViewExecutiveDashboard,
+                AlsoAnyOf: new[] { Policies.ViewQualityDashboard, Policies.ViewOperationsDashboard }),
         }),
         new("visits", "الزيارات", "calendar", new NavItemDef[]
         {
@@ -63,6 +68,11 @@ public static class SidebarNavigation
             new("tickets", "التذاكر", "ticket", "Tickets", "Index", M(C("Tickets")), Policies.ViewTickets, Badge: SidebarBadge.OpenTickets),
             new("tasks", "المهام", "square-check-big", "Tasks", "Index", M(C("Tasks")), Badge: SidebarBadge.MyWork, SoftBadge: true),
             new("invoices", "الفواتير", "banknote", "Invoices", "Index", M(C("Invoices")), Policies.ViewDashboard),
+        }),
+        // 2026-10-13: Coffee Calibration — one item (branch page for a branch manager, network page for the QM).
+        new("coffee", "معايرة القهوة", "coffee", new NavItemDef[]
+        {
+            new("calibrations", "معايرة القهوة", "coffee", "Calibrations", "Index", M(C("Calibrations")), Policies.ViewCalibrations),
         }),
         new("maintenance", "الصيانة", "wrench", new NavItemDef[]
         {
@@ -88,6 +98,7 @@ public static class SidebarNavigation
             new("admin-permissions", "الصلاحيات", "shield-check", "Permissions", "Index", M(C("Permissions")), Policies.ManagePositions),
             new("admin-hierarchy", "الهيكل التنظيمي", "git-fork", "Positions", "Hierarchy", M(C("Positions")), Policies.ManagePositions),
             new("admin-tickettypes", "أنواع التذاكر", "tags", "TicketTypes", "Index", M(C("TicketTypes")), Policies.ManageTicketTypes), // 2026-10-09: SystemAdmin only
+            new("admin-coffee-recipes", "الوصفات القياسية", "book-open", "CoffeeRecipes", "Index", M(C("CoffeeRecipes")), Policies.ManageCoffeeRecipes), // 2026-10-13: QualityManager
         }),
         // 2026-10-10: moved out of «الإدارة» into its own group at the very end (one item → renders as a plain link).
         new("templates", "الأسئلة والقوالب", "list-tree", new NavItemDef[]
@@ -158,6 +169,18 @@ public class SidebarNavigationService : ISidebarNavigationService
                     if (!policyCache.TryGetValue(item.Policy, out var allowed))
                         policyCache[item.Policy] = allowed = (await _authorization.AuthorizeAsync(user, item.Policy)).Succeeded;
                     if (!allowed)
+                        continue;
+                }
+                if (item.AlsoAnyOf is { Length: > 0 })
+                {
+                    var any = false;
+                    foreach (var policy in item.AlsoAnyOf)
+                    {
+                        if (!policyCache.TryGetValue(policy, out var ok))
+                            policyCache[policy] = ok = (await _authorization.AuthorizeAsync(user, policy)).Succeeded;
+                        if (ok) { any = true; break; }
+                    }
+                    if (!any)
                         continue;
                 }
 

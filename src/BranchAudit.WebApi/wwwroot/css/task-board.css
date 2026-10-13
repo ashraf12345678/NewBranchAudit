@@ -1,5 +1,5 @@
 /* ==========================================================================
-   «المهام» — Trello board (2026-10-12). Loaded by Views/Tasks/Index + Details only.
+   «المهام» — Trello board (2026-10-12). Loaded by Views/Tasks/Index, Details and Create.
    Colours = the --rgb-* tokens of site.css only (board column, label fills, quick-edit stack are tokens there).
    RTL: logical properties everywhere (inset-inline, margin-inline, padding-inline).
    ========================================================================== */
@@ -257,3 +257,61 @@
 }
 .tb-pop :where(input, select, textarea):focus { outline: none; border-color: rgb(var(--rgb-accent-600)); }
 .tb-pop input[type="checkbox"], .tb-pop input[type="radio"] { accent-color: rgb(var(--rgb-accent-600)); }
+
+/* ---- «مهمة جديدة» page (Views/Tasks/Create, 2026-10-13 — docs/design/tasks/04) ---- */
+.tn-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; margin-top: 1.25rem; max-width: 1180px; }
+.tn-grid [hidden] { display: none !important; }
+.tn-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.tn-panel { background: rgb(var(--rgb-surface)); border: 1px solid rgb(var(--rgb-border)); border-radius: 18px; padding: 22px; box-shadow: var(--card-shadow); }
+.tn-side { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 1rem; }
+.tn-label { display: block; font-size: 12.5px; font-weight: 700; color: rgb(var(--rgb-text-muted)); margin-bottom: 8px; }
+.tn-req { color: rgb(var(--rgb-danger-text)); }
+.tn-input { width: 100%; height: 44px; border-radius: 12px; padding-inline: 14px; font-size: 14px; }
+.tn-input-lg { height: 52px; font-size: 17px; font-weight: 700; }
+.tn-textarea { height: auto; min-height: 140px; padding-block: 12px; line-height: 1.7; resize: vertical; }
+.tn-input:focus { outline: none; border-color: rgb(var(--rgb-accent-600)); box-shadow: 0 0 0 3px rgb(var(--rgb-accent-600) / 15%); }
+.tn-counter { font-size: 11.5px; color: rgb(var(--rgb-text-faint)); text-align: end; margin-top: 4px; }
+.tn-hint { font-size: 12px; color: rgb(var(--rgb-text-faint)); margin-top: 6px; }
+.tn-warn { font-size: 12px; font-weight: 700; color: rgb(var(--rgb-warning-text)); }
+
+/* target + priority: segmented tiles (the radio itself is sr-only) */
+.tn-targets, .tn-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tn-target { display: flex; align-items: center; justify-content: center; gap: .4rem; height: 44px; padding-inline: .6rem; border-radius: 12px; cursor: pointer;
+    font-size: 13px; font-weight: 700; color: rgb(var(--rgb-text-primary)); background: rgb(var(--rgb-surface)); border: 1px solid rgb(var(--rgb-border-strong));
+    transition: background-color .15s, border-color .15s, color .15s; }
+.tn-target :is(i, svg) { width: 16px; height: 16px; flex-shrink: 0; }
+.tn-target:hover { background: rgb(var(--rgb-surface-2)); }
+.tn-target:has(:checked) { background: rgb(var(--rgb-seg-on)); color: rgb(var(--rgb-seg-on-text)); border-color: transparent; }
+.tn-target.tn-urgent:has(:checked) { background: rgb(var(--rgb-danger-solid)); color: rgb(var(--rgb-on-label)); }
+.tn-target:has(:focus-visible) { outline: 2px solid rgb(var(--rgb-accent-600)); outline-offset: 2px; }
+
+/* «شخص»: people picker */
+.tn-people-search { max-width: none; display: block; margin-top: 10px; }
+.tn-people-search input { height: 38px; }
+.tn-people { margin-top: 10px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 4px;
+    border: 1px solid rgb(var(--rgb-border)); border-radius: 12px; background: rgb(var(--rgb-page)); }
+.tn-person { display: flex; align-items: center; gap: .6rem; padding: 7px 8px; border-radius: 9px; cursor: pointer; font-size: 13.5px; color: rgb(var(--rgb-text-heading)); }
+.tn-person:hover { background: rgb(var(--rgb-surface-2)); }
+.tn-person:has(:checked) { background: rgb(var(--rgb-accent-600) / 10%); font-weight: 700; }
+.tn-person input { width: 16px; height: 16px; accent-color: rgb(var(--rgb-accent-600)); flex-shrink: 0; }
+
+.tn-note { display: flex; align-items: flex-start; gap: .55rem; padding: 12px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 600; line-height: 1.6;
+    background: rgb(var(--rgb-surface-2)); border: 1px dashed rgb(var(--rgb-border-strong)); color: rgb(var(--rgb-text-secondary)); }
+.tn-note :is(i, svg) { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; color: rgb(var(--rgb-navy)); }
+.tn-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 18px; border-top: 1px solid rgb(var(--rgb-border)); }
+
+/* live card preview: one board column with the card as it will appear */
+.tn-preview-col { background: rgb(var(--rgb-board-col)); border-radius: 14px; padding: 12px; max-width: 320px; }
+.tn-preview { cursor: default; }
+.tn-preview:hover { border-color: transparent; }
+.tn-preview .tb-badge :is(i, svg) { width: 13px; height: 13px; }
+.tn-placeholder { color: rgb(var(--rgb-text-faint)); font-weight: 600; }
+
+@media (max-width: 1023px) {
+    .tn-grid { grid-template-columns: 1fr; }
+    .tn-side { position: static; }
+}
+@media (max-width: 639px) {
+    .tn-panel { padding: 16px; border-radius: 16px; }
+    .tn-preview-col { max-width: none; }
+}

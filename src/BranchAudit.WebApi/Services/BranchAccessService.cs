@@ -30,7 +30,8 @@ public class BranchAccessService : IBranchAccessService
         PermissionCatalog.ViewTickets, PermissionCatalog.CreateTickets, PermissionCatalog.ResolveTickets, PermissionCatalog.ValidateTickets,
         PermissionCatalog.ViewAnyVisit, PermissionCatalog.ManageVisits, PermissionCatalog.SubmitVisits, PermissionCatalog.ViewExecutiveDashboard,
         PermissionCatalog.ViewMaintenance, PermissionCatalog.ViewBranchHome, PermissionCatalog.ConfirmMaintenanceWork,
-        PermissionCatalog.ApproveMaintenanceSpend
+        PermissionCatalog.ApproveMaintenanceSpend,
+        PermissionCatalog.ViewCalibrations, PermissionCatalog.SubmitCalibrations // 2026-10-13: coffee calibration
     };
 
     private readonly IHttpContextAccessor _httpContextAccessor;

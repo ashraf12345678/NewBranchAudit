@@ -25,19 +25,27 @@ public enum ScoreTier
 /// </summary>
 public readonly record struct ScoreRating(ScoreTier Tier)
 {
+    // 2026-10-13: the tier edges as constants (executive home legend / counts read them) — same values as before.
+    public const int ExcellentFrom = 90;
+    /// <summary>Green from here (Excellent + Very Good).</summary>
+    public const int GreenFrom = 80;
+    /// <summary>Amber (Good) from here up to <see cref="GreenFrom"/>; below it = High Risk (red).</summary>
+    public const int AmberFrom = 75;
+
     public static ScoreRating Of(decimal score, int displayDecimals)
     {
         var shown = Math.Round(score, displayDecimals, MidpointRounding.AwayFromZero);
         return new ScoreRating(shown switch
         {
-            >= 90 => ScoreTier.Excellent,
-            >= 80 => ScoreTier.VeryGood,
-            >= 75 => ScoreTier.Good,
+            >= ExcellentFrom => ScoreTier.Excellent,
+            >= GreenFrom => ScoreTier.VeryGood,
+            >= AmberFrom => ScoreTier.Good,
             _ => ScoreTier.HighRisk
         });
     }
 
-    private bool IsGreen => Tier is ScoreTier.Excellent or ScoreTier.VeryGood;
+    /// <summary>Green band (Excellent or Very Good).</summary>
+    public bool IsGreen => Tier is ScoreTier.Excellent or ScoreTier.VeryGood;
 
     // "خطورة عالية" is also the failed-item severity label ("High severity"), hence the context key.
     public string Label => Tier switch
@@ -51,6 +59,9 @@ public readonly record struct ScoreRating(ScoreTier Tier)
     // site.css badge classes (.score-good/-mid/-bad) and the report progress bar (.score-bar-*).
     public string CssClass => IsGreen ? "score-good" : Tier == ScoreTier.Good ? "score-mid" : "score-bad";
     public string BarCssClass => IsGreen ? "score-bar-good" : Tier == ScoreTier.Good ? "score-bar-mid" : "score-bar-bad";
+
+    /// <summary>2026-10-13: the token family — "success" / "warning" / "danger" (→ --rgb-{tone}-bg / -text / -border).</summary>
+    public string Tone => IsGreen ? "success" : Tier == ScoreTier.Good ? "warning" : "danger";
 
     /// <summary>site.css --rgb-* token, for inline <c>rgb(var(...))</c> styles.</summary>
     public string CssVar => IsGreen ? "--rgb-success" : Tier == ScoreTier.Good ? "--rgb-warning" : "--rgb-danger";

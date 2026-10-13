@@ -110,6 +110,9 @@ builder.Services.AddScoped<IQualityDashboardService, QualityDashboardService>();
 // 2026-10-07: «صندوق القرارات» (Ops + QM homes) and the Operations Manager home.
 builder.Services.AddScoped<IDecisionInboxService, DecisionInboxService>();
 builder.Services.AddScoped<IOperationsHomeService, OperationsHomeService>();
+builder.Services.AddScoped<IExecutiveHomeService, ExecutiveHomeService>(); // 2026-10-13: «لوحة المدير التنفيذي»
+builder.Services.AddScoped<TicketListQuery>(); // 2026-10-13: Tickets page — the one ticket-list query (Index / Results / Stats)
+builder.Services.AddScoped<TicketStatsService>(); // 2026-10-13: Tickets page header / KPI cards / charts
 builder.Services.AddScoped<ISidebarDataService, SidebarDataService>();
 // 2026-10-07: data-driven grouped sidebar (Services/SidebarNavigation.cs → Views/Shared/_SidebarNav.cshtml).
 builder.Services.AddScoped<ISidebarNavigationService, SidebarNavigationService>();
@@ -141,6 +144,14 @@ builder.Services.AddScoped<IMaintenanceMetricsService, MaintenanceMetricsService
 // 2026-10-06 (maintenance phase 5): the report + the lazy «تقرير الأسبوع / الشهر جاهز» notification.
 builder.Services.AddScoped<IMaintenanceReportService, MaintenanceReportService>();
 builder.Services.AddScoped<IMaintenanceReportNotifier, MaintenanceReportNotifier>();
+// 2026-10-13: Coffee Calibration («معايرة القهوة»), phase 1 — «CoffeeCalibration» appsettings, the one judging rule
+// (Application/Calibrations/CalibrationEvaluator) and the scoped monthly numbers (Services/CalibrationStatsService).
+builder.Services.Configure<BranchAudit.Application.Calibrations.CoffeeCalibrationOptions>(
+    builder.Configuration.GetSection(BranchAudit.Application.Calibrations.CoffeeCalibrationOptions.SectionName));
+builder.Services.AddScoped<BranchAudit.Application.Calibrations.ICalibrationEvaluator>(sp =>
+    new BranchAudit.Application.Calibrations.CalibrationEvaluator(
+        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<BranchAudit.Application.Calibrations.CoffeeCalibrationOptions>>().Value));
+builder.Services.AddScoped<ICalibrationStatsService, CalibrationStatsService>();
 // 2026-10-02: password onboarding (invite link / temporary password / admin reset / unlock).
 builder.Services.AddScoped<IUserAccessService, UserAccessService>();
 // Identity's error texts in the UI language (registered after AddIdentity's TryAdd, so this one wins).

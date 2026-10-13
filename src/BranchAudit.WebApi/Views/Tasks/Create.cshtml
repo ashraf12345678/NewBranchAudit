@@ -2,7 +2,6 @@
 @using BranchAudit.Domain.Enums
 @{
     ViewData["Title"] = L["مهمة جديدة"].Value;
-    var inputClass = "w-full bg-[rgb(var(--rgb-page))] border border-[rgb(var(--rgb-border))] rounded-xl px-3.5 py-2.5 text-sm text-[rgb(var(--rgb-text-heading))] focus:outline-none focus:border-[rgb(var(--rgb-accent))]";
     // 2026-09-26: who the task goes to — the controller resolves the actual recipients server-side.
     var targets = new[]
     {
@@ -11,93 +10,147 @@
         (Value: WorkTaskTarget.AllBranches, Label: L["كل الفروع"], Icon: "store", Hint: L["مدير كل فرع ({0} فرع)", Model.BranchesWithManagerCount].Value),
         (Value: WorkTaskTarget.Branch, Label: L["فرع معين"], Icon: "map-pin", Hint: L["مدير الفرع اللي تختاره"])
     };
+    var selectedPeople = Model.AssigneeIds.Append(Model.AssigneeId ?? string.Empty).Where(id => id.Length > 0).ToHashSet();
 }
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
+}
+
+@* 2026-10-13: redesigned to match the «المهام» board (docs/design/tasks/04): the title + description on the main side,
+   «مرسلة لـ» / due / priority / send on the side panel, and a live preview of the card as it will show on the board.
+   Same POST and field names as before — the server re-validates everything. *@
 <div class="flex items-center gap-2 text-xs">
     <a asp-controller="Tasks" asp-action="Index" class="text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-accent-text))] no-underline flex items-center gap-1">
-        <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> @L["مهامي"]
+        <i data-lucide="arrow-right" class="flip-ltr w-3.5 h-3.5"></i> @L["المهام"]
     </a>
     <span class="text-[rgb(var(--rgb-text-subtle))]">/</span>
     <span class="text-[rgb(var(--rgb-text-secondary))] font-semibold">@L["مهمة جديدة"]</span>
 </div>
 
-<div class="bg-[rgb(var(--rgb-surface)/70%)] border border-[rgb(var(--rgb-border))] rounded-2xl p-6 max-w-xl space-y-4">
-    <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))] flex items-center gap-2">
-        <i data-lucide="clipboard-plus" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["مهمة جديدة"]
-    </h2>
-    <p class="text-[11px] text-[rgb(var(--rgb-text-faint))]">@L["كل شخص بتوصله المهمة بياخد نسخة ينفذها بنفسه، ويوصله إشعار، ويلاقيها في \"مهامي\" لحد ما يسجلها كمنفذة. المهام اللي للفروع بتروح لمدير الفرع."]</p>
+<div class="tb-head mt-2">
+    <h1 class="tb-title font-display">@L["مهمة جديدة"]</h1>
+</div>
+<p class="text-sm text-[rgb(var(--rgb-text-muted))] mt-1 max-w-3xl">@L["كل شخص بتوصله المهمة بياخد نسخة ينفذها بنفسه، ويوصله إشعار، ويلاقيها في \"مهامي\" لحد ما يسجلها كمنفذة. المهام اللي للفروع بتروح لمدير الفرع."]</p>
 
-    @if (Model.ErrorMessages.Any())
-    {
-        <div class="alert-box alert-danger">
-            <ul class="list-disc ps-4 space-y-0.5">
-                @foreach (var error in Model.ErrorMessages)
-                {
-                    <li>@error</li>
-                }
-            </ul>
-        </div>
-    }
+@if (Model.ErrorMessages.Any())
+{
+    <div class="alert-box alert-danger mt-4 max-w-5xl">
+        <ul class="list-disc ps-4 space-y-0.5">
+            @foreach (var error in Model.ErrorMessages)
+            {
+                <li>@error</li>
+            }
+        </ul>
+    </div>
+}
 
-    <form asp-controller="Tasks" asp-action="Create" method="post" class="space-y-4" id="task-form">
-        @Html.AntiForgeryToken()
+<form asp-controller="Tasks" asp-action="Create" method="post" id="task-form" class="tn-grid">
+    @Html.AntiForgeryToken()
 
+    @* ---- main side: what the task is ---- *@
+    <div class="tn-main">
+        <section class="tn-panel">
+            <label class="tn-label" for="tn-title">@L["عنوان المهمة"] <span class="tn-req">*</span></label>
+            <input type="text" id="tn-title" name="title" value="@Model.Title" required maxlength="200" autocomplete="off"
+                   placeholder="@L["مثلاً: تحديث لوحة الأسعار عند الكاشير"]" class="tn-input tn-input-lg" />
+
+            <label class="tn-label mt-5" for="tn-desc">@L["الوصف"]</label>
+            <textarea id="tn-desc" name="description" rows="6" maxlength="2000" placeholder="@L["تفاصيل المطلوب..."]" class="tn-input tn-textarea">@Model.Description</textarea>
+            <div class="tn-counter"><span data-desc-count>@(Model.Description?.Length ?? 0)</span> / 2000</div>
+        </section>
+
+        <section class="tn-panel">
+            <div class="flex items-center gap-2 mb-3">
+                <i data-lucide="eye" class="w-4 h-4 text-[rgb(var(--rgb-text-muted))]"></i>
+                <h2 class="text-sm font-bold text-[rgb(var(--rgb-text-heading))]">@L["معاينة الكارت"]</h2>
+                <span class="text-xs text-[rgb(var(--rgb-text-faint))] ms-auto">@L["كده هتظهر المهمة على لوحة المستلم."]</span>
+            </div>
+            <div class="tn-preview-col">
+                <div class="tb-card tn-preview" aria-hidden="true">
+                    <div class="tb-labels" data-pv-labels></div>
+                    <div class="tb-card-title" data-pv-title data-empty="@L["عنوان المهمة"]"></div>
+                    <div class="tb-badges">
+                        <span class="tb-due is-later" data-pv-due hidden><i data-lucide="clock"></i><span></span></span>
+                        <span class="tb-badge" data-pv-desc hidden><i data-lucide="align-right"></i></span>
+                        <span class="tb-badge tb-badge-av" data-pv-who></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    @* ---- side panel: who, when, priority, send ---- *@
+    <aside class="tn-panel tn-side">
         <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["المهمة لمين؟"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
-            <div class="grid grid-cols-2 gap-2">
+            <span class="tn-label">@L["مرسلة لـ"] <span class="tn-req">*</span></span>
+            <div class="tn-targets" role="radiogroup" aria-label="@L["المهمة لمين؟"]">
                 @foreach (var t in targets)
                 {
-                    <label class="task-target flex items-start gap-2.5 p-3 rounded-xl border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page))] cursor-pointer transition has-[:checked]:border-[rgb(var(--rgb-accent))] has-[:checked]:bg-[rgb(var(--rgb-accent-600)/12%)]">
-                        <input type="radio" name="target" value="@t.Value" checked="@(Model.Target == t.Value)" class="mt-0.5" />
-                        <span class="min-w-0">
-                            <span class="flex items-center gap-1.5 text-xs font-bold text-[rgb(var(--rgb-text-heading))]"><i data-lucide="@t.Icon" class="w-3.5 h-3.5"></i>@t.Label</span>
-                            <span class="block text-[10px] text-[rgb(var(--rgb-text-faint))] mt-0.5">@t.Hint</span>
-                        </span>
+                    <label class="tn-target">
+                        <input type="radio" name="target" value="@t.Value" checked="@(Model.Target == t.Value)" class="sr-only" data-hint="@t.Hint" />
+                        <i data-lucide="@t.Icon"></i>
+                        <span>@t.Label</span>
                     </label>
                 }
             </div>
+            <p class="tn-hint" data-target-hint></p>
         </div>
 
         <div data-target-field="Person">
             @* 2026-10-12: one OR several people — each gets their own copy (same batch). *@
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الموظفين المسؤولين"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
-            <div class="max-h-56 overflow-y-auto rounded-xl border border-[rgb(var(--rgb-border))] bg-[rgb(var(--rgb-page))] divide-y divide-[rgb(var(--rgb-border))]">
-                @foreach (var a in Model.Assignees)
-                {
-                    <label class="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[rgb(var(--rgb-text-heading))] cursor-pointer hover:bg-[rgb(var(--rgb-surface-2))]">
-                        <input type="checkbox" name="assigneeIds" value="@a.Id" checked="@(Model.AssigneeIds.Contains(a.Id) || a.Id == Model.AssigneeId)" class="w-4 h-4" />
-                        @a.FullName
-                    </label>
-                }
+            <div class="flex items-center gap-2">
+                <span class="tn-label !mb-0">@L["الموظفين المسؤولين"] <span class="tn-req">*</span></span>
+                <span class="tb-count ms-auto" data-people-count>@selectedPeople.Count</span>
             </div>
-            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["تقدر تختار أكتر من حد — كل واحد بياخد نسخة ينفذها بنفسه."]</p>
             @if (Model.Assignees.Count == 0)
             {
-                <p class="text-[11px] text-[rgb(var(--rgb-warning-text))] mt-1">@L["مفيش موظفين نشطين في قسم {0} حاليًا.", Model.DepartmentName]</p>
+                <p class="tn-warn mt-2">@L["مفيش موظفين نشطين في قسم {0} حاليًا.", Model.DepartmentName]</p>
+            }
+            else
+            {
+                @if (Model.Assignees.Count > 6)
+                {
+                    <label class="tb-search tn-people-search">
+                        <i data-lucide="search"></i>
+                        <input type="search" data-people-search placeholder="@L["ابحث عن موظف"]" aria-label="@L["ابحث عن موظف"]" />
+                    </label>
+                }
+                <div class="tn-people">
+                    @foreach (var a in Model.Assignees)
+                    {
+                        <label class="tn-person" data-person-name="@a.FullName">
+                            <input type="checkbox" name="assigneeIds" value="@a.Id" checked="@selectedPeople.Contains(a.Id)" />
+                            <span class="tb-av">@ITaskBoardService.Initials(a.FullName)</span>
+                            <span class="flex-1 min-w-0 truncate">@a.FullName</span>
+                        </label>
+                    }
+                </div>
+                <p class="tn-hint">@L["تقدر تختار أكتر من حد — كل واحد بياخد نسخة ينفذها بنفسه."]</p>
             }
         </div>
 
         <div data-target-field="Branch">
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الفرع"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
-            <select name="branchId" class="@inputClass">
+            <label class="tn-label" for="tn-branch">@L["الفرع"] <span class="tn-req">*</span></label>
+            <select id="tn-branch" name="branchId" class="tn-input">
                 <option value="" selected="@(Model.BranchId is null)">@L["اختر فرع..."]</option>
                 @foreach (var b in Model.Branches)
                 {
-                    <option value="@b.Id" selected="@(b.Id == Model.BranchId)" disabled="@(b.ManagerName is null)">
+                    <option value="@b.Id" selected="@(b.Id == Model.BranchId)" disabled="@(b.ManagerName is null)" data-branch-name="@b.Name">
                         @b.Name — @(b.ManagerName ?? L["بدون مدير"])
                     </option>
                 }
             </select>
-            <p class="text-[11px] text-[rgb(var(--rgb-text-faint))] mt-1">@L["المهمة بتروح لمدير الفرع اللي مكتوب جنب اسمه."]</p>
+            <p class="tn-hint">@L["المهمة بتروح لمدير الفرع اللي مكتوب جنب اسمه."]</p>
         </div>
 
-        <div data-target-field="Team" class="flex items-center gap-2 rounded-xl border border-[rgb(var(--rgb-accent)/30%)] bg-[rgb(var(--rgb-accent-600)/12%)] text-[rgb(var(--rgb-accent-text))] px-4 py-3 text-xs font-semibold">
-            <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+        <div data-target-field="Team" class="tn-note">
+            <i data-lucide="users"></i>
             <span>@L["هتتبعت نسخة لكل موظف نشط في {0} ({1} موظف)، من غيرك.", Model.DepartmentName, Model.TeamMemberCount]</span>
         </div>
 
-        <div data-target-field="AllBranches" class="flex items-center gap-2 rounded-xl border border-[rgb(var(--rgb-accent)/30%)] bg-[rgb(var(--rgb-accent-600)/12%)] text-[rgb(var(--rgb-accent-text))] px-4 py-3 text-xs font-semibold">
-            <i data-lucide="store" class="w-4 h-4 shrink-0"></i>
+        <div data-target-field="AllBranches" class="tn-note">
+            <i data-lucide="store"></i>
             <span>
                 @L["هتتبعت نسخة لمدير كل فرع نشط ({0} فرع).", Model.BranchesWithManagerCount]
                 @if (Model.Branches.Count > Model.BranchesWithManagerCount)
@@ -108,50 +161,120 @@
         </div>
 
         <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["العنوان"] <span class="text-[rgb(var(--rgb-danger-text))]">*</span></label>
-            <input type="text" name="title" value="@Model.Title" required maxlength="200" class="@inputClass" />
-        </div>
-
-        <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الوصف"]</label>
-            <textarea name="description" rows="4" maxlength="2000" placeholder="@L["تفاصيل المطلوب..."]" class="@inputClass">@Model.Description</textarea>
-        </div>
-
-        <div>
-            <label class="block text-xs font-bold text-[rgb(var(--rgb-text-muted))] mb-1.5">@L["الموعد النهائي (اختياري)"]</label>
-            <input type="date" name="dueDate" value="@(Model.DueDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" class="@inputClass" />
+            <label class="tn-label" for="tn-due">@L["الموعد النهائي (اختياري)"]</label>
+            <input type="date" id="tn-due" name="dueDate" class="tn-input"
+                   min="@AppClock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                   value="@(Model.DueDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))" />
         </div>
 
         @* 2026-10-12: priority — «عاجلة» shows the «عاجل» label on the card. *@
-        <label class="flex items-center gap-2 text-sm font-bold text-[rgb(var(--rgb-text-primary))]">
-            <input type="checkbox" name="urgent" value="true" checked="@Model.Urgent" class="w-4 h-4" />
-            @L["عاجلة"]
-        </label>
-
-        <div class="flex items-center gap-2 pt-2">
-            <button type="submit" class="bg-[rgb(var(--rgb-accent-600))] hover:bg-[rgb(var(--rgb-accent))] text-[rgb(var(--rgb-on-accent))] text-sm font-bold px-5 py-2.5 rounded-xl transition">
-                @L["إرسال المهمة"]
-            </button>
-            <a asp-controller="Tasks" asp-action="Index" class="text-sm text-[rgb(var(--rgb-text-muted))] hover:text-[rgb(var(--rgb-text-heading))] px-4 py-2.5 no-underline">@L["إلغاء"]</a>
+        <div>
+            <span class="tn-label">@L["الأولوية"]</span>
+            <div class="tn-seg" role="radiogroup" aria-label="@L["الأولوية"]">
+                <label class="tn-target">
+                    <input type="radio" name="urgent" value="false" checked="@(!Model.Urgent)" class="sr-only" />
+                    <span>@L["عادية"]</span>
+                </label>
+                <label class="tn-target tn-urgent">
+                    <input type="radio" name="urgent" value="true" checked="@Model.Urgent" class="sr-only" />
+                    <i data-lucide="flame"></i><span>@L["عاجلة"]</span>
+                </label>
+            </div>
         </div>
-    </form>
-</div>
+
+        <div class="tn-actions">
+            <button type="submit" class="tb-btn tb-btn-primary w-full justify-center !h-12 !text-sm" data-submit>
+                <i data-lucide="send" class="w-4 h-4 flip-ltr"></i>@L["إرسال المهمة"]
+            </button>
+            <a asp-controller="Tasks" asp-action="Index" class="tb-btn w-full justify-center no-underline">@L["إلغاء"]</a>
+        </div>
+    </aside>
+</form>
 
 <script>
-    // Show only the field that belongs to the chosen target (the server re-validates everything).
+    // Shows only the field of the chosen target, and keeps the card preview in step with the form
+    // (the server re-validates everything).
     (function () {
         var form = document.getElementById('task-form');
+        var T = {
+            urgent: @Json.Serialize(L["عاجل"].Value),
+            team: @Json.Serialize(L["للفريق كله"].Value),
+            allBranches: @Json.Serialize(L["كل الفروع"].Value),
+            branchManagers: @Json.Serialize(L["{0} مدير فرع", Model.BranchesWithManagerCount].Value),
+            teamCount: @Json.Serialize(L["{0} موظف", Model.TeamMemberCount].Value)
+        };
+        var $ = function (s) { return form.querySelector(s); };
+        var title = $('#tn-title'), desc = $('#tn-desc'), due = $('#tn-due'), branch = $('#tn-branch');
+
+        function target() { var c = $('input[name="target"]:checked'); return c ? c.value : 'Person'; }
+        function pill(cls, text) { var s = document.createElement('span'); s.className = 'tb-pill ' + cls; s.textContent = text; return s; }
+        function initials(name) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map(function (p) { return p[0]; }).join(''); }
+
         function sync() {
-            var checked = form.querySelector('input[name="target"]:checked');
-            var target = checked ? checked.value : 'Person';
+            var t = target();
             form.querySelectorAll('[data-target-field]').forEach(function (el) {
-                var on = el.getAttribute('data-target-field') === target;
-                el.style.display = on ? '' : 'none';
+                var on = el.getAttribute('data-target-field') === t;
+                el.hidden = !on;
                 var select = el.querySelector('select');
                 if (select) select.required = on;
             });
+            var checked = $('input[name="target"]:checked');
+            $('[data-target-hint]').textContent = checked ? checked.dataset.hint : '';
+
+            var people = Array.prototype.filter.call(form.querySelectorAll('input[name="assigneeIds"]'), function (c) { return c.checked; });
+            var count = $('[data-people-count]');
+            if (count) count.textContent = people.length;
+
+            // preview: labels
+            var labels = $('[data-pv-labels]');
+            labels.textContent = '';
+            if ($('input[name="urgent"]:checked').value === 'true') labels.appendChild(pill('tl-danger', T.urgent));
+            if (t === 'Team') labels.appendChild(pill('tl-gold', T.team));
+            if (t === 'AllBranches') labels.appendChild(pill('tl-gold', T.allBranches));
+            if (t === 'Branch' && branch && branch.selectedOptions[0] && branch.value) labels.appendChild(pill('tl-navy', branch.selectedOptions[0].dataset.branchName));
+            labels.hidden = !labels.children.length;
+
+            var pvTitle = $('[data-pv-title]');
+            pvTitle.textContent = title.value.trim() || pvTitle.dataset.empty;
+            pvTitle.classList.toggle('tn-placeholder', !title.value.trim());
+
+            var pvDue = $('[data-pv-due]');
+            pvDue.hidden = !due.value;
+            if (due.value) {
+                var d = new Date(due.value + 'T00:00:00');
+                pvDue.querySelector('span').textContent = d.toLocaleDateString(document.documentElement.lang || 'ar', { day: 'numeric', month: 'short' });
+            }
+            $('[data-pv-desc]').hidden = !desc.value.trim();
+            $('[data-desc-count]').textContent = desc.value.length;
+
+            // preview: who gets it
+            var who = $('[data-pv-who]');
+            who.textContent = '';
+            if (t === 'Person') {
+                var names = people.map(function (c) { return c.closest('[data-person-name]').dataset.personName; });
+                var wrap = document.createElement('span');
+                wrap.className = 'tb-avatars';
+                names.slice(0, 3).forEach(function (n) { var a = document.createElement('span'); a.className = 'tb-av'; a.title = n; a.textContent = initials(n); wrap.appendChild(a); });
+                if (names.length > 3) { var m = document.createElement('span'); m.className = 'tb-av tb-av-more'; m.textContent = '+' + (names.length - 3); wrap.appendChild(m); }
+                who.appendChild(wrap);
+            } else {
+                var i = document.createElement('span');
+                i.textContent = t === 'Team' ? T.teamCount : t === 'AllBranches' ? T.branchManagers : '';
+                who.appendChild(i);
+            }
         }
-        form.querySelectorAll('input[name="target"]').forEach(function (r) { r.addEventListener('change', sync); });
+
+        var search = $('[data-people-search]');
+        if (search) search.addEventListener('input', function () {
+            var q = search.value.trim().toLowerCase();
+            form.querySelectorAll('[data-person-name]').forEach(function (row) {
+                row.hidden = q && row.dataset.personName.toLowerCase().indexOf(q) < 0;
+            });
+        });
+
+        form.addEventListener('input', sync);
+        form.addEventListener('change', sync);
+        form.addEventListener('submit', function () { var b = $('[data-submit]'); setTimeout(function () { b.disabled = true; }, 0); });
         sync();
     })();
 </script>

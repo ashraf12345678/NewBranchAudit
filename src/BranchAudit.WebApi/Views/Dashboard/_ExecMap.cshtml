@@ -1,0 +1,146 @@
+@model ExecutiveHomeViewModel
+@using System.Globalization
+@{
+    // 2026-10-13: «خريطة الشبكة» tab of the executive home (image 2). Replaces «مراقبة الفروع» in the executive
+    // sidebar. One tile per active branch, grouped by city, worst first; colour = ScoreRating band (tokens only).
+    // Late-visit chip = BranchesOverviewViewModel.IsLate (same rule as «مراقبة الفروع»). Numbers: ExecutiveHomeService.
+    var inv = CultureInfo.InvariantCulture;
+    string Pct(decimal v) => v.ToString("0.#", inv) + "%";
+    const string muted = "text-[rgb(var(--rgb-text-faint))]";
+    var s = Model.MaintenanceSettings;
+    var maxViolation = Model.TopViolations.Count > 0 ? Model.TopViolations.Max(v => v.Count) : 0;
+}
+
+@* legend above the grid *@
+<div class="flex flex-wrap items-center justify-between gap-2">
+    <p class="text-sm text-[rgb(var(--rgb-text-muted))]">@L["كل مربع فرع — اضغطه لفتح ملف الفرع"]</p>
+    <p class="exh-legend text-xs @muted">
+        <span><i class="exh-dot" style="--d: var(--rgb-success)"></i> <span dir="ltr">≥ @ScoreRating.GreenFrom%</span></span>
+        <span><i class="exh-dot" style="--d: var(--rgb-warning)"></i> <span dir="ltr">@ScoreRating.AmberFrom–@ScoreRating.GreenFrom%</span></span>
+        <span><i class="exh-dot" style="--d: var(--rgb-danger)"></i> @L["أقل من {0}%", ScoreRating.AmberFrom]</span>
+        <span>· @L["الأضعف أولًا داخل كل مدينة"]</span>
+    </p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+    @* ================= tiles by city (start side) ================= *@
+    <div class="space-y-6 min-w-0">
+        @if (Model.Map.Count == 0)
+        {
+            <div class="section-card bh-empty">@L["لا توجد فروع"]</div>
+        }
+        @foreach (var city in Model.Map)
+        {
+            <section aria-label="@city.Name">
+                <div class="flex flex-wrap items-baseline gap-x-2 mb-2">
+                    <h2 class="section-title text-lg">@city.Name</h2>
+                    <span class="text-xs @muted">
+                        @L["{0} فروع", city.Branches.Count] ·
+                        @(city.Average is decimal avg ? L["متوسط {0}", Pct(avg)].Value : L["بدون تقييم"].Value)
+                    </span>
+                </div>
+                <div class="exh-tiles">
+                    @foreach (var b in city.Branches)
+                    {
+                        var rating = b.LastScore is decimal sc ? ScoreRating.Of(sc, 1) : (ScoreRating?)null;
+                        var late = BranchesOverviewViewModel.IsLate(b);
+                        <a href="@Url.Action("Branch", "Dashboard", new { id = b.BranchId })"
+                           class="exh-tile @(rating is null ? "exh-tile--none" : null)"
+                           style="@(rating is { } rt ? $"--tone-bg: var(--rgb-{rt.Tone}-bg); --tone-border: var(--rgb-{rt.Tone}-border); --tone-text: var(--rgb-{rt.Tone}-text)" : null)"
+                           aria-label="@b.BranchName — @(b.LastScore is decimal al ? Pct(al) : L["بدون تقييم"].Value)">
+                            <span class="exh-tile-name">@b.BranchName</span>
+                            <span class="exh-tile-score" dir="ltr">@(b.LastScore is decimal ls ? Pct(ls) : "—")</span>
+                            @if (b.ScoreDelta is decimal d && d != 0)
+                            {
+                                <span class="text-xs font-bold @(d > 0 ? "text-[rgb(var(--rgb-success-text))]" : "text-[rgb(var(--rgb-danger-text))]")">
+                                    <span aria-hidden="true">@(d > 0 ? "▲" : "▼")</span> @L["{0} نقطة", Math.Abs(d).ToString("0.#", inv)]
+                                </span>
+                            }
+                            @if (late || b.OpenTicketsCount >= ExecutiveHomeViewModel.TicketChipFrom)
+                            {
+                                <span class="flex flex-col items-start gap-1 mt-1">
+                                    @if (late)
+                                    {
+                                        <span class="exh-chip">@L["زيارة متأخرة"]</span>
+                                    }
+                                    @if (b.OpenTicketsCount >= ExecutiveHomeViewModel.TicketChipFrom)
+                                    {
+                                        <span class="exh-chip">@L["{0} تذاكر", b.OpenTicketsCount]</span>
+                                    }
+                                </span>
+                            }
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+
+    @* ================= side panel ================= *@
+    <div class="space-y-5 min-w-0">
+        <section class="section-card p-5" aria-labelledby="exh-viol-title">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                <h2 id="exh-viol-title" class="section-title text-lg">@L["أكثر المخالفات تكرارًا"]</h2>
+                <span class="text-xs @muted">@(Model.City is null ? L["على مستوى الشبكة"] : L["{0} فقط", Model.City]) · @QmDashboardFormat.PeriodText(Model.RangeDays)</span>
+            </div>
+            @if (Model.TopViolations.Count == 0)
+            {
+                <p class="bh-empty">@L["لا توجد مخالفات في الفترة"]</p>
+            }
+            else
+            {
+                <ul class="space-y-3.5">
+                    @foreach (var v in Model.TopViolations)
+                    {
+                        <li>
+                            <div class="flex items-start justify-between gap-3 text-sm">
+                                <span class="min-w-0 text-[rgb(var(--rgb-text-primary))]" title="@v.CategoryName">@v.Text</span>
+                                <span class="font-black text-[rgb(var(--rgb-text-heading))]">@v.Count</span>
+                            </div>
+                            <span class="exh-bar mt-1.5" aria-hidden="true"><span style="width: @((v.Count * 100m / maxViolation).ToString("0.#", inv))%; background: rgb(var(--rgb-danger))"></span></span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="section-card p-5" aria-labelledby="exh-ops-title">
+            <h2 id="exh-ops-title" class="section-title text-lg mb-3">@L["التشغيل والصيانة"]</h2>
+            <div class="grid grid-cols-2 gap-3">
+                <a href="@Url.Action("Index", "Tickets")" class="exh-mini no-underline">
+                    <span class="text-xs @muted">@L["تذاكر مفتوحة"]</span>
+                    <span class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@Model.OpenTickets</span>
+                    <span class="text-xs font-bold @(Model.OverdueTickets > 0 ? "text-[rgb(var(--rgb-danger-text))]" : muted)">@L["{0} متأخرة", Model.OverdueTickets]</span>
+                </a>
+                <div class="exh-mini" title="@(Model.City is not null ? L["على مستوى الشبكة"].Value : null)">
+                    <span class="text-xs @muted">@L["أوامر صيانة جارية"]</span>
+                    <span class="text-xl font-black text-[rgb(var(--rgb-text-heading))]">@(Model.CanViewMaintenance ? Model.WorkOrdersRunning.ToString(inv) : "—")</span>
+                    <span class="text-xs font-bold text-[rgb(var(--rgb-success-text))]">
+                        @(Model.SlaPercent is int sla ? L["{0}% في SLA", sla].Value : L["لا يوجد SLA في الفترة"].Value)
+                    </span>
+                </div>
+            </div>
+            <div class="exh-mini mt-3" title="@(Model.City is not null ? L["على مستوى الشبكة"].Value : null)">
+                <span class="text-xs @muted">@L["إنفاق الصيانة من الميزانية"]</span>
+                <div class="flex items-center gap-3">
+                    <span class="exh-bar exh-bar--thick flex-1" aria-hidden="true"><span style="width: @(Math.Min(Model.BudgetPercent ?? 0, 100).ToString(inv))%; background: rgb(var(@(Model.BudgetPercent is > 100 ? "--rgb-danger" : "--rgb-gold")))"></span></span>
+                    <span class="text-sm font-black text-[rgb(var(--rgb-text-heading))]" dir="ltr">@(Model.CanViewMaintenance && Model.BudgetPercent is int bp ? bp.ToString(inv) + "%" : "—")</span>
+                </div>
+                <span class="text-xs @muted">
+                    @if (!Model.CanViewMaintenance || s is null)
+                    {
+                        @L["لا توجد صلاحية لعرض الصيانة"]
+                    }
+                    else if (Model.MonthBudget is decimal budget && budget > 0)
+                    {
+                        @L["{0} من {1}", MaintenanceText.Money(Model.MonthSpend, s), MaintenanceText.Money(budget, s)]
+                    }
+                    else
+                    {
+                        @L["{0} — لم تُحدد الميزانية", MaintenanceText.Money(Model.MonthSpend, s)]
+                    }
+                </span>
+            </div>
+        </section>
+    </div>
+</div>

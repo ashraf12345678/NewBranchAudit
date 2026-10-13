@@ -553,3 +553,17 @@ User report: "قائمة النوتيفيكيشن مش بتفتح". The bell wor
 ## 2026-10-12 — Old Raqib symbol removed from the header
 
 **Request:** «شيل اللوجو القديم من الهيدر». **Done:** `_Layout.cshtml` no longer renders `_RaqibLogo` in the top bar — neither the signed-in copy (shown on mobile and while the sidebar is collapsed, class `topbar-brand`) nor the signed-out one. The logo is now only the sidebar's (`raqeeb-logo-onlight/ondark.png` + the collapsed-rail `.side-mark` symbol, unchanged); `Account/SetPassword` / `LinkExpired` still use `_RaqibLogo` in their own page body. On phones the top bar now starts with the ☰ button. Build 0 errors. **Not verified** in a browser.
+
+## 2026-10-13 — Invite / reset-password pages showed the old logo
+
+- **Request:** a new user opening the «اعمل كلمة السر» link (on a phone) still saw the old Raqib logo.
+- **Cause:** 2026-10-12 moved Login to the new `raqeeb-logo-onlight/ondark` panel, but `Account/SetPassword` and `Account/LinkExpired` still rendered `_RaqibLogo` (old symbol).
+- **Built:** `Views/Shared/_LoginBrand.cshtml` = the Login logo panel (logo pair + tagline, `.login-brand`); used by Login, SetPassword and LinkExpired. `_RaqibLogo` is now only the collapsed-sidebar symbol (`.side-mark`, desktop) — and the landing page's inline SVG.
+- **Still old:** `favicon.ico`, `apple-touch-icon.png`, `img/brand/raqib-app-icon.svg` (green eye icon, 2026-09-30) — the browser tab / phone home-screen icon. Not changed (needs new icon artwork).
+- **Build:** 0 errors. **Not verified:** not opened in a browser.
+
+## 2026-10-13 — Sidebar colour note + header «Wide» variant (executive home)
+
+- **Sidebar colour (doc fix, no code change):** in light mode the sidebar is **cream** (`--side-bg: #FBF6EA`, a thin inner border `--side-border`, a dashed divider under the logo) with `raqeeb-logo-onlight.png`; espresso (`#1B130F → #140E0B`) only in dark mode with `raqeeb-logo-ondark.png`. The 2026-10-12 theme-v2 line "the sidebar is espresso in both themes" is stale (listed in `current-state.md`). Root `CLAUDE.md` fixed the same day.
+- **`_HomeHeader` `Variant = Wide`** (`.bh-hero--wide`): the greeting card alone, full width, a 96/128px ring, a larger heading, plus `HomeHeaderModel.Aside` rendered as `.bh-greet-aside` (divider on the start side of the block; stacks under the text below 768px). The KPI wrapper is only rendered when `Stats` has items. Used by the executive home; the other homes are unchanged. Details: `dashboards.md` → "2026-10-13".
+- **Executive home CSS** (`.exh-*`, end of `site.css`): tabs (orange underline on the active tab), city menu (`<details>`; opens towards the end on desktop, towards the start below 768px), KPI cards with inline-SVG sparklines (mirrored in LTR so the newest point is on the start side), attention items (`--tone-*` tokens), bars, map tiles (`--tone-bg/-border/-text` = the ScoreRating token family; neutral `.exh-tile--none`), legend dots. Tokens only, no raw hex.

@@ -1,0 +1,252 @@
+@model TicketResultsModel
+@using System.Globalization
+@using System.Text.Json
+@using BranchAudit.Domain.Enums
+@using BranchAudit.WebApi.Services
+@*
+    2026-10-13: Tickets page — the part that changes with the table filters: tab counts (JSON, copied into the tabs by
+    tickets-index.js), active chips, the table (cards on a phone), the pager. Returned by Tickets/Results and rendered
+    inline by Tickets/Index. Every link here is a full Tickets/Index URL (works without JS); data-tk-nav makes the script
+    load it in place instead. Row buttons = the old Index buttons, under TicketListQuery.SetActions; POSTs carry returnUrl.
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var f = Model.Filter;
+    var showBranch = Model.Options.ShowBranches;
+    string ListUrl(TicketsFilter x) => Url.Action("Index", "Tickets") + x.ToQueryString();
+    var returnUrl = ListUrl(f);
+    string SortUrl(string key) => ListUrl(f.With(x =>
+    {
+        x.Dir = x.Sort == key && x.Dir == "desc" ? "asc" : "desc";
+        x.Sort = key;
+    }));
+    string? AriaSort(string key) => f.Sort != key ? null : f.Dir == "asc" ? "ascending" : "descending";
+    string SortIcon(string key) => f.Sort != key ? "chevrons-up-down" : f.Dir == "asc" ? "chevron-up" : "chevron-down";
+    var from = Model.Total == 0 ? 0 : (f.Page - 1) * TicketsFilter.PageSize + 1;
+    var to = Math.Min(Model.Total, f.Page * TicketsFilter.PageSize);
+    var clearAll = ListUrl(new TicketsFilter { Range = f.Range });
+
+    string SeverityBadgeClass(string severity) => severity switch { "High" => "badge-high", "Medium" => "badge-medium", _ => "badge-low" };
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Open" => "status-open",
+        "InProgress" => "status-inprogress",
+        "Resolved" => "status-resolved",
+        "Reopened" => "status-reopened",
+        "Closed" => "status-closed",
+        _ => "status-rejected"
+    };
+    string Initials(string? name)
+    {
+        var parts = (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? "؟" : parts.Length == 1 ? parts[0][..1] : parts[0][..1] + " " + parts[1][..1];
+    }
+}
+
+<section class="tk-card tk-results" aria-labelledby="tk-results-title">
+    <header class="tk-results-head">
+        <h2 id="tk-results-title">@L["قائمة التذاكر"]</h2>
+        <span class="tk-results-count" role="status">
+            @if (Model.Total == 0)
+            {
+                @L["لا توجد نتائج"]
+            }
+            else
+            {
+                @L["عرض {0}–{1} من {2} تذكرة", from, to, Model.Total]
+            }
+        </span>
+    </header>
+
+    @if (Model.Chips.Count > 0)
+    {
+        <div class="tk-chips" aria-label="@L["الفلاتر النشطة"]">
+            <span class="tk-chips-label">@L["الفلاتر النشطة:"]</span>
+            @foreach (var chip in Model.Chips)
+            {
+                <a href="@ListUrl(chip.Without)" data-tk-nav class="tk-chip" aria-label="@L["إزالة الفلتر {0}", chip.Label]">
+                    <span>@chip.Label</span><i data-lucide="x" class="w-3 h-3"></i>
+                </a>
+            }
+            @if (Model.Chips.Count >= 2)
+            {
+                <a href="@clearAll" data-tk-nav class="tk-chip-clear">@L["مسح الكل"]</a>
+            }
+        </div>
+    }
+
+    <div class="tk-table-wrap">
+        <table class="tk-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="tk-col-id" aria-sort="@AriaSort("id")">
+                        <a href="@SortUrl("id")" data-tk-nav>@L["رقم"] <i data-lucide="@SortIcon("id")" class="w-3 h-3"></i></a>
+                    </th>
+                    @if (showBranch)
+                    {
+                        <th scope="col" aria-sort="@AriaSort("branch")">
+                            <a href="@SortUrl("branch")" data-tk-nav>@L["الفرع"] <i data-lucide="@SortIcon("branch")" class="w-3 h-3"></i></a>
+                        </th>
+                    }
+                    <th scope="col">@L["النوع والوصف"]</th>
+                    <th scope="col" aria-sort="@AriaSort("severity")">
+                        <a href="@SortUrl("severity")" data-tk-nav>@L["الخطورة"] <i data-lucide="@SortIcon("severity")" class="w-3 h-3"></i></a>
+                    </th>
+                    <th scope="col">@L["الحالة"]</th>
+                    <th scope="col" aria-sort="@AriaSort("sla")">
+                        <a href="@SortUrl("sla")" data-tk-nav>@L["الوقت المتبقي (SLA)"] <i data-lucide="@SortIcon("sla")" class="w-3 h-3"></i></a>
+                    </th>
+                    <th scope="col">@L["المسؤول"]</th>
+                    <th scope="col"><span class="sr-only">@L["إجراءات"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ var index = 0; }
+                @foreach (var t in Model.Rows)
+                {
+                    var sla = TicketSla.Of(t, Model.Today);
+                    var sev = t.Severity.ToLowerInvariant();
+                    <tr class="tk-row tk-sev-@sev" data-tk-row="@t.Id" tabindex="0" style="--i: @(index++)"
+                        aria-label="@L["تذكرة #{0} — اضغط Enter لعرض الملخص", t.Id]">
+                        <td class="tk-col-id" data-label="@L["رقم"]"><span dir="ltr" class="inline-block">#@t.Id</span></td>
+                        @if (showBranch)
+                        {
+                            <td data-label="@L["الفرع"]">
+                                <div class="tk-cell">
+                                <div class="tk-strong">@t.BranchName</div>
+                                @if (!string.IsNullOrWhiteSpace(t.BranchCity))
+                                {
+                                    <div class="tk-muted">@t.BranchCity</div>
+                                }
+                                </div>
+                            </td>
+                        }
+                        <td class="tk-col-desc" data-label="@L["النوع والوصف"]">
+                            <div class="tk-strong">@t.TicketTypeName</div>
+                            <div class="tk-muted tk-truncate" title="@t.Description">@t.Description</div>
+                        </td>
+                        <td data-label="@L["الخطورة"]"><span class="badge-severity @SeverityBadgeClass(t.Severity)">@TicketListQuery.SeverityLabel(t.Severity)</span></td>
+                        <td data-label="@L["الحالة"]">
+                            <div class="tk-cell">
+                            <span class="badge-status @StatusBadgeClass(t.Status)">@TicketListQuery.StatusLabel(t.Status)</span>
+                            @if (t.WorkOrderStage is WorkOrderStage woStage)
+                            {
+                                <div class="tk-wo" style="--tone: var(@MaintenanceText.StageTone(woStage))">
+                                    <i data-lucide="wrench" class="w-3 h-3"></i>
+                                    @L["أمر عمل · مرحلة {0}/8", Math.Min((int)woStage + 1, 8)] · @MaintenanceText.StageChip(woStage)
+                                </div>
+                            }
+                            </div>
+                        </td>
+                        <td data-label="@L["الوقت المتبقي (SLA)"]">
+                            @switch (sla.Kind)
+                            {
+                                case TicketSlaKind.None:
+                                    <span class="tk-muted">—</span>
+                                    break;
+                                case TicketSlaKind.ClosedOnTime:
+                                    <span class="tk-muted">@L["أُغلقت في موعدها"]</span>
+                                    break;
+                                case TicketSlaKind.ClosedLate:
+                                    <span class="tk-sla-late-text">@L["أُغلقت متأخرة"]</span>
+                                    break;
+                                default:
+                                    var tone = sla.Kind switch { TicketSlaKind.Overdue => "bad", TicketSlaKind.Soon => "soon", _ => "ok" };
+                                    <div class="tk-sla tk-sla-@tone" title="@L["الموعد النهائي {0}", t.DueDate!.Value.ToString("yyyy-MM-dd", inv)]">
+                                        <span class="tk-sla-bar"><span style="--w: @sla.Percent.ToString("0", inv)%"></span></span>
+                                        <span class="tk-sla-text">
+                                            <b>@(sla.Kind == TicketSlaKind.Overdue ? L["متأخرة {0} يوم", sla.Days] : sla.Days == 0 ? L["آخر يوم اليوم"] : L["باقي {0} يوم", sla.Days])</b>
+                                            <span>@L["{0} أيام", sla.TotalDays]</span>
+                                        </span>
+                                    </div>
+                                    break;
+                            }
+                        </td>
+                        <td data-label="@L["المسؤول"]">
+                            @if (!string.IsNullOrWhiteSpace(t.AssignedToDepartmentName))
+                            {
+                                <span class="tk-owner"><span class="tk-owner-icon"><i data-lucide="network" class="w-3.5 h-3.5"></i></span>@t.AssignedToDepartmentName</span>
+                            }
+                            else if (t.AssignedToName is { } owner)
+                            {
+                                <span class="tk-owner"><span class="tk-avatar" aria-hidden="true">@Initials(owner)</span>@owner</span>
+                            }
+                            else
+                            {
+                                <span class="tk-muted">@L["غير محدد"]</span>
+                            }
+                        </td>
+                        <td class="tk-col-actions">
+                            <div class="tk-actions">
+                                @if (t.CanConfirmMaintenance)
+                                {
+                                    <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id" class="tk-btn tk-btn-info">@L["تأكيد الاستلام"]</a>
+                                }
+                                @if (t.CanResolve)
+                                {
+                                    <button type="button" onclick="openResolveTicketModal(@t.Id)" class="tk-btn tk-btn-accent">@L["حل التذكرة"]</button>
+                                }
+                                @if (t.CanValidateClose)
+                                {
+                                    <form asp-controller="Tickets" asp-action="Approve" method="post" class="inline"
+                                          onsubmit="return confirm(@Json.Serialize(L["تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟"].Value));">
+                                        <input type="hidden" name="ticketId" value="@t.Id" />
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" class="js-return-url" />
+                                        <button type="submit" class="tk-btn tk-btn-accent">@L["اعتماد الإغلاق"]</button>
+                                    </form>
+                                    <button type="button" onclick="openRejectTicketModal(@t.Id)" class="tk-btn tk-btn-warn">@L["رفض"]</button>
+                                }
+                                <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@t.Id" class="tk-btn tk-btn-ghost" title="@L["عرض"]" aria-label="@L["عرض التذكرة #{0}", t.Id]">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="tk-empty">
+                <i data-lucide="search-x" class="w-6 h-6"></i>
+                @if (f.HasAnyFilter)
+                {
+                    <p>@L["لا توجد تذاكر بهذه الفلاتر"]</p>
+                    <a href="@clearAll" data-tk-nav class="tk-btn tk-btn-ghost">@L["مسح الفلاتر"]</a>
+                }
+                else
+                {
+                    <p>@L["لا توجد تذاكر حاليًا."]</p>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Model.PageCount > 1)
+    {
+        var first = Math.Max(1, f.Page - 2);
+        var last = Math.Min(Model.PageCount, first + 4);
+        first = Math.Max(1, last - 4);
+        <nav class="tk-pager" aria-label="@L["صفحات النتائج"]">
+            <span class="tk-muted">@L["صفحة {0} من {1}", f.Page, Model.PageCount]</span>
+            <div class="tk-pager-links">
+                @if (f.Page > 1)
+                {
+                    <a href="@ListUrl(f.With(x => x.Page = f.Page - 1, keepPage: true))" data-tk-nav aria-label="@L["الصفحة السابقة"]"><i data-lucide="chevron-right" class="flip-ltr w-4 h-4"></i></a>
+                }
+                @for (var p = first; p <= last; p++)
+                {
+                    var page = p;
+                    <a href="@ListUrl(f.With(x => x.Page = page, keepPage: true))" data-tk-nav class="@(p == f.Page ? "on" : null)" aria-current="@(p == f.Page ? "page" : null)">@p</a>
+                }
+                @if (f.Page < Model.PageCount)
+                {
+                    <a href="@ListUrl(f.With(x => x.Page = f.Page + 1, keepPage: true))" data-tk-nav aria-label="@L["الصفحة التالية"]"><i data-lucide="chevron-left" class="flip-ltr w-4 h-4"></i></a>
+                }
+            </div>
+        </nav>
+    }
+</section>
+
+<script type="application/json" data-tk-counts>@Html.Raw(JsonSerializer.Serialize(Model.TabCounts))</script>

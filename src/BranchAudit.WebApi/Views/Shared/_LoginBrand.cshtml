@@ -1,0 +1,8 @@
+@* 2026-10-13: the logo panel at the top of the signed-out pages (Login, SetPassword, LinkExpired) — one copy so they
+   never drift apart again. Same logo pair as the sidebar: light = brown/gold logo on cream, dark = cream logo on
+   espresso (site.css .login-brand swaps them). Replaces the old _RaqibLogo symbol on these pages. *@
+<div class="app-sidebar login-brand rounded-[24px] px-8 py-6 mb-6 text-center shadow-lg">
+    <img src="~/images/raqeeb-logo-onlight.png" asp-append-version="true" alt="رقيب RAQEEB" width="220" height="69" class="logo-light" />
+    <img src="~/images/raqeeb-logo-ondark.png" asp-append-version="true" alt="رقيب RAQEEB" width="220" height="69" class="logo-dark" />
+    <p class="side-tagline">@L["منظومة التشغيل لقطاع الأغذية والضيافة"]</p>
+</div>

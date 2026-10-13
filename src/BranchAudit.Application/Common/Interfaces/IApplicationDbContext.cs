@@ -82,6 +82,12 @@ public interface IApplicationDbContext
     DbSet<MaintenanceBudget> MaintenanceBudgets { get; }
     DbSet<MaintenanceSettingsChangeLog> MaintenanceSettingsChangeLogs { get; }
 
+    // 2026-10-13: Coffee Calibration («معايرة القهوة»), phase 1
+    DbSet<CoffeeBean> CoffeeBeans { get; }
+    DbSet<CoffeeRecipe> CoffeeRecipes { get; }
+    DbSet<CalibrationSession> CalibrationSessions { get; }
+    DbSet<CalibrationEntry> CalibrationEntries { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>2026-10-09 — TEMPORARY «إعادة الزيارة» (ResubmitAuditCommand): one explicit transaction

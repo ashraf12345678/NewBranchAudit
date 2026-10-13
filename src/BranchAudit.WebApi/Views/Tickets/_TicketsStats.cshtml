@@ -1,0 +1,289 @@
+@model TicketStatsModel
+@using System.Globalization
+@using System.Text.Json
+@using Microsoft.AspNetCore.Html
+@*
+    2026-10-13: Tickets page — header + KPI cards + charts (Services/TicketStatsService; period + city + branch only).
+    Returned whole by Tickets/Stats; tickets-index.js swaps the [data-tk-swap] blocks and updates the two charts in place
+    (the canvases are never replaced). FIXED LAYOUT: every block renders; no data → 0 / «—» / a short line.
+    A card / donut slice click applies a TABLE filter (data-tk-apply = a patch of the filter; the href is the no-JS fallback).
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    var f = Model.Filter;
+    string Apply(Action<TicketsFilter> patch) => Url.Action("Index", "Tickets") + new TicketsFilter { Range = f.Range, City = f.City, Branch = f.Branch }.With(patch).ToQueryString();
+    string J(object o) => JsonSerializer.Serialize(o);
+    var periodLabel = Model.Range switch
+    {
+        ExecutiveRanges.Week => L["هذا الأسبوع"].Value,
+        ExecutiveRanges.Quarter => L["هذا الربع"].Value,
+        ExecutiveRanges.Year => L["هذه السنة"].Value,
+        _ => L["هذا الشهر"].Value
+    };
+    var closedLabel = Model.Range switch
+    {
+        ExecutiveRanges.Week => L["أُغلقت هذا الأسبوع"].Value,
+        ExecutiveRanges.Quarter => L["أُغلقت هذا الربع"].Value,
+        ExecutiveRanges.Year => L["أُغلقت هذه السنة"].Value,
+        _ => L["أُغلقت هذا الشهر"].Value
+    };
+
+    // ---- hero ----
+    Func<object?, IHtmlContent> lines = @<text>
+        <p class="text-xs sm:text-sm bh-greet-muted leading-relaxed">
+            @L["{0} فرعًا · آخر تحديث {1} · الفترة: {2}", Model.BranchCount, Model.Now.ToString("h:mm tt", culture), periodLabel]
+        </p>
+        <p class="text-xs sm:text-sm font-bold flex flex-wrap gap-x-4 gap-y-1">
+            <a href="@Apply(x => x.Status = TicketsFilter.StatusActive)" data-tk-apply="@J(new { status = TicketsFilter.StatusActive })" class="tk-hero-link"><span class="bh-greet-accent">@Model.OpenNow</span> @L["مفتوحة"]</a>
+            <a href="@Apply(x => x.Overdue = true)" data-tk-apply="@J(new { overdue = "true" })" class="tk-hero-link"><span class="bh-greet-accent">@Model.Overdue</span> @L["متأخرة"]</a>
+            @if (Model.CanValidate)
+            {
+                <a href="@Apply(x => x.Status = TicketsFilter.StatusAwaitingClose)" data-tk-apply="@J(new { status = TicketsFilter.StatusAwaitingClose })" class="tk-hero-link"><span class="bh-greet-accent">@Model.AwaitingClosure</span> @L["بانتظار اعتمادك"]</a>
+            }
+            else
+            {
+                <a href="@Apply(x => x.Mine = true)" data-tk-apply="@J(new { mine = "true" })" class="tk-hero-link"><span class="bh-greet-accent">@Model.AwaitingMe</span> @L["بانتظار إجرائك"]</a>
+            }
+            <span><span class="bh-greet-accent">@Model.ClosedInPeriod</span> @closedLabel</span>
+        </p></text>;
+    Func<object?, IHtmlContent> aside = @<text>
+        <div class="text-xs bh-greet-muted">@L["متوسط وقت الحل"]</div>
+        <div class="text-3xl sm:text-4xl font-black bh-greet-accent leading-tight">
+            @if (Model.AvgResolutionDays is decimal avg)
+            {
+                @L["{0} يوم", avg.ToString("0.#", inv)]
+            }
+            else
+            {
+                <span>—</span>
+            }
+        </div>
+        @if (Model.AvgResolutionDays is decimal now && Model.AvgResolutionDaysPrevious is decimal before && now != before)
+        {
+            var faster = now < before;
+            <span class="exh-delta-pill @(faster ? "up" : "down")">
+                <span aria-hidden="true">@(faster ? "▲" : "▼")</span>
+                @(faster ? L["أسرع بـ {0} يوم عن الفترة السابقة", (before - now).ToString("0.#", inv)] : L["أبطأ بـ {0} يوم عن الفترة السابقة", (now - before).ToString("0.#", inv)])
+            </span>
+        }
+        else if (Model.AvgResolutionDays is not null && Model.AvgResolutionDaysPrevious is not null)
+        {
+            <span class="text-[11px] bh-greet-muted">@L["نفس الفترة السابقة"]</span>
+        }
+        else
+        {
+            <span class="text-[11px] bh-greet-muted">@L["لا توجد مقارنة بعد"]</span>
+        }</text>;
+    var hero = new HomeHeaderModel
+    {
+        Variant = HomeHeaderVariant.Wide,
+        Wave = false,
+        AriaLabel = L["ملخص التذاكر"].Value,
+        Greeting = (Model.ShowBranches ? L["التذاكر — كل الفروع"] : L["تذاكر فرعك"]).Value,
+        Lines = lines(null),
+        Aside = aside(null),
+        RingPercent = Model.OnTimePercent,
+        RingToneVar = "--rgb-accent-600",
+        RingValueText = Model.OnTimePercent is double p ? p.ToString("0", inv) + "%" : null,
+        RingEmptyText = "—",
+        RingAriaLabel = Model.OnTimePercent is double pa
+            ? L["{0}% من التذاكر المغلقة في الفترة أُغلقت في موعدها ({1} تذكرة لها موعد)", pa.ToString("0", inv), Model.OnTimeBase].Value
+            : L["لا توجد تذاكر مغلقة لها موعد نهائي في الفترة"].Value
+    };
+
+    // ---- sparkline (inline SVG, drawn on first paint; no axis) ----
+    IHtmlContent Spark(IReadOnlyList<int>? values, string toneVar)
+    {
+        if (values is null || values.Count < 2)
+            return HtmlString.Empty;
+        var max = Math.Max(1, values.Max());
+        var min = values.Min();
+        var span = Math.Max(1, max - min);
+        // RTL: the newest point on the start side (right in Arabic, left in English)
+        var rtl = !BranchAudit.WebApi.Localization.UiLanguage.IsEnglish;
+        var pts = values.Select((v, i) =>
+        {
+            var x = 2 + 96.0 * (rtl ? values.Count - 1 - i : i) / (values.Count - 1);
+            var y = 26 - 22.0 * (v - min) / span;
+            return x.ToString("0.#", inv) + "," + y.ToString("0.#", inv);
+        });
+        return new HtmlString($"<svg class=\"tk-spark\" viewBox=\"0 0 100 30\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><polyline pathLength=\"1\" points=\"{string.Join(' ', pts)}\" style=\"stroke: rgb(var({toneVar}))\" /></svg>");
+    }
+    IHtmlContent Delta(int? delta, bool upIsBad)
+    {
+        if (delta is not int d)
+            return HtmlString.Empty;
+        if (d == 0)
+            return new HtmlString($"<span class=\"tk-kpi-sub\">{System.Net.WebUtility.HtmlEncode(L["بدون تغيير عن الأسبوع الماضي"].Value)}</span>");
+        var bad = upIsBad ? d > 0 : d < 0;
+        var text = L["{0} {1} عن الأسبوع الماضي", d > 0 ? "▲" : "▼", Math.Abs(d)].Value;
+        return new HtmlString($"<span class=\"tk-kpi-sub {(bad ? "tk-bad" : "tk-good")}\">{System.Net.WebUtility.HtmlEncode(text)}</span>");
+    }
+
+    var totalSlices = Model.StatusSlices.Sum(s => s.Count);
+    var sliceTone = new Dictionary<string, string>
+    {
+        ["Open"] = "--rgb-chart-1",
+        ["InProgress"] = "--rgb-warning",
+        ["Resolved"] = "--rgb-success",
+        ["Reopened"] = "--rgb-chart-6",
+        ["Closed"] = "--rgb-text-subtle"
+    };
+    var chartData = new
+    {
+        labels = Model.WeekLabels,
+        opened = Model.OpenedPerWeek,
+        closed = Model.ClosedPerWeek,
+        overdue = Model.OverduePerWeek,
+        total = totalSlices,
+        slices = Model.StatusSlices.Select(s => new { status = s.Status, label = BranchAudit.WebApi.Services.TicketListQuery.StatusLabel(s.Status), count = s.Count, tone = sliceTone[s.Status] }),
+        text = new
+        {
+            opened = L["فُتحت"].Value,
+            closed = L["أُغلقت"].Value,
+            overdue = L["متأخرة"].Value
+        }
+    };
+    var maxBranch = Math.Max(1, Model.TopBranches.Select(b => b.Open + b.Closed).DefaultIfEmpty(0).Max());
+    var maxAge = Math.Max(1, Model.AgeBuckets.Max());
+    var ageLabels = new[] { L["٠–٣ أيام"].Value, L["٤–٧"].Value, L["٨–١٤"].Value, L["١٥+"].Value };
+    var ageTones = new[] { "--rgb-success", "--rgb-warning", "--rgb-chart-1", "--rgb-danger" };
+}
+
+<div data-tk-swap="hero">
+    <partial name="_HomeHeader" model="hero" />
+</div>
+
+@* ================= five KPI cards ================= *@
+<div class="tk-kpis" data-tk-swap="kpis">
+    <a class="tk-kpi" href="@Apply(x => x.Status = TicketsFilter.StatusActive)" data-tk-apply="@J(new { status = TicketsFilter.StatusActive })">
+        <span class="tk-kpi-label"><span class="tk-dot" style="--tone: var(--rgb-chart-1)"></span>@L["مفتوحة الآن"]</span>
+        <span class="tk-kpi-row">
+            <span class="tk-kpi-value" data-countup="@Model.OpenNow">@Model.OpenNow</span>
+            @Spark(Model.OpenSpark, "--rgb-chart-1")
+        </span>
+        @Delta(Model.OpenWeekDelta, upIsBad: true)
+    </a>
+    <a class="tk-kpi" href="@Apply(x => x.Overdue = true)" data-tk-apply="@J(new { overdue = "true" })">
+        <span class="tk-kpi-label"><span class="tk-dot tk-dot-pulse" style="--tone: var(--rgb-danger)"></span>@L["متأخرة عن الموعد"]</span>
+        <span class="tk-kpi-row"><span class="tk-kpi-value @(Model.Overdue > 0 ? "tk-bad" : null)" data-countup="@Model.Overdue">@Model.Overdue</span></span>
+        <span class="tk-kpi-sub">@(Model.OldestOverdueDays is int od ? L["أقدمها متأخرة {0} يوم", od] : L["لا توجد تذاكر متأخرة"])</span>
+    </a>
+    <a class="tk-kpi" href="@Apply(x => x.Status = TicketsFilter.StatusAwaitingClose)" data-tk-apply="@J(new { status = TicketsFilter.StatusAwaitingClose })">
+        <span class="tk-kpi-label"><span class="tk-dot" style="--tone: var(--rgb-success)"></span>@L["بانتظار اعتماد الإغلاق"]</span>
+        <span class="tk-kpi-row"><span class="tk-kpi-value" data-countup="@Model.AwaitingClosure">@Model.AwaitingClosure</span></span>
+        <span class="tk-kpi-sub">@(Model.OldestClosureDays is int oc ? (oc == 0 ? L["أقدمها من اليوم"] : L["أقدمها منذ {0} يوم", oc]) : L["لا يوجد شيء بانتظار الاعتماد"])</span>
+    </a>
+    <a class="tk-kpi" href="@Apply(x => { x.Sev = new List<string> { "High" }; x.Status = TicketsFilter.StatusActive; })"
+       data-tk-apply="@J(new { sev = new[] { "High" }, status = TicketsFilter.StatusActive })">
+        <span class="tk-kpi-label"><span class="tk-dot" style="--tone: var(--rgb-danger)"></span>@L["عالية الخطورة مفتوحة"]</span>
+        <span class="tk-kpi-row">
+            <span class="tk-kpi-value" data-countup="@Model.HighOpen">@Model.HighOpen</span>
+            @Spark(Model.HighOpenSpark, "--rgb-navy-chart")
+        </span>
+        @Delta(Model.HighOpenWeekDelta, upIsBad: true)
+    </a>
+    <a class="tk-kpi" href="@Apply(x => x.Status = "Reopened")" data-tk-apply="@J(new { status = "Reopened" })">
+        <span class="tk-kpi-label"><span class="tk-dot" style="--tone: var(--rgb-chart-6)"></span>@L["أعيد فتحها"]</span>
+        <span class="tk-kpi-row">
+            <span class="tk-kpi-value" data-countup="@Model.ReopenedNow">@Model.ReopenedNow</span>
+            @Spark(Model.ReopenSpark, "--rgb-gold")
+        </span>
+        <span class="tk-kpi-sub">@(Model.ReopenRate is decimal rr ? L["نسبة إعادة الفتح {0}%", rr.ToString("0", inv)] : L["نسبة إعادة الفتح —"])</span>
+    </a>
+</div>
+
+@* ================= charts ================= *@
+<div class="tk-charts">
+    <section class="tk-card tk-chart-trend" aria-labelledby="tk-trend-title">
+        <header class="tk-card-head">
+            <h2 id="tk-trend-title">@L["المفتوح مقابل المغلق"] <span class="tk-card-hint">@L["آخر ١٢ أسبوعًا"]</span></h2>
+            <div class="tk-legend-inline" aria-hidden="true">
+                <span><i style="--tone: var(--rgb-chart-1)"></i>@L["فُتحت"]</span>
+                <span><i style="--tone: var(--rgb-navy-chart)"></i>@L["أُغلقت"]</span>
+                <span><i class="tk-legend-bar" style="--tone: var(--rgb-danger)"></i>@L["متأخرة"]</span>
+            </div>
+        </header>
+        <div class="tk-chart-box"><canvas id="tk-trend" role="img" aria-label="@L["التذاكر المفتوحة والمغلقة في كل أسبوع من آخر ١٢ أسبوعًا"]"></canvas></div>
+    </section>
+
+    <section class="tk-card tk-chart-status" aria-labelledby="tk-status-title">
+        <header class="tk-card-head">
+            <h2 id="tk-status-title">@L["حسب الحالة"] <span class="tk-card-hint">@L["اضغط لتصفية الجدول"]</span></h2>
+        </header>
+        <div class="tk-donut-wrap">
+            <ul class="tk-donut-legend" data-tk-swap="legend">
+                @foreach (var s in Model.StatusSlices)
+                {
+                    <li>
+                        <a href="@Apply(x => x.Status = s.Status)" data-tk-apply="@J(new { status = s.Status })">
+                            <span class="tk-dot" style="--tone: var(@sliceTone[s.Status])"></span>
+                            <span class="flex-1">@BranchAudit.WebApi.Services.TicketListQuery.StatusLabel(s.Status)</span>
+                            <b>@s.Count</b>
+                        </a>
+                    </li>
+                }
+            </ul>
+            <div class="tk-donut">
+                <canvas id="tk-donut" role="img" aria-label="@L["توزيع تذاكر الفترة حسب الحالة"]"></canvas>
+                <div class="tk-donut-center" data-tk-swap="donut-total">
+                    <b data-countup="@totalSlices">@totalSlices</b>
+                    <span>@L["تذكرة"]</span>
+                </div>
+            </div>
+        </div>
+        <p class="tk-card-foot">@L["التذاكر اللي اتفتحت {0}", periodLabel]</p>
+    </section>
+
+    <section class="tk-card tk-chart-branches" aria-labelledby="tk-branches-title" data-tk-swap="branches">
+        @if (Model.ShowBranches)
+        {
+            <header class="tk-card-head">
+                <h2 id="tk-branches-title">@L["أكثر الفروع تذاكر"] <span class="tk-card-hint">@L["مفتوحة / مغلقة"]</span></h2>
+            </header>
+            @if (Model.TopBranches.Count == 0)
+            {
+                <p class="tk-empty-line">@L["لا توجد تذاكر في الفترة"]</p>
+            }
+            else
+            {
+                <ul class="tk-bars">
+                    @foreach (var b in Model.TopBranches)
+                    {
+                        var total = b.Open + b.Closed;
+                        <li title="@L["{0}: {1} مفتوحة · {2} مغلقة", b.Name, b.Open, b.Closed]">
+                            <span class="tk-bars-name">@b.Name</span>
+                            <span class="tk-bars-track">
+                                <span class="tk-bars-fill" style="--w: @((total * 100.0 / maxBranch).ToString("0.#", inv))%">
+                                    <span class="tk-bars-open" style="--w: @((b.Open * 100.0 / Math.Max(1, total)).ToString("0.#", inv))%"></span>
+                                </span>
+                            </span>
+                            <b>@total</b>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="tk-divider"></div>
+        }
+        else
+        {
+            <span id="tk-branches-title" class="sr-only">@L["عمر المفتوحة"]</span>
+        }
+        <div class="tk-age">
+            <div class="tk-age-title">@L["عمر المفتوحة"]</div>
+            <div class="tk-age-cols">
+                @for (var i = 0; i < 4; i++)
+                {
+                    <div class="tk-age-col">
+                        <b>@Model.AgeBuckets[i]</b>
+                        <span class="tk-age-bar" style="--h: @((Model.AgeBuckets[i] * 100.0 / maxAge).ToString("0.#", inv))%; --tone: var(@ageTones[i])"></span>
+                        <span class="tk-age-label">@ageLabels[i]</span>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+</div>
+
+<script type="application/json" data-tk-swap="data">@Html.Raw(JsonSerializer.Serialize(chartData).Replace("</", "<\\/"))</script>

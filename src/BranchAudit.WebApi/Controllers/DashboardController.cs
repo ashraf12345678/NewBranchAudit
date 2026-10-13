@@ -31,9 +31,11 @@ public class DashboardController : Controller
     private readonly IQualityDashboardService _qualityDashboard;
     private readonly IOperationsHomeService _operationsHome;
     private readonly IDecisionInboxService _decisionInbox;
+    private readonly IExecutiveHomeService _executiveHome;
 
     public DashboardController(IApplicationDbContext context, UserManager<ApplicationUser> userManager, IVisitRecurrenceService visitTopUp,
-        IQualityDashboardService qualityDashboard, IOperationsHomeService operationsHome, IDecisionInboxService decisionInbox)
+        IQualityDashboardService qualityDashboard, IOperationsHomeService operationsHome, IDecisionInboxService decisionInbox,
+        IExecutiveHomeService executiveHome)
     {
         _context = context;
         _userManager = userManager;
@@ -41,16 +43,17 @@ public class DashboardController : Controller
         _qualityDashboard = qualityDashboard;
         _operationsHome = operationsHome;
         _decisionInbox = decisionInbox;
+        _executiveHome = executiveHome;
     }
 
     // 2026-09-16: ViewExecutiveDashboard, not ViewDashboard — this is the read-only cross-branch
     // Home page, which CEO also needs to reach (CEO never gets ViewDashboard, the admin hub).
     [Authorize(Policy = Policies.ViewExecutiveDashboard)]
     [HttpGet]
-    public async Task<IActionResult> Index(string? range, string? city, string? dtab, [FromServices] IAuthorizationService authorization)
+    public async Task<IActionResult> Index(string? range, string? city, string? dtab, string? tab, [FromServices] IAuthorizationService authorization)
     {
         // 2026-09-29: QualityManager gets the redesigned dashboard (docs/design/qm-dashboard) —
-        // its own view model + view. CEO/Operations/Maintenance keep everything below unchanged.
+        // its own view model + view. Ops and the executive view follow below.
         // 2026-10-09 (positions plan, phase 2): the variant comes from a permission, not the role.
         if ((await authorization.AuthorizeAsync(User, Policies.ViewQualityDashboard)).Succeeded)
         {
@@ -67,7 +70,7 @@ public class DashboardController : Controller
         }
 
         // 2026-10-07: the Operations Manager's own home («لوحة مدير التشغيل», docs/design/operations-manager). Same
-        // route/landing page as before (LandingPage → Dashboard/Index); CEO/MaintenanceManager keep the page below.
+        // route/landing page as before (LandingPage → Dashboard/Index); everyone else gets the executive home below.
         if ((await authorization.AuthorizeAsync(User, Policies.ViewOperationsDashboard)).Succeeded)
         {
             var user = await _userManager.GetUserAsync(User);
@@ -76,95 +79,13 @@ public class DashboardController : Controller
             return View("OperationsHome", await _operationsHome.BuildAsync(User, user, Url.Action(nameof(Index))!, dtab));
         }
 
-        var rows = await BuildBranchRowsAsync();
-
-        var scoredRows = rows.Where(r => r.LastScore.HasValue).ToList();
-
-        // 2026-09-16: two company-wide open-ticket breakdowns, added so this shared Home page can
-        // show a role-specific insight panel (QualityManager gets the category donut, Operations/
-        // MaintenanceManager get the region ranking — see Index.cshtml) without a second query
-        // round-trip from the view. Same "fold anything past the top 7 into أخرى" rule as
-        // BranchHomeViewModel.CategoryBreakdown, just company-wide instead of one branch.
-        var categoryBreakdown = await _context.Tickets
-            .Where(t => t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected)
-            .GroupBy(t => (UiLanguage.IsEnglish && t.TicketType.NameEn != null ? t.TicketType.NameEn : t.TicketType.Name))
-            .Select(g => new CategoryCount { Name = g.Key, Count = g.Count() })
-            .OrderByDescending(c => c.Count)
-            .ToListAsync();
-        if (categoryBreakdown.Count > 8)
-        {
-            var others = categoryBreakdown.Skip(7).Sum(c => c.Count);
-            categoryBreakdown = categoryBreakdown.Take(7)
-                .Append(new CategoryCount { Name = UiText.T("أخرى"), Count = others })
-                .ToList();
-        }
-
-        // No separate Area/Region entity exists in this app — Branch.City is the closest real
-        // field, so "by region" here means "by branch city" (nulls fold into "غير محدد").
-        var regionBreakdown = await _context.Tickets
-            .Where(t => t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected)
-            .GroupBy(t => t.Branch.City)
-            .Select(g => new CategoryCount { Name = g.Key ?? UiText.T("غير محدد"), Count = g.Count() })
-            .OrderByDescending(c => c.Count)
-            .ToListAsync();
-
-        // 2026-09-19: company-wide score trend for the new line chart on the Home page — one
-        // point per distinct visit-date with at least one submitted Audit (any branch), that
-        // date's audits averaged. Last 15 such dates, oldest first (so the chart reads left-to-
-        // right chronologically like BranchHome's per-branch trend).
-        // 2026-10-09: ScoredResults — a «زيارة مجمّعة» counts once (its combined score), never its parts.
-        var scoreTrendRaw = await ScoredResults.Of(_context) // 2026-10-02: القوالب غير المحتسبة برّه المتوسط
-            .GroupBy(a => a.VisitDate.Date)
-            .Select(g => new { Date = g.Key, AvgScore = g.Average(a => a.TotalScore) })
-            .OrderByDescending(g => g.Date)
-            .Take(15)
-            .ToListAsync();
-        var scoreTrend = scoreTrendRaw
-            .OrderBy(g => g.Date)
-            .Select(g => new PerformancePoint { Date = g.Date, Score = Math.Round(g.AvgScore, 1) })
-            .ToList();
-
-        // 2026-09-19: 10 most recent audits company-wide, for the new "أحدث عمليات التدقيق" table.
-        var recentAuditsRaw = await _context.Audits
-            .Include(a => a.Branch)
-            .OrderByDescending(a => a.SubmittedAt)
-            .Take(10)
-            .Select(a => new { a.Id, BranchName = (UiLanguage.IsEnglish && a.Branch.NameEn != null ? a.Branch.NameEn : a.Branch.Name), a.SupervisorId, a.VisitDate, a.TotalScore })
-            .ToListAsync();
-
-        var recentSupervisorIds = recentAuditsRaw.Select(a => a.SupervisorId).Distinct().ToList();
-        var recentSupervisorNameById = new Dictionary<string, string>();
-        foreach (var id in recentSupervisorIds)
-        {
-            var supervisorUser = await _userManager.FindByIdAsync(id);
-            if (supervisorUser is not null)
-                recentSupervisorNameById[id] = supervisorUser.FullName;
-        }
-
-        var recentAudits = recentAuditsRaw.Select(a => new RecentAuditRow
-        {
-            AuditId = a.Id,
-            BranchName = a.BranchName,
-            SupervisorName = recentSupervisorNameById.TryGetValue(a.SupervisorId, out var name) ? name : UiText.T("غير معروف"),
-            VisitDate = a.VisitDate,
-            TotalScore = a.TotalScore
-        }).ToList();
-
-        var vm = new DashboardViewModel
-        {
-            Rows = rows,
-            TotalBranches = rows.Count,
-            OpenTicketsCount = rows.Sum(r => r.OpenTicketsCount),
-            HighSeverityOpenTicketsCount = await _context.Tickets
-                .CountAsync(t => t.Severity == SeverityLevel.High && t.Status != TicketStatus.Closed && t.Status != TicketStatus.Rejected),
-            AverageScore = scoredRows.Count > 0 ? Math.Round(scoredRows.Average(r => r.LastScore!.Value), 2) : null,
-            CategoryBreakdown = categoryBreakdown,
-            RegionBreakdown = regionBreakdown,
-            ScoreTrend = scoreTrend,
-            RecentAudits = recentAudits
-        };
-
-        return View(vm);
+        // 2026-10-13: everyone else who reaches this action (ViewExecutiveDashboard without the quality / operations
+        // dashboard — the CEO today) gets «لوحة المدير التنفيذي» (docs/design/ceo-dashboard). Read-only; replaces the
+        // old shared Index.cshtml. ?tab=summary|map, ?range=week|month|quarter|year, ?city= (both tabs share them).
+        var executive = await _userManager.GetUserAsync(User);
+        if (executive is null)
+            return Challenge();
+        return View("ExecutiveHome", await _executiveHome.BuildAsync(User, executive, range, city, tab));
     }
 
     /// <summary>

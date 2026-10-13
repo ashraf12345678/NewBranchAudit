@@ -1,0 +1,199 @@
+@model ExecutiveHomeViewModel
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@{
+    // 2026-10-13: «لوحة المدير التنفيذي» — Dashboard/Index for ViewExecutiveDashboard without the quality / operations
+    // dashboard (the CEO today). Design: docs/design/ceo-dashboard (the numbers in the images are samples).
+    // Read-only: no Manage/Resolve/Validate/Approve button anywhere. Numbers: Services/ExecutiveHomeService.
+    // Two server-rendered tabs (?tab=summary|map) sharing ?range + ?city. FIXED LAYOUT: every section always
+    // renders; no data → 0 / «—» / a short line. «تصدير PDF» from the design is a follow-up (not built).
+    var isMap = Model.Tab == ExecutiveTabs.Map;
+    ViewData["Title"] = L["لوحة المدير التنفيذي"].Value;
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    string Pct(decimal v) => v.ToString("0.#", inv) + "%";
+    string PageUrl(string? range = null, string? city = "\u0000", string? tab = null) => Url.Action("Index", "Dashboard", new
+    {
+        range = range ?? Model.Range,
+        city = city == "\u0000" ? Model.City : city,
+        tab = tab ?? Model.Tab
+    })!;
+
+    // ---- header ----
+    var subtitle = L["{0}: {1} فرعًا في {2} مدن · آخر تحديث {3}",
+        Model.CompanyName ?? L["شبكة الفروع"].Value, Model.BranchCount, Model.CityCount, Model.Now.ToString("h:mm tt", culture)].Value;
+    Func<object?, IHtmlContent> lines = @<text>
+        <p class="text-xs sm:text-sm bh-greet-muted leading-relaxed">@subtitle</p>
+        <p class="text-xs sm:text-sm font-bold flex flex-wrap gap-x-4 gap-y-1">
+            <span><span class="bh-greet-accent">@Model.CountGreen</span> @L["فرع {0}% فأكثر", ScoreRating.GreenFrom]</span>
+            <span><span class="bh-greet-accent">@Model.CountAmber</span> @L["متوسط"]</span>
+            <span><span class="bh-greet-accent">@Model.CountRed</span> @L["تحت {0}%", ScoreRating.AmberFrom]</span>
+        </p></text>;
+    Func<object?, IHtmlContent> aside = @<text>
+        <div class="text-xs bh-greet-muted">@L["المؤشر العام"]</div>
+        <div class="text-3xl sm:text-4xl font-black bh-greet-accent leading-tight"><span dir="ltr" class="inline-block">@(Model.OverallScore is decimal os ? Pct(os) : "—")</span></div>
+        @if (Model.OverallDelta is decimal d)
+        {
+            var up = d >= 0;
+            <span class="exh-delta-pill @(up ? "up" : "down")">
+                <span aria-hidden="true">@(up ? "▲" : "▼")</span>
+                @L["{0} نقطة عن بداية الفترة", Math.Abs(d).ToString("0.#", inv)]
+            </span>
+        }
+        else
+        {
+            <span class="text-[11px] bh-greet-muted">@L["لا توجد مقارنة بعد"]</span>
+        }</text>;
+    var hero = new HomeHeaderModel
+    {
+        Variant = HomeHeaderVariant.Wide,
+        AriaLabel = L["المؤشر العام"].Value,
+        Greeting = (Model.IsMorning ? L["صباح الخير يا {0}", Model.FirstName] : L["مساء الخير يا {0}", Model.FirstName]).Value,
+        Lines = lines(null),
+        Aside = aside(null),
+        RingPercent = Model.OverallScore is decimal r ? (double)r : null,
+        RingValueText = Model.OverallScore is decimal rv ? rv.ToString("0", inv) : null,
+        RingEmptyText = "—",
+        RingAriaLabel = Model.OverallScore is decimal ra
+            ? L["المؤشر العام {0}% — متوسط آخر تقييم لـ {1} فرع", ra.ToString("0.#", inv), Model.BranchesInIndex].Value
+            : L["لا توجد تقييمات بعد"].Value
+    };
+
+    var ranges = new (string Key, string Label)[]
+    {
+        (ExecutiveRanges.Week, L["الأسبوع"].Value),
+        (ExecutiveRanges.Month, L["الشهر"].Value),
+        (ExecutiveRanges.Quarter, L["الربع"].Value),
+        (ExecutiveRanges.Year, L["السنة"].Value)
+    };
+}
+
+<div class="space-y-5">
+    @* ================= Title + filters (both tabs share them) ================= *@
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-sm font-bold text-[rgb(var(--rgb-text-muted))]">
+            @L["لوحة القيادة"] · @(isMap ? L["خريطة الشبكة"] : L["الملخص التنفيذي"])
+        </h1>
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="topbar-tabs" role="group" aria-label="@L["الفترة"]">
+                @foreach (var rg in ranges)
+                {
+                    var on = rg.Key == Model.Range;
+                    <a href="@PageUrl(range: rg.Key)" class="topbar-tab @(on ? "on" : null)" aria-current="@(on ? "true" : null)">@rg.Label</a>
+                }
+            </div>
+            <details class="exh-menu relative">
+                <summary class="exh-menu-btn" aria-label="@L["المدينة"]">
+                    <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                    @(Model.City ?? L["كل المدن"].Value)
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                </summary>
+                <div class="exh-menu-list">
+                    <a href="@PageUrl(city: null)" class="@(Model.City is null ? "on" : null)">@L["كل المدن"]</a>
+                    @foreach (var c in Model.Cities)
+                    {
+                        <a href="@PageUrl(city: c)" class="@(c == Model.City ? "on" : null)">@c</a>
+                    }
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <partial name="_HomeHeader" model="hero" />
+
+    @* ================= Tabs (plain links, server-rendered) ================= *@
+    <div class="exh-tabs">
+        <nav class="flex gap-1" aria-label="@L["تبويبات اللوحة"]">
+            <a href="@PageUrl(tab: ExecutiveTabs.Summary)" class="exh-tab @(!isMap ? "on" : null)" aria-current="@(!isMap ? "page" : null)">
+                <i data-lucide="house" class="w-4 h-4"></i> @L["الملخص"]
+            </a>
+            <a href="@PageUrl(tab: ExecutiveTabs.Map)" class="exh-tab @(isMap ? "on" : null)" aria-current="@(isMap ? "page" : null)">
+                <i data-lucide="eye" class="w-4 h-4"></i> @L["خريطة الشبكة"]
+            </a>
+        </nav>
+        <span class="hidden sm:inline text-xs text-[rgb(var(--rgb-text-faint))]">@L["نفس الفلاتر (الفترة · المدينة) للتبويبين"]</span>
+    </div>
+
+    @if (isMap)
+    {
+        <partial name="_ExecMap" model="Model" />
+    }
+    else
+    {
+        <partial name="_ExecSummary" model="Model" />
+    }
+</div>
+
+@section Scripts {
+    <script>
+        // close the city menu on an outside click / Esc
+        document.addEventListener('click', function (e) {
+            document.querySelectorAll('details.exh-menu[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') document.querySelectorAll('details.exh-menu[open]').forEach(function (d) { d.removeAttribute('open'); });
+        });
+    </script>
+    @if (!isMap)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                if (typeof Chart === 'undefined') return; // CDN غير متاح — الصفحة تفضل شغالة من غير المنحنى
+                Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+                var chart;
+                function token(name, alpha) {
+                    var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim().split(/\s+/).join(',');
+                    return alpha == null ? 'rgb(' + v + ')' : 'rgba(' + v + ',' + alpha + ')';
+                }
+                function draw() {
+                    if (chart) { chart.destroy(); chart = null; }
+                    var canvas = document.getElementById('exhTrend');
+                    if (!canvas) return;
+                    var labels = JSON.parse(canvas.dataset.labels);
+                    var data = JSON.parse(canvas.dataset.values);
+                    var target = canvas.dataset.target ? parseFloat(canvas.dataset.target) : null;
+                    var targetLabel = canvas.dataset.targetLabel, seriesLabel = canvas.dataset.seriesLabel;
+                    var rtl = document.documentElement.dir === 'rtl';
+                    var lastIdx = -1;
+                    data.forEach(function (v, i) { if (v != null) lastIdx = i; });
+                    var values = data.filter(function (v) { return v != null; });
+                    var min = Math.min.apply(null, values.concat(target != null ? [target] : []));
+                    var fill = canvas.getContext('2d').createLinearGradient(0, 0, 0, 260);
+                    fill.addColorStop(0, token('--rgb-navy-chart', .16));
+                    fill.addColorStop(1, token('--rgb-navy-chart', 0));
+                    var datasets = [{
+                        label: seriesLabel, data: data, spanGaps: true, borderColor: token('--rgb-navy-chart'), backgroundColor: fill, fill: true,
+                        cubicInterpolationMode: 'monotone', borderWidth: 2.2, pointRadius: data.map(function (v, i) { return i === lastIdx ? 4 : 0; }),
+                        pointHoverRadius: 4, pointBackgroundColor: token('--rgb-accent-600'), pointBorderColor: token('--rgb-accent-600')
+                    }];
+                    if (target != null)
+                        datasets.push({ label: targetLabel, data: labels.map(function () { return target; }), borderColor: token('--rgb-gold'),
+                            borderDash: [5, 5], borderWidth: 1.4, pointRadius: 0, fill: false });
+                    chart = new Chart(canvas, {
+                        type: 'line',
+                        data: { labels: labels, datasets: datasets },
+                        options: {
+                            maintainAspectRatio: false, animation: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { rtl: rtl, callbacks: { label: function (c) { return c.dataset.label + ': ' + c.parsed.y + '%'; } } }
+                            },
+                            scales: {
+                                // newest week on the start side: right in RTL, left in LTR
+                                x: { reverse: !rtl, grid: { display: false }, border: { display: false },
+                                     ticks: { color: token('--rgb-text-muted'), maxTicksLimit: 4, autoSkip: true, maxRotation: 0, font: { size: 11 } } },
+                                y: { position: rtl ? 'left' : 'right', suggestedMin: Math.floor(min - 5), max: 100,
+                                     grid: { color: token('--rgb-border') }, border: { display: false },
+                                     ticks: { color: token('--rgb-text-faint'), maxTicksLimit: 5, font: { size: 10 }, callback: function (v) { return v + '%'; } } }
+                            }
+                        }
+                    });
+                }
+                draw();
+                document.addEventListener('raqib:themechange', draw);
+                document.fonts?.ready.then(function () { if (chart) chart.update(); });
+            })();
+        </script>
+    }
+}

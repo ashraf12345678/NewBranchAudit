@@ -1,0 +1,172 @@
+@model TicketDetailsViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Common
+@using BranchAudit.Domain.Enums
+@using BranchAudit.WebApi.Services
+@*
+    2026-10-13: Tickets page side panel (Tickets/Preview/{id}) — same access check as Details (TicketsController
+    .CanViewTicketAsync). Buttons = the Details / row buttons under the same flags; the POSTs re-check everything.
+    returnUrl (.js-return-url) is filled by tickets-index.js with the list's current URL, so an action lands back on the
+    same filtered list.
+*@
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var culture = QmDashboardFormat.DisplayCulture;
+    string SeverityBadgeClass(string severity) => severity switch { "High" => "badge-high", "Medium" => "badge-medium", _ => "badge-low" };
+    string StatusBadgeClass(string status) => status switch
+    {
+        "Open" => "status-open",
+        "InProgress" => "status-inprogress",
+        "Resolved" => "status-resolved",
+        "Reopened" => "status-reopened",
+        "Closed" => "status-closed",
+        _ => "status-rejected"
+    };
+    var today = AppClock.Today;
+    var due = Model.DueDate.HasValue ? DateOnly.FromDateTime(Model.DueDate.Value) : (DateOnly?)null;
+    var isOverdue = due.HasValue && due.Value < today && Model.Status != nameof(TicketStatus.Closed);
+    var photos = Model.CreationAttachments.Select(u => (Url: u, Caption: L["صور عند الإنشاء"].Value))
+        .Concat(Model.ResolutionAttachments.Select(u => (Url: u, Caption: L["صور توثيق الحل"].Value))).ToList();
+    var handler = Model.AssignedDepartmentName ?? Model.AssignedToName;
+}
+
+<div class="tk-drawer-head">
+    <div class="flex items-start justify-between gap-3">
+        <div class="tk-muted text-xs"><span dir="ltr" class="inline-block">#@Model.Id</span> · @Model.TicketTypeName</div>
+        <button type="button" class="tk-icon-btn" data-tk-drawer-close aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <h2 id="tk-drawer-title" class="tk-drawer-title">@(string.IsNullOrWhiteSpace(Model.Description) ? Model.TicketTypeName : Model.Description)</h2>
+    <div class="flex flex-wrap items-center gap-2">
+        <span class="badge-severity @SeverityBadgeClass(Model.Severity)">@TicketListQuery.SeverityLabel(Model.Severity)</span>
+        <span class="badge-status @StatusBadgeClass(Model.Status)">@TicketListQuery.StatusLabel(Model.Status)</span>
+        @if (Model.WorkOrderStage is WorkOrderStage woStage)
+        {
+            <span class="tk-wo" style="--tone: var(@MaintenanceText.StageTone(woStage))">
+                <i data-lucide="wrench" class="w-3 h-3"></i> @L["أمر عمل · مرحلة {0}/8", Math.Min((int)woStage + 1, 8)] · @MaintenanceText.StageChip(woStage)
+            </span>
+        }
+    </div>
+</div>
+
+<div class="tk-drawer-body">
+    <dl class="tk-facts">
+        <div>
+            <dt>@L["الفرع"]</dt>
+            <dd>@Model.BranchName@(string.IsNullOrWhiteSpace(Model.BranchCity) ? null : " · " + Model.BranchCity)</dd>
+        </div>
+        <div>
+            <dt>@L["المسؤول"]</dt>
+            <dd>@(handler ?? L["غير محدد"].Value)</dd>
+        </div>
+        <div>
+            <dt>@L["المصدر"]</dt>
+            <dd>
+                @if (Model.SourceVisitDate is DateTime visit)
+                {
+                    @L["زيارة {0}", visit.ToString("d MMMM", culture)]
+                }
+                else
+                {
+                    @L["يدوي · {0}", Model.CreatedByName]
+                }
+            </dd>
+        </div>
+        <div>
+            <dt>@L["الموعد النهائي"]</dt>
+            <dd class="@(isOverdue ? "tk-bad" : null)">
+                @if (due is DateOnly d)
+                {
+                    <span>@d.ToString("d MMMM", culture)</span>
+                    if (isOverdue)
+                    {
+                        <span> · @L["متأخرة {0} يوم", today.DayNumber - d.DayNumber]</span>
+                    }
+                }
+                else
+                {
+                    <span>—</span>
+                }
+            </dd>
+        </div>
+    </dl>
+
+    @if (!string.IsNullOrWhiteSpace(Model.ResolutionNotes))
+    {
+        <section>
+            <h3 class="tk-drawer-h3">@L["طريقة الحل"]</h3>
+            <p class="text-sm text-[rgb(var(--rgb-text-secondary))] whitespace-pre-line">@Model.ResolutionNotes</p>
+        </section>
+    }
+
+    <section>
+        <h3 class="tk-drawer-h3">@L["سجل الحالة"]</h3>
+        @if (Model.StatusLogs.Count == 0)
+        {
+            <p class="tk-muted text-sm">@L["لا يوجد سجل بعد."]</p>
+        }
+        else
+        {
+            <ol class="tk-timeline">
+                @{ var step = 0; }
+                @foreach (var log in Model.StatusLogs)
+                {
+                    step++;
+                    <li class="tk-tl-@log.Status.ToLowerInvariant()">
+                        <span class="tk-tl-dot" aria-hidden="true">@step.ToString(culture)</span>
+                        <div>
+                            <div class="tk-strong">@TicketListQuery.StatusLabel(log.Status)</div>
+                            <div class="tk-muted text-xs">@AppClock.ToBusinessTime(log.ChangedAt).ToString("d MMMM · h:mm tt", culture) · @log.ChangedByName</div>
+                            @if (!string.IsNullOrWhiteSpace(log.Notes))
+                            {
+                                <div class="text-xs text-[rgb(var(--rgb-text-secondary))] mt-1 whitespace-pre-line">@log.Notes</div>
+                            }
+                        </div>
+                    </li>
+                }
+            </ol>
+        }
+    </section>
+
+    <section>
+        <h3 class="tk-drawer-h3">@L["الصور"]</h3>
+        @if (photos.Count == 0)
+        {
+            <p class="tk-muted text-sm">@L["لا توجد صور مرفقة."]</p>
+        }
+        else
+        {
+            <div class="tk-photos">
+                @foreach (var photo in photos)
+                {
+                    <a href="@photo.Url" target="_blank" rel="noopener" data-lightbox data-lightbox-group="ticket-preview-@Model.Id" data-lightbox-caption="@photo.Caption">
+                        <img src="@photo.Url" alt="@photo.Caption" loading="lazy" />
+                    </a>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+<div class="tk-drawer-foot">
+    @if (Model.CanValidateClose)
+    {
+        <form asp-controller="Tickets" asp-action="Approve" method="post" class="inline"
+              onsubmit="return confirm(@Json.Serialize(L["تأكيد اعتماد الحل وقفل التذكرة نهائيًا؟"].Value));">
+            <input type="hidden" name="ticketId" value="@Model.Id" />
+            <input type="hidden" name="returnUrl" value="" class="js-return-url" />
+            <button type="submit" class="tk-btn tk-btn-primary"><i data-lucide="check" class="w-4 h-4"></i> @L["اعتماد الإغلاق"]</button>
+        </form>
+        <button type="button" onclick="openRejectTicketModal(@Model.Id)" class="tk-btn tk-btn-warn">@L["رفض"]</button>
+    }
+    @if (Model.CanResolve)
+    {
+        <button type="button" onclick="openResolveTicketModal(@Model.Id)" class="tk-btn tk-btn-primary">@L["حل التذكرة"]</button>
+    }
+    @if (Model.CanConfirmMaintenance)
+    {
+        <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@Model.Id" class="tk-btn tk-btn-info">@L["تأكيد الاستلام"]</a>
+    }
+    <a asp-controller="Tickets" asp-action="Details" asp-route-ticketId="@Model.Id" class="tk-btn tk-btn-ghost ms-auto">
+        @L["فتح التفاصيل"] <i data-lucide="arrow-left" class="flip-ltr w-3.5 h-3.5"></i>
+    </a>
+</div>

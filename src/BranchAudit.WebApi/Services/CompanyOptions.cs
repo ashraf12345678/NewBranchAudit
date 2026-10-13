@@ -17,4 +17,13 @@ public class CompanyOptions
     public string? LogoPath { get; set; } = "/img/company-logo.png";
 
     public string? WatermarkText { get; set; } = "سري — للاستخدام الداخلي";
+
+    /// <summary>
+    /// 2026-10-13: THE company-name lookup — CompanySettings.CompanyName first, then appsettings Company:Name;
+    /// null when neither is set. Used by the assessment report PDF and the executive home.
+    /// </summary>
+    public static async Task<string?> ResolveNameAsync(ICompanyLogoService company, CompanyOptions options, CancellationToken ct = default) =>
+        NullIfBlank(await company.GetCompanyNameAsync(ct)) ?? NullIfBlank(options.Name);
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

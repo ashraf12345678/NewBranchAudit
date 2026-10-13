@@ -341,3 +341,9 @@ Changed: `NotificationEntityType`, `PositionConfiguration.cs` (2 configs), `Appl
 ## 2026-10-12 — Fix: «محدش ماسك الصلاحية دي» showed on every matrix row
 
 **Request:** the owner asked why the warning shows. **Cause:** the `data-nobody` span carries Tailwind `block` (`display: block`), which overrides the browser's `[hidden] { display: none }`, so the `hidden` attribute (server-side and from the JS `refresh()`) never hid it. Present since phase 3. **Fix:** `wwwroot/css/site.css` → `[data-nobody][hidden] { display: none; }` (same pattern as `[data-seg-row][hidden]`). No view/JS change. **Not verified** in a browser (needs a SystemAdmin login); the local DB has a holder for all 27 keys, so after the fix no row should show it.
+
+## 2026-10-13 — Coffee Calibration keys (built, NOT run)
+
+**Request:** policies ViewCalibrations (BranchManager, QualityManager), SubmitCalibrations (BranchManager), ManageCoffeeRecipes (QualityManager), "registered like the others".
+**Built:** three new catalog keys in `PermissionCatalog` under a new group `PermissionGroup.Coffee` (= 5, «معايرة القهوة»): `ViewCalibrations` (Scope; seeded مدير فرع = Branches, مدير الجودة = All), `SubmitCalibrations` (Scope; مدير فرع = Branches), `ManageCoffeeRecipes` (Flag; مدير الجودة). Matching constants in `Policies.cs`; registration is automatic (catalog loop in `Program.cs`). The two Scope keys were added to `BranchAccessService.BranchDataKeys` (no seeded position's branch set changes). Grants for already-seeded positions: `DbSeeder` top-up list + the data step at the end of `sql/AddCoffeeCalibration.sql` (by `LegacyRole`). Catalog = 30 keys. Restart the app after the SQL (permission cache).
+**Build:** 0 errors. **Not verified:** matrix page not opened with the new group; SQL not applied. Details: `coffee-calibration.md`.

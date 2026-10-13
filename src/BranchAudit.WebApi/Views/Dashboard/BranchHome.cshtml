@@ -321,6 +321,8 @@ else
             {
                 <partial name="_MyAssessmentsCard" model="card" />
             }
+            @* 2026-10-13: «معايرة القهوة اليوم» — renders nothing without ViewCalibrations. *@
+            @await Component.InvokeAsync("CoffeeCalibrationToday", new { branchId = Model.BranchId })
             <section class="bh-card bh-cats" aria-labelledby="bh-cats-title">
                 <div class="bh-card-head">
                     <h2 id="bh-cats-title" class="bh-card-title">
