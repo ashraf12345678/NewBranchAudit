@@ -43,6 +43,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<TaskLabel> TaskLabels => Set<TaskLabel>();
     public DbSet<WorkTaskLabel> WorkTaskLabels => Set<WorkTaskLabel>();
     public DbSet<TaskChecklistItem> TaskChecklistItems => Set<TaskChecklistItem>();
+    public DbSet<TaskColumn> TaskColumns => Set<TaskColumn>();
     public DbSet<TaskAttachment> TaskAttachments => Set<TaskAttachment>();
 
     // 2026-10-02: Employee Assessments (التقييمات)

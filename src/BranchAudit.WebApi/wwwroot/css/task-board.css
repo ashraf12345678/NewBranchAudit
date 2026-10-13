@@ -56,6 +56,18 @@
 .tb-add { display: flex; align-items: center; gap: .4rem; margin-top: 8px; padding: 8px 6px; border-radius: 10px; font-size: 13.5px; font-weight: 700; color: rgb(var(--rgb-text-muted)); width: 100%; }
 .tb-add:hover { background: rgb(var(--rgb-surface-3)); color: rgb(var(--rgb-text-heading)); }
 
+/* 2026-10-13: the user's own columns on «مهامي» — «إضافة عمود» tile, inline rename, header drag. */
+.tb-col-new { background: transparent; border: 2px dashed rgb(var(--rgb-border-strong)); }
+.tb-col-new > .tb-add { margin-top: 0; }
+.tb-col-form { display: grid; gap: 8px; }
+.tb-col-form label { font-size: 12px; font-weight: 700; color: rgb(var(--rgb-text-muted)); }
+.tb-col-form input, .tb-col-form select { width: 100%; height: 36px; border-radius: 8px; padding-inline: 10px; font-size: 14px; }
+.tb-col-form .tb-hint { font-size: 12px; color: rgb(var(--rgb-text-faint)); }
+.tb-col-rename { flex: 1; min-width: 0; height: 30px; border-radius: 8px; padding-inline: 8px; font-weight: 800; font-size: 15px; }
+#task-board[data-manage-columns="1"] .tb-col[data-column-id] .tb-col-head { cursor: grab; }
+.tb-col-ghost { opacity: .45; }
+html[dir="ltr"] .tb-flip-ltr { transform: scaleX(-1); }
+
 /* ---- card ---- */
 .tb-card { position: relative; background: rgb(var(--rgb-surface)); border-radius: 10px; padding: 10px 12px; box-shadow: var(--card-shadow);
     border: 2px solid transparent; cursor: pointer; outline: none; }

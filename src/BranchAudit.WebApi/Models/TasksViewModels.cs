@@ -72,6 +72,10 @@ public class MyWorkViewModel
 {
     public List<MyWorkItemViewModel> Items { get; set; } = new();
 
+    /// <summary>2026-10-13: the open tasks grouped by the viewer's own «مهامي» columns (board order; kind = the dot).
+    /// Null = the old grouping by status.</summary>
+    public List<MyWorkTaskGroup>? TaskGroups { get; set; }
+
     /// <summary>True for department managers (ManagedDepartmentId != null) — shows "مهمة جديدة"
     /// and the "المهام المرسلة" tab.</summary>
     public bool CanCreateTasks { get; set; }
@@ -167,6 +171,11 @@ public class TaskDetailsViewModel
     public Guid BatchId { get; set; }
     public WorkTaskStatus Status { get; set; }
     public string StatusName { get; set; } = string.Empty;
+
+    /// <summary>2026-10-13: the assignee's own «مهامي» columns (key "c{id}", name) for the column picker, and the one this
+    /// copy is in. Empty for everyone else (they see <see cref="StatusName"/>).</summary>
+    public List<KeyValuePair<string, string>> Columns { get; set; } = new();
+    public string? ColumnKey { get; set; }
     public WorkTaskPriority Priority { get; set; }
     public bool IsArchived { get; set; }
     public string BoardName { get; set; } = string.Empty;
@@ -281,3 +290,6 @@ public class NotificationItemViewModel
     public string TimeAgo { get; set; } = string.Empty;
     public string Icon { get; set; } = "bell";
 }
+
+/// <summary>2026-10-13: one «مهامي» column in the «قائمة» view.</summary>
+public sealed record MyWorkTaskGroup(string Title, WorkTaskStatus Kind, List<MyWorkItemViewModel> Items);

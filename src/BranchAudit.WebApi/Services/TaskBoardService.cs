@@ -37,6 +37,8 @@ public sealed class TaskAccess
 ///     «كل الفريق» (department managers: members' tasks) · one per branch (my «فروعه» via IOrgScopeService, plus
 ///     branches of tasks I can already see). Outside «مهامي» a batch is ONE card placed by its aggregate status.
 ///   • Order inside a column = WorkTask.Position (midpoint of the neighbours; renumbered 1000, 2000… when tight).
+///   • 2026-10-13: «مهامي» shows the viewer's own columns (ITaskColumnService — each has a status kind); the other
+///     boards keep one column per status.
 /// </summary>
 public interface ITaskBoardService
 {
@@ -53,10 +55,11 @@ public interface ITaskBoardService
     /// copy, elsewhere the whole batch (aggregate status). The caller has checked access.</summary>
     Task<TaskCardViewModel?> BuildTileAsync(TaskAccess access, ApplicationUser viewer, bool myBoard);
 
-    /// <summary>Sets <paramref name="task"/>.Position for a drop into <paramref name="status"/> between the given
+    /// <summary>Sets <paramref name="task"/>.Position (and ColumnId) for a drop into the assignee's column
+    /// <paramref name="columnId"/> — null = their first column of <paramref name="status"/> — between the given
     /// neighbours (ids of the assignee's own cards in that column; anything else is ignored). Renumbers the column
-    /// when the gap is under 0.001. The caller saves.</summary>
-    Task PlaceAsync(WorkTask task, WorkTaskStatus status, int? beforeId, int? afterId);
+    /// when the gap is under 0.001. The caller has checked the column is the assignee's and of that status, and saves.</summary>
+    Task PlaceAsync(WorkTask task, int? columnId, WorkTaskStatus status, int? beforeId, int? afterId);
 
     /// <summary>Position for a card added at the bottom of the assignee's column.</summary>
     Task<double> BottomPositionAsync(string assigneeId, WorkTaskStatus status);
@@ -99,11 +102,13 @@ public class TaskBoardService : ITaskBoardService
     private readonly IOrgScopeService _scope;
     private readonly IMyWorkService _myWork;
     private readonly ITaskRecipientResolver _recipients;
+    private readonly ITaskColumnService _columns;
 
     public TaskBoardService(IApplicationDbContext context, UserManager<ApplicationUser> userManager,
         ITaskConversationService conversations, IHierarchyResolver hierarchy, IOrgScopeService scope,
-        IMyWorkService myWork, ITaskRecipientResolver recipients)
+        IMyWorkService myWork, ITaskRecipientResolver recipients, ITaskColumnService columns)
     {
+        _columns = columns;
         _context = context;
         _userManager = userManager;
         _conversations = conversations;
@@ -166,7 +171,8 @@ public class TaskBoardService : ITaskBoardService
 
     private sealed record CopyRow(int Id, Guid? BatchId, string Title, string? Description, WorkTaskStatus Status, double Position,
         DateTime CreatedAt, DateOnly? DueDate, DateTime? CompletedAt, string AssignedToUserId, string CreatedByUserId,
-        int? BranchId, string? BranchName, WorkTaskTarget Target, WorkTaskPriority Priority, bool FromAudit, int? CoverAttachmentId, bool IsArchived);
+        int? BranchId, string? BranchName, WorkTaskTarget Target, WorkTaskPriority Priority, bool FromAudit, int? CoverAttachmentId, bool IsArchived,
+        int? ColumnId);
 
     public async Task<TaskBoardViewModel> BuildBoardAsync(ApplicationUser user, string? boardKey, bool archived)
     {
@@ -217,7 +223,7 @@ public class TaskBoardService : ITaskBoardService
         var copies = await q.Select(t => new CopyRow(t.Id, t.BatchId, t.Title, t.Description, t.Status, t.Position, t.CreatedAt,
                 t.DueDate, t.CompletedAt, t.AssignedToUserId, t.CreatedByUserId, t.BranchId,
                 t.Branch != null ? (UiLanguage.IsEnglish && t.Branch.NameEn != null ? t.Branch.NameEn : t.Branch.Name) : null,
-                t.Target, t.Priority, t.SourceAuditAnswerId != null, t.CoverAttachmentId, t.IsArchived))
+                t.Target, t.Priority, t.SourceAuditAnswerId != null, t.CoverAttachmentId, t.IsArchived, t.ColumnId))
             .ToListAsync();
 
         // «مهامي»: every copy is its own card. Elsewhere: one card per batch.
@@ -238,14 +244,38 @@ public class TaskBoardService : ITaskBoardService
             Labels = await AvailableLabelsAsync(user),
             Assignees = await _recipients.AssignableAsync(user)
         };
-        foreach (var status in ITaskBoardService.ColumnOrder)
+        if (key == "mine")
         {
-            vm.Columns.Add(new TaskBoardColumn
+            // 2026-10-13: the viewer's own columns; every copy is the viewer's, placed by ITaskColumnService.Resolve.
+            var columns = await _columns.EnsureColumnsAsync(me);
+            var columnOf = copies.ToDictionary(c => c.Id, c => ITaskColumnService.Resolve(columns, c.ColumnId, c.Status));
+            foreach (var column in columns)
             {
-                Status = status,
-                Name = ITaskBoardService.ColumnName(status),
-                Cards = cards.Where(c => c.Status == status).OrderBy(c => c.Position).ThenBy(c => c.Id).ToList()
-            });
+                vm.Columns.Add(new TaskBoardColumn
+                {
+                    Id = column.Id,
+                    Key = $"c{column.Id}",
+                    Status = column.Kind,
+                    Name = ITaskColumnService.DisplayName(column),
+                    KindName = ITaskColumnService.KindName(column.Kind),
+                    CanDelete = columns.Count(c => c.Kind == column.Kind) > 1,
+                    Cards = cards.Where(c => columnOf[c.Id] == column.Id).OrderBy(c => c.Position).ThenBy(c => c.Id).ToList()
+                });
+            }
+        }
+        else
+        {
+            foreach (var status in ITaskBoardService.ColumnOrder)
+            {
+                vm.Columns.Add(new TaskBoardColumn
+                {
+                    Key = status.ToString(),
+                    Status = status,
+                    Name = ITaskBoardService.ColumnName(status),
+                    KindName = ITaskColumnService.KindName(status),
+                    Cards = cards.Where(c => c.Status == status).OrderBy(c => c.Position).ThenBy(c => c.Id).ToList()
+                });
+            }
         }
         vm.Members = cards.SelectMany(c => c.Assignees).GroupBy(p => p.Id).Select(g => g.First()).ToList();
         foreach (var label in cards.SelectMany(c => c.Labels).Where(l => l.Id.HasValue))
@@ -348,7 +378,7 @@ public class TaskBoardService : ITaskBoardService
             .Select(t => new CopyRow(t.Id, t.BatchId, t.Title, t.Description, t.Status, t.Position, t.CreatedAt,
                 t.DueDate, t.CompletedAt, t.AssignedToUserId, t.CreatedByUserId, t.BranchId,
                 t.Branch != null ? (UiLanguage.IsEnglish && t.Branch.NameEn != null ? t.Branch.NameEn : t.Branch.Name) : null,
-                t.Target, t.Priority, t.SourceAuditAnswerId != null, t.CoverAttachmentId, t.IsArchived))
+                t.Target, t.Priority, t.SourceAuditAnswerId != null, t.CoverAttachmentId, t.IsArchived, t.ColumnId))
             .ToListAsync();
         // The requested copy represents the group.
         copies = copies.OrderBy(c => c.Id == access.Task.Id ? 0 : 1).ThenBy(c => c.Id).ToList();
@@ -460,6 +490,16 @@ public class TaskBoardService : ITaskBoardService
             DueText = task.DueDate is DateOnly due ? DateText(due, today) : null
         };
 
+        // 2026-10-13: the assignee picks among their own columns (the status follows the column's kind).
+        if (access.IsAssignee)
+        {
+            var columns = await _columns.EnsureColumnsAsync(task.AssignedToUserId);
+            var current = ITaskColumnService.Resolve(columns, task.ColumnId, task.Status);
+            vm.Columns = columns.Select(c => new KeyValuePair<string, string>($"c{c.Id}", ITaskColumnService.DisplayName(c))).ToList();
+            vm.ColumnKey = $"c{current}";
+            vm.StatusName = ITaskColumnService.DisplayName(columns.First(c => c.Id == current));
+        }
+
         // The creator of a multi-recipient task sees every copy and who has done it (2026-09-26).
         var copies = access.BatchId == Guid.Empty
             ? new List<(int Id, string AssignedToUserId, string? BranchName, WorkTaskStatus Status, DateTime? CompletedAt)>()
@@ -562,13 +602,19 @@ public class TaskBoardService : ITaskBoardService
 
     // ---------------- order ----------------
 
-    public async Task PlaceAsync(WorkTask task, WorkTaskStatus status, int? beforeId, int? afterId)
+    public async Task PlaceAsync(WorkTask task, int? columnId, WorkTaskStatus status, int? beforeId, int? afterId)
     {
-        // The column the card lands in: the assignee's other non-archived cards of that status, tracked (renumbering).
-        var column = await _context.WorkTasks
-            .Where(t => t.AssignedToUserId == task.AssignedToUserId && t.Status == status && !t.IsArchived && t.Id != task.Id)
-            .OrderBy(t => t.Position).ThenBy(t => t.Id)
-            .ToListAsync();
+        // The column the card lands in (2026-10-13: the assignee's own column of that status): the assignee's other
+        // non-archived cards that show in it, tracked (renumbering).
+        var columns = await _columns.EnsureColumnsAsync(task.AssignedToUserId);
+        var target = ITaskColumnService.Resolve(columns, columnId, status);
+        task.ColumnId = target;
+        var column = (await _context.WorkTasks
+                .Where(t => t.AssignedToUserId == task.AssignedToUserId && t.Status == status && !t.IsArchived && t.Id != task.Id)
+                .OrderBy(t => t.Position).ThenBy(t => t.Id)
+                .ToListAsync())
+            .Where(t => ITaskColumnService.Resolve(columns, t.ColumnId, t.Status) == target)
+            .ToList();
 
         // The slot: right under the card above (beforeId), else right over the card below (afterId), else the bottom.
         var insertAt = beforeId is int b && column.FindIndex(t => t.Id == b) is var i && i >= 0 ? i + 1

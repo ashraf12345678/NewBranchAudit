@@ -51,8 +51,18 @@
             return Api.post(C.urls.quickUpdate, { id: id, field: field, value: value == null ? '' : String(value) }).then(changed);
         }
 
-        function move(status) {
-            return Api.post(C.urls.move, { id: id, status: status }).then(changed);
+        // 2026-10-13: "c{id}" = one of the assignee's own columns (the column picker / «نقل»); a status name = the
+        // assignee's first column of that status («تم التنفيذ», «إعادة فتح»).
+        function move(key) {
+            var body = /^c\d+$/.test(key) ? { id: id, columnId: parseInt(key.slice(1), 10) } : { id: id, status: key };
+            return Api.post(C.urls.move, body).then(changed);
+        }
+
+        // The assignee's columns as the column picker lists them (empty for everyone else).
+        function ownColumns() {
+            var sel = root.querySelector('select[data-action="status"]');
+            if (!sel) return null;
+            return Array.prototype.map.call(sel.options, function (o) { return { key: o.value, name: o.textContent.trim() }; });
         }
 
         // ---- inline editors ----
@@ -114,27 +124,51 @@
             var section = root.querySelector('[data-section="checklist"]');
             if (!section || !flag('participant')) return;
             var existing = section.querySelector('[data-new-item]');
-            if (existing) { existing.focus(); return; }
+            if (existing) { existing.querySelector('input').focus(); return; }
+            // 2026-10-13: a real <form> with an «إضافة» button. Enter used to be the only way to save, so an item
+            // typed and then left (click elsewhere, the add button again) was silently dropped, and on phones the
+            // Arabic keyboard's Enter arrives as a composing keydown, which the old handler ignored. The form's
+            // submit event fires for the button and for the keyboard's Enter/«تم» alike.
+            var form = Api.el('form', 'mt-2');
+            form.setAttribute('data-new-item', '');
+            form.noValidate = true;
             var input = Api.el('input');
             input.type = 'text';
             input.maxLength = 300;
             input.placeholder = S.itemPh;
-            input.className = 'w-full h-9 rounded-lg px-3 text-sm mt-2';
-            input.setAttribute('data-new-item', '');
+            input.className = 'w-full h-9 rounded-lg px-3 text-sm';
+            input.setAttribute('enterkeyhint', 'done');
+            var bar = Api.el('div', 'flex gap-2 mt-2');
+            var save = Api.el('button', 'tb-btn tb-btn-primary !h-8', S.add);
+            save.type = 'submit';
+            var cancel = P.button(S.cancel, 'tb-btn !h-8', function () { form.remove(); });
+            bar.appendChild(save);
+            bar.appendChild(cancel);
+            form.appendChild(input);
+            form.appendChild(bar);
             var addBtn = section.querySelector('[data-action="add-item"]');
-            if (addBtn) addBtn.before(input); else section.appendChild(input);
+            if (addBtn) addBtn.before(form); else section.appendChild(form);
             input.focus();
             input.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); input.remove(); return; }
-                if (e.key !== 'Enter' || e.isComposing) return;
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); form.remove(); }
+            });
+            var busy = false;
+            form.addEventListener('submit', function (e) {
                 e.preventDefault();
                 var text = input.value.trim();
-                if (!text) return;
-                input.disabled = true;
+                if (!text) { input.focus(); return; }
+                if (busy) return;
+                busy = true;
+                input.disabled = save.disabled = true;
                 Api.post(C.urls.checklistAdd, { id: id, text: text })
                     .then(changed)
                     .then(addItem)                     // keep adding, like Trello
-                    .catch(function (err) { input.disabled = false; fail(err); });
+                    .catch(function (err) {
+                        busy = false;
+                        input.disabled = save.disabled = false;
+                        input.focus();
+                        fail(err);
+                    });
             });
         }
 
@@ -232,8 +266,10 @@
                     P.confirm(t, S.confirmClear, function () { return Api.post(C.urls.checklistClear, { id: id }).then(changed); });
                     break;
                 case 'move':
+                    var sel = root.querySelector('select[data-action="status"]');
                     P.move(t, {
-                        status: root.dataset.status,
+                        status: (opts.currentColumn && opts.currentColumn()) || (sel ? sel.value : root.dataset.status),
+                        columns: (opts.columns && opts.columns()) || ownColumns(),
                         boardName: opts.boardName,
                         countFor: opts.countFor || function () { return 0; }
                     }, function (status, index) {
@@ -277,7 +313,7 @@
             }
             var action = t.dataset.action;
             if (action === 'status') {
-                var before = root.dataset.status;
+                var before = t.dataset.current || root.dataset.status;
                 move(t.value).catch(function (err) { t.value = before; fail(err); });
             } else if (action === 'toggle-done') {
                 move(t.checked ? 'Done' : 'InProgress').catch(function (err) { t.checked = !t.checked; fail(err); });

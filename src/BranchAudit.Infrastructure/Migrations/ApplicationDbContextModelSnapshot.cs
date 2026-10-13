@@ -3114,6 +3114,61 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.ToTable("TaskChecklistItems");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskColumn", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<double>("Position")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Kind")
+                        .IsUnique()
+                        .HasFilter("[Name] IS NULL AND [IsActive] = 1");
+
+                    b.HasIndex("UserId", "IsActive", "Position");
+
+                    b.ToTable("TaskColumns");
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.TaskComment", b =>
                 {
                     b.Property<int>("Id")
@@ -3853,6 +3908,9 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Property<int?>("BranchId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ColumnId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -3927,6 +3985,8 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.HasIndex("BatchId");
 
                     b.HasIndex("BranchId");
+
+                    b.HasIndex("ColumnId");
 
                     b.HasIndex("CreatedByUserId");
 
@@ -4791,6 +4851,15 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.Navigation("WorkTask");
                 });
 
+            modelBuilder.Entity("BranchAudit.Domain.Entities.TaskColumn", b =>
+                {
+                    b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BranchAudit.Domain.Entities.TaskComment", b =>
                 {
                     b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)
@@ -5010,6 +5079,11 @@ namespace BranchAudit.Infrastructure.Migrations
                     b.HasOne("BranchAudit.Domain.Entities.Branch", "Branch")
                         .WithMany()
                         .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("BranchAudit.Domain.Entities.TaskColumn", null)
+                        .WithMany()
+                        .HasForeignKey("ColumnId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("BranchAudit.Infrastructure.Identity.ApplicationUser", null)

@@ -9,6 +9,7 @@
         ["error"] = L["حصل خطأ، جرّب تاني."].Value,
         ["save"] = L["حفظ"].Value,
         ["cancel"] = L["إلغاء"].Value,
+        ["add"] = L["إضافة"].Value,
         ["close"] = L["إغلاق"].Value,
         ["titlePh"] = L["عنوان المهمة…"].Value,
         ["addTask"] = L["إضافة مهمة"].Value,
@@ -66,7 +67,19 @@
         ["image"] = L["صورة"].Value,
         ["file"] = L["ملف"].Value,
         ["download"] = L["تحميل"].Value,
-        ["itemPh"] = L["بند جديد… (Enter للإضافة)"].Value
+        ["itemPh"] = L["بند جديد…"].Value,
+        // 2026-10-13: the user's own «مهامي» columns
+        ["addColumn"] = L["إضافة عمود"].Value,
+        ["columnName"] = L["اسم العمود"].Value,
+        ["columnNamePh"] = L["مثلاً: مستني رد"].Value,
+        ["columnKind"] = L["نوع العمود"].Value,
+        ["columnKindHint"] = L["النوع بيحدد حالة المهام اللي فيه — نقل مهمة لعمود «منجزة» يسجّلها إنها اتنفذت."].Value,
+        ["kindPending"] = L["لم تبدأ"].Value,
+        ["kindInProgress"] = L["جارية"].Value,
+        ["kindDone"] = L["منجزة"].Value,
+        ["deleteColumn"] = L["حذف العمود"].Value,
+        ["moveCardsTo"] = L["المهام اللي فيه ({0}) تتنقل لـ:"].Value,
+        ["deleteEmptyColumn"] = L["العمود فاضي — هيتحذف على طول."].Value
     };
     var config = new
     {
@@ -96,7 +109,11 @@
             labels = U("LabelsList"),
             labelCreate = U("LabelCreate"),
             assignees = U("Assignees"),
-            details = U("Details")
+            details = U("Details"),
+            columnCreate = U("ColumnCreate"),
+            columnRename = U("ColumnRename"),
+            columnMove = U("ColumnMove"),
+            columnDelete = U("ColumnDelete")
         },
         columns = new[]
         {

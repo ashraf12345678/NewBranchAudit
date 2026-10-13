@@ -303,7 +303,8 @@
         /**
          * «نقل المهمة»: board (phase 1: only the current one), column, position 1…n.
          * opts: { status, boardName, countFor(status) → cards in that column (this card excluded), position (1-based) }.
-         * onSave(status, index) returns a promise.
+         * 2026-10-13: opts.columns = [{ key, name }] — the user's own columns on «مهامي» (status = the current key);
+         * without it the three status columns (C.columns). onSave(key, index) returns a promise.
          */
         move: function (anchor, opts, onSave) {
             popover(anchor, S.moveTitle, function (body) {
@@ -317,7 +318,7 @@
                 colWrap.appendChild(el('label', 'tb-field', S.column));
                 ordWrap.appendChild(el('label', 'tb-field', S.order));
                 var col = el('select'), ord = el('select');
-                C.columns.forEach(function (c) {
+                (opts.columns || C.columns).forEach(function (c) {
                     var o = el('option', null, c.name);
                     o.value = c.key;
                     o.selected = c.key === opts.status;
@@ -362,6 +363,7 @@
 
         /** Free-form popover (the board's quick edit uses it for nothing else). */
         custom: popover,
+        foot: foot,
         icon: icon,
         button: button
     };
