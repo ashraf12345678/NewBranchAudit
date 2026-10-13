@@ -298,3 +298,24 @@ Bugs found and fixed during the test: icon CSS (`<i>` → `<svg>`), a re-sort af
 **Not verified:** the quick-edit and details-window paths in the browser (same endpoint as the HTTP test).
 
 **Also (same day):** the user's "timeout" on run was an SSMS window holding an uncommitted `AddTaskBoard.sql` transaction (2 nested `BEGIN TRANSACTION`, schema locks on 26 objects) — not a code issue. Resolved by the user; `AddTaskBoard` is now applied on the dev `BranchAuditDb`. Run the scripts with `sqlcmd -I -i` (or make sure `@@TRANCOUNT` is 0 in SSMS afterwards).
+
+## 2026-10-13 — «إضافة بند» didn't add the item (task card checklist)
+
+**Request:** on the Trello board, adding a checklist item («إضافة بند») to a task did nothing.
+
+**Cause (from the code; not reproduced on a real DB):** the new-item box was a bare `<input>` saved **only** by a
+`keydown` Enter handler. An item typed and then left (click outside, «إضافة بند» again) was dropped silently, and on
+phones the Arabic keyboard's Enter arrives as a composing keydown (`isComposing` / key 229), which the handler
+ignored. The server side (`TasksController.ChecklistAdd`) and the antiforgery header were fine.
+
+**What was built:**
+- `wwwroot/js/task-card.js` `addItem()`: the box is now a `<form data-new-item>` with an input + «إضافة» (submit)
+  + «إلغاء». Saving runs on the form's `submit` event (button, Enter, the phone keyboard's «تم»); `enterkeyhint="done"`;
+  empty text never posts; double-submit guarded; on an error the text stays, the box re-enables and the toast shows
+  the server message. Esc / «إلغاء» close it. Still keeps the box open after each add (Trello style).
+- `Views/Tasks/_TaskScriptsConfig.cshtml`: new string `add` («إضافة»); placeholder «بند جديد… (Enter للإضافة)» →
+  «بند جديد…» (resx entry renamed accordingly in `SharedResource.en.resx`).
+
+**Verification:** `node --check` OK; a headless Chromium test of `task-card.js` with a stubbed `TaskApi` posted the
+item from the button and from Enter, skipped an empty submit, and kept the text + showed the error on a failed post.
+`dotnet build` **not run** (no .NET SDK in that environment); not tried in the real app or on a phone.

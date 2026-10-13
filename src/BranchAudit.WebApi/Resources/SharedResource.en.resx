@@ -2715,7 +2715,7 @@ logo</value></data>
   <data name="الوسم" xml:space="preserve"><value>Label</value></data>
   <data name="الوسوم" xml:space="preserve"><value>Labels</value></data>
   <data name="بس مدير القسم يقدر يبعت مهام لغيره." xml:space="preserve"><value>Only a department manager can send tasks to others.</value></data>
-  <data name="بند جديد… (Enter للإضافة)" xml:space="preserve"><value>New item… (Enter to add)</value></data>
+  <data name="بند جديد…" xml:space="preserve"><value>New item…</value></data>
   <data name="تاريخ غير صحيح." xml:space="preserve"><value>Invalid date.</value></data>
   <data name="تحميل" xml:space="preserve"><value>Download</value></data>
   <data name="تذاكر وزيارات وامتحانات" xml:space="preserve"><value>Tickets, visits and exams</value></data>
