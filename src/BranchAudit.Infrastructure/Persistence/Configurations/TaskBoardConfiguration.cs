@@ -1,4 +1,5 @@
 using BranchAudit.Domain.Entities;
+using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,6 +25,26 @@ public class TaskLabelConfiguration : IEntityTypeConfiguration<TaskLabel>
         builder.HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(l => l.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+// 2026-10-13: a user's own «مهامي» columns. WorkTask.ColumnId → TaskColumns (Restrict; columns are only soft-deleted).
+public class TaskColumnConfiguration : IEntityTypeConfiguration<TaskColumn>
+{
+    public void Configure(EntityTypeBuilder<TaskColumn> builder)
+    {
+        builder.Property(c => c.UserId).IsRequired().HasMaxLength(450);
+        builder.Property(c => c.Name).HasMaxLength(60);
+        builder.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(WorkTaskStatus.Pending);
+        builder.Property(c => c.IsActive).HasDefaultValue(true).HasSentinel(true);
+        builder.HasIndex(c => new { c.UserId, c.IsActive, c.Position });
+        // One untouched default per kind: two first board requests at once can't both create the defaults.
+        builder.HasIndex(c => new { c.UserId, c.Kind }).IsUnique().HasFilter("[Name] IS NULL AND [IsActive] = 1");
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(c => c.UserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

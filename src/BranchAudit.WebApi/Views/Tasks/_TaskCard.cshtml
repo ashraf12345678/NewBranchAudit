@@ -47,10 +47,21 @@
                     <span>@L["في عمود"]</span>
                     @if (Model.CanMove)
                     {
-                        <select data-action="status" aria-label="@L["العمود"]">
-                            @foreach (var s in ITaskBoardService.ColumnOrder)
+                        @* 2026-10-13: the assignee's own «مهامي» columns (value "c{id}"); the status follows the column's kind. *@
+                        <select data-action="status" aria-label="@L["العمود"]" data-current="@(Model.ColumnKey ?? Model.Status.ToString())">
+                            @if (Model.Columns.Count > 0)
                             {
-                                <option value="@s" selected="@(s == Model.Status)">@ITaskBoardService.ColumnName(s)</option>
+                                @foreach (var c in Model.Columns)
+                                {
+                                    <option value="@c.Key" selected="@(c.Key == Model.ColumnKey)">@c.Value</option>
+                                }
+                            }
+                            else
+                            {
+                                @foreach (var s in ITaskBoardService.ColumnOrder)
+                                {
+                                    <option value="@s" selected="@(s == Model.Status)">@ITaskBoardService.ColumnName(s)</option>
+                                }
                             }
                         </select>
                     }

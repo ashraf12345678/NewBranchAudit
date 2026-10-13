@@ -51,8 +51,18 @@
             return Api.post(C.urls.quickUpdate, { id: id, field: field, value: value == null ? '' : String(value) }).then(changed);
         }
 
-        function move(status) {
-            return Api.post(C.urls.move, { id: id, status: status }).then(changed);
+        // 2026-10-13: "c{id}" = one of the assignee's own columns (the column picker / «نقل»); a status name = the
+        // assignee's first column of that status («تم التنفيذ», «إعادة فتح»).
+        function move(key) {
+            var body = /^c\d+$/.test(key) ? { id: id, columnId: parseInt(key.slice(1), 10) } : { id: id, status: key };
+            return Api.post(C.urls.move, body).then(changed);
+        }
+
+        // The assignee's columns as the column picker lists them (empty for everyone else).
+        function ownColumns() {
+            var sel = root.querySelector('select[data-action="status"]');
+            if (!sel) return null;
+            return Array.prototype.map.call(sel.options, function (o) { return { key: o.value, name: o.textContent.trim() }; });
         }
 
         // ---- inline editors ----
@@ -256,8 +266,10 @@
                     P.confirm(t, S.confirmClear, function () { return Api.post(C.urls.checklistClear, { id: id }).then(changed); });
                     break;
                 case 'move':
+                    var sel = root.querySelector('select[data-action="status"]');
                     P.move(t, {
-                        status: root.dataset.status,
+                        status: (opts.currentColumn && opts.currentColumn()) || (sel ? sel.value : root.dataset.status),
+                        columns: (opts.columns && opts.columns()) || ownColumns(),
                         boardName: opts.boardName,
                         countFor: opts.countFor || function () { return 0; }
                     }, function (status, index) {
@@ -301,7 +313,7 @@
             }
             var action = t.dataset.action;
             if (action === 'status') {
-                var before = root.dataset.status;
+                var before = t.dataset.current || root.dataset.status;
                 move(t.value).catch(function (err) { t.value = before; fail(err); });
             } else if (action === 'toggle-done') {
                 move(t.checked ? 'Done' : 'InProgress').catch(function (err) { t.checked = !t.checked; fail(err); });

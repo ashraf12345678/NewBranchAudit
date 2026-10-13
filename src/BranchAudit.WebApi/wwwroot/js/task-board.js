@@ -8,6 +8,9 @@
 //  - Search + «تصفية» filter the loaded cards client-side; «قائمة» loads the «مهامي» inbox (Tasks/List).
 //  - localStorage (per viewer, optional): raqib-tasks-view (لوحة/قائمة), raqib-tasks-fav (the starred board),
 //    raqib-tasks-sort (per-column sort). Every access is wrapped — the page works without it.
+//  - 2026-10-13: on «مهامي» the columns are the user's own (data-col="c{id}", data-kind = the status of its cards,
+//    data-column-id). A move/compose posts columnId (the server derives the status from it). Column add / rename /
+//    reorder (drag the header, or «تقديم/تأخير») / delete → Tasks/ColumnCreate|Rename|Move|Delete.
 (function () {
     var C = window.TaskConfig;
     var root = document.getElementById('task-board');
@@ -18,6 +21,7 @@
     var myBoard = root.dataset.myBoard === '1';
     var archived = root.dataset.archived === '1';
     var canAssign = root.dataset.canAssign === '1';
+    var manageColumns = root.dataset.manageColumns === '1';
     var today = root.dataset.today, weekEnd = root.dataset.weekEnd;
     var boardName = root.dataset.boardName;
     var boardView = document.getElementById('tb-board-view');
@@ -31,9 +35,22 @@
     }
     function fail(e) { showToast(e && e.message ? e.message : S.error, 'error'); }
     function columns() { return Array.prototype.slice.call(root.querySelectorAll('[data-col]')); }
-    function listOf(status) { return root.querySelector('[data-col="' + status + '"] [data-cards]'); }
-    function cardsIn(status, except) {
-        return Array.prototype.filter.call(listOf(status).querySelectorAll('.tb-card'), function (c) { return c !== except; });
+    // A column is addressed by its key: "c{id}" on «مهامي», the status name on the other boards.
+    function colEl(key) { return root.querySelector('[data-col="' + key + '"]'); }
+    function listOf(key) { return colEl(key).querySelector('[data-cards]'); }
+    function cardsIn(key, except) {
+        return Array.prototype.filter.call(listOf(key).querySelectorAll('.tb-card'), function (c) { return c !== except; });
+    }
+    function columnsOfKind(kind) { return columns().filter(function (c) { return c.dataset.kind === kind; }); }
+    function firstKey(kind) { var c = columnsOfKind(kind)[0]; return c ? c.dataset.col : null; }
+    function keyOf(card) { var c = card.closest('[data-col]'); return c ? c.dataset.col : null; }
+    // What Tasks/Move and Tasks/QuickCreate need to land in this column.
+    function target(key) {
+        var col = colEl(key);
+        return { status: col.dataset.kind, columnId: col.dataset.columnId ? parseInt(col.dataset.columnId, 10) : null };
+    }
+    function boardColumns() {
+        return columns().map(function (c) { return { key: c.dataset.col, name: c.querySelector('[data-col-name]').textContent.trim() }; });
     }
     function cardById(id) { return root.querySelector('.tb-card[data-card-id="' + id + '"]'); }
 
@@ -44,7 +61,7 @@
         columns().forEach(function (col) {
             var cards = col.querySelectorAll('.tb-card');
             col.querySelector('[data-col-count]').textContent = String(cards.length);
-            if (col.dataset.col !== 'Done') {
+            if (col.dataset.kind !== 'Done') {
                 open += cards.length;
                 overdue += col.querySelectorAll('.tb-card[data-due="overdue"]').length;
             }
@@ -217,18 +234,20 @@
         });
     }
 
-    // Places a card at (status, 1-based index) on the server, then in the DOM.
-    function moveTo(card, status, index) {
-        var others = cardsIn(status, card);
+    // Places a card at (column key, 1-based index) on the server, then in the DOM.
+    function moveTo(card, key, index) {
+        var others = cardsIn(key, card);
         var before = others[index - 2] || null, after = others[index - 1] || null;
+        var t = target(key);
         return Api.post(C.urls.move, {
             id: parseInt(card.dataset.cardId, 10),
-            status: status,
+            status: t.status,
+            columnId: t.columnId,
             beforeId: before ? parseInt(before.dataset.cardId, 10) : null,
             afterId: after ? parseInt(after.dataset.cardId, 10) : null
         }).then(function (r) {
             card.dataset.position = String(r.position);
-            var list = listOf(status);
+            var list = listOf(key);
             if (after) list.insertBefore(card, after); else list.appendChild(card);
             return refreshTile(card);
         });
@@ -255,7 +274,8 @@
                 onEnd: function (evt) {
                     var card = evt.item;
                     if (evt.from === evt.to && evt.oldIndex === evt.newIndex) return;
-                    var status = evt.to.closest('[data-col]').dataset.col;
+                    var key = evt.to.closest('[data-col]').dataset.col;
+                    var t = target(key);
                     var prev = card.previousElementSibling, next = card.nextElementSibling;
                     while (prev && !prev.classList.contains('tb-card')) prev = prev.previousElementSibling;
                     while (next && !next.classList.contains('tb-card')) next = next.nextElementSibling;
@@ -263,14 +283,15 @@
                     recount();
                     Api.post(C.urls.move, {
                         id: parseInt(card.dataset.cardId, 10),
-                        status: status,
+                        status: t.status,
+                        columnId: t.columnId,
                         beforeId: prev ? parseInt(prev.dataset.cardId, 10) : null,
                         afterId: next ? parseInt(next.dataset.cardId, 10) : null
                     }).then(function (r) {
                         // The DOM already shows the drop order; just record the server's position and mark the
                         // column «يدوي» (no re-sort — the tile is re-rendered with the same position).
                         card.dataset.position = String(r.position);
-                        markManual(status);
+                        markManual(key);
                         return refreshTile(card);
                     }).catch(function (e) {
                         // The server said no: snap back.
@@ -294,8 +315,8 @@
         });
     }
 
-    function openComposer(status) {
-        var col = root.querySelector('[data-col="' + status + '"]');
+    function openComposer(key) {
+        var col = key ? colEl(key) : null;
         if (!col) return;
         var existing = col.querySelector('.tb-composer textarea');
         if (existing) { existing.focus(); return; }
@@ -377,8 +398,9 @@
             if (!title || save.disabled) return;
             save.disabled = true;
             err.hidden = true;
+            var t = target(key);
             Api.post(C.urls.quickCreate, {
-                title: title, status: status, assigneeIds: draft.assigneeIds,
+                title: title, status: t.status, columnId: t.columnId, assigneeIds: draft.assigneeIds,
                 dueDate: draft.dueDate || null, labelIds: draft.labelIds
             }).then(function (r) {
                 var files = draft.files;
@@ -394,7 +416,7 @@
                     if (r.recipients > 1) showToast(Api.fmt(S.sentTo, r.recipients), 'success');
                     return refreshTile(null, r.id);
                 }).then(function (tile) {
-                    if (tile) listOf(r.status).appendChild(tile);
+                    if (tile) listOf(key).appendChild(tile);
                     recount();
                     applyFilters();
                     ta.value = '';
@@ -423,7 +445,7 @@
         if (!c) return;
         var dd = c.closest('[data-dropdown]');
         if (dd) { var p = dd.querySelector('[data-dropdown-panel]'); if (p) p.hidden = true; }
-        openComposer(c.dataset.status || 'Pending');
+        openComposer(c.dataset.colKey && colEl(c.dataset.colKey) ? c.dataset.colKey : firstKey('Pending'));
     });
 
     // ---------------- «أرشفة كل المنجز» ----------------
@@ -434,12 +456,196 @@
         e.stopPropagation();
         P.confirm(b, S.confirmArchiveDone, function () {
             return Api.post(C.urls.archiveDone, {}).then(function () {
-                cardsIn('Done').forEach(function (c) { c.remove(); });
+                columnsOfKind('Done').forEach(function (col) { cardsIn(col.dataset.col).forEach(function (c) { c.remove(); }); });
                 recount();
                 showToast(S.archived, 'success');
             });
         });
     });
+
+    // ---------------- the user's own columns (2026-10-13, «مهامي» only) ----------------
+
+    function closeMenus() {
+        root.querySelectorAll('.tb-col-menu [data-dropdown-panel]').forEach(function (p) { p.hidden = true; });
+        root.querySelectorAll('.tb-col-menu [data-dropdown-toggle]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+    }
+    function columnId(col) { return parseInt(col.dataset.columnId, 10); }
+    function managedColumns() { return columns().filter(function (c) { return !!c.dataset.columnId; }); }
+    function reloadBoard() { location.reload(); }
+
+    // «إضافة عمود»: name + kind, at the end of the board. The page reloads (server truth: the new column, its menu).
+    function openColumnForm(tile) {
+        if (tile.querySelector('form')) { tile.querySelector('input').focus(); return; }
+        var addBtn = tile.querySelector('[data-action="add-column"]');
+        addBtn.hidden = true;
+        var form = Api.el('form', 'tb-col-form');
+        form.noValidate = true;
+        var nameLabel = Api.el('label', null, S.columnName);
+        nameLabel.htmlFor = 'tb-new-col-name';
+        var name = Api.el('input');
+        name.type = 'text';
+        name.id = 'tb-new-col-name';
+        name.maxLength = 60;
+        name.placeholder = S.columnNamePh;
+        name.setAttribute('enterkeyhint', 'done');
+        var kindLabel = Api.el('label', null, S.columnKind);
+        kindLabel.htmlFor = 'tb-new-col-kind';
+        var kind = Api.el('select');
+        kind.id = 'tb-new-col-kind';
+        [['InProgress', S.kindInProgress], ['Pending', S.kindPending], ['Done', S.kindDone]].forEach(function (k) {
+            var o = Api.el('option', null, k[1]);
+            o.value = k[0];
+            kind.appendChild(o);
+        });
+        var hint = Api.el('p', 'tb-hint', S.columnKindHint);
+        var err = Api.el('p', 'tb-error');
+        err.hidden = true;
+        var bar = Api.el('div', 'flex gap-2');
+        var save = Api.el('button', 'tb-btn tb-btn-primary !h-9', S.addColumn);
+        save.type = 'submit';
+        var cancel = P.button(S.cancel, 'tb-btn !h-9', function () { form.remove(); addBtn.hidden = false; addBtn.focus(); });
+        bar.appendChild(save);
+        bar.appendChild(cancel);
+        [nameLabel, name, kindLabel, kind, hint, err, bar].forEach(function (n) { form.appendChild(n); });
+        tile.appendChild(form);
+        form.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); } });
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (!name.value.trim()) { name.focus(); return; }
+            if (save.disabled) return;
+            save.disabled = true;
+            err.hidden = true;
+            Api.post(C.urls.columnCreate, { name: name.value.trim(), kind: kind.value }).then(reloadBoard, function (ex) {
+                save.disabled = false;
+                err.textContent = ex.message;
+                err.hidden = false;
+            });
+        });
+        name.focus();
+        tile.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    }
+
+    function renameColumn(col) {
+        var h = col.querySelector('[data-col-name]');
+        if (!h || col.querySelector('.tb-col-rename')) return;
+        var input = Api.el('input', 'tb-col-rename');
+        input.type = 'text';
+        input.maxLength = 60;
+        input.value = h.textContent.trim();
+        input.setAttribute('aria-label', S.columnName);
+        h.hidden = true;
+        h.after(input);
+        input.focus();
+        input.select();
+        var done = false;
+        function finish(saveIt) {
+            if (done) return;
+            done = true;
+            var v = input.value.trim();
+            if (!saveIt || !v || v === h.textContent.trim()) { input.remove(); h.hidden = false; return; }
+            Api.post(C.urls.columnRename, { id: columnId(col), name: v }).then(function (r) {
+                h.textContent = r.name;
+                col.setAttribute('aria-label', r.name);
+            }, fail).then(function () { input.remove(); h.hidden = false; });
+        }
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); finish(true); }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+        });
+        input.addEventListener('blur', function () { finish(true); });
+    }
+
+    // Saves the column's place from the DOM (after a drag or «تقديم/تأخير»): right after the column before it.
+    function saveColumnOrder(col) {
+        var list = managedColumns();
+        var i = list.indexOf(col);
+        var prev = list[i - 1] || null, next = list[i + 1] || null;
+        return Api.post(C.urls.columnMove, {
+            id: columnId(col),
+            beforeId: prev ? columnId(prev) : null,
+            afterId: next ? columnId(next) : null
+        });
+    }
+
+    function shiftColumn(col, step) {
+        var list = managedColumns();
+        var i = list.indexOf(col);
+        var other = list[i + step];
+        if (!other) return;
+        if (step < 0) other.before(col); else other.after(col);
+        saveColumnOrder(col).then(syncDots, function (e) { fail(e); reloadBoard(); });
+    }
+
+    // «حذف العمود»: pick the column (same kind) its cards move to.
+    function deleteColumn(col, anchor) {
+        var same = columnsOfKind(col.dataset.kind).filter(function (c) { return c !== col; });
+        if (!same.length) return;
+        var count = cardsIn(col.dataset.col).length;
+        P.custom(anchor, S.deleteColumn, function (body) {
+            var select = null;
+            if (count > 0) {
+                body.appendChild(Api.el('label', 'tb-field', Api.fmt(S.moveCardsTo, count)));
+                select = Api.el('select');
+                same.forEach(function (c) {
+                    var o = Api.el('option', null, c.querySelector('[data-col-name]').textContent.trim());
+                    o.value = c.dataset.columnId;
+                    select.appendChild(o);
+                });
+                body.appendChild(select);
+            } else {
+                body.appendChild(Api.el('p', 'text-sm', S.deleteEmptyColumn));
+            }
+            var save = P.foot(body, function () {
+                return Api.post(C.urls.columnDelete, {
+                    id: columnId(col),
+                    moveToId: select ? parseInt(select.value, 10) : parseInt(same[0].dataset.columnId, 10)
+                }).then(reloadBoard);
+            });
+            save.textContent = S.deleteColumn;
+            save.className = 'tb-btn tb-danger-btn';
+        });
+    }
+
+    if (manageColumns) {
+        root.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-action]');
+            if (!b || !root.contains(b)) return;
+            var action = b.dataset.action;
+            if (action === 'add-column') { openColumnForm(b.closest('[data-add-column]')); return; }
+            var col = b.closest('[data-col]');
+            if (!col || !col.dataset.columnId) return;
+            if (action === 'rename-column') { closeMenus(); renameColumn(col); }
+            else if (action === 'column-earlier') { closeMenus(); shiftColumn(col, -1); }
+            else if (action === 'column-later') { closeMenus(); shiftColumn(col, 1); }
+            else if (action === 'delete-column') { e.stopPropagation(); closeMenus(); deleteColumn(col, col.querySelector('.tb-col-menu > button')); }
+        });
+        // Double-click the name to rename (like Trello).
+        root.addEventListener('dblclick', function (e) {
+            var h = e.target.closest('[data-col-name]');
+            if (h && h.closest('[data-column-id]')) renameColumn(h.closest('[data-col]'));
+        });
+        // Drag a column by its header.
+        if (window.Sortable) {
+            Sortable.create(document.getElementById('tb-board'), {
+                draggable: '.tb-col[data-column-id]',
+                handle: '.tb-col-head',
+                filter: '.tb-col-menu, input',
+                preventOnFilter: false,
+                animation: 150,
+                delay: 250,
+                delayOnTouchOnly: true,
+                ghostClass: 'tb-col-ghost',
+                onStart: function () { P.close(); closeMenus(); },
+                onEnd: function (evt) {
+                    if (evt.oldIndex === evt.newIndex) return;
+                    // Keep «إضافة عمود» last.
+                    var tile = root.querySelector('[data-add-column]');
+                    if (tile) tile.parentNode.appendChild(tile);
+                    saveColumnOrder(evt.item).then(syncDots, function (e) { fail(e); reloadBoard(); });
+                }
+            });
+        }
+    }
 
     // ---------------- details window ----------------
 
@@ -460,13 +666,15 @@
             var cardRoot = modalBody.querySelector('[data-task-card]');
             current = window.TaskCard.mount(cardRoot, {
                 boardName: boardName,
-                countFor: function (status) { return cardsIn(status, cardById(id)).length; },
+                countFor: function (key) { return colEl(key) ? cardsIn(key, cardById(id)).length : 0; },
+                columns: boardColumns,
+                currentColumn: function () { var c = cardById(id); return c ? keyOf(c) : null; },
                 onChange: function () { dirty = true; },
                 onArchived: function () { var c = cardById(id); if (c) c.remove(); recount(); closeModal(); },
                 onCopied: function () { dirty = true; },
-                onMove: function (taskId, status, index) {
+                onMove: function (taskId, key, index) {
                     var c = cardById(taskId);
-                    return c ? moveTo(c, status, index) : Api.post(C.urls.move, { id: taskId, status: status });
+                    return c && colEl(key) ? moveTo(c, key, index) : Api.post(C.urls.move, colEl(key) ? { id: taskId, status: target(key).status, columnId: target(key).columnId } : { id: taskId, status: key });
                 }
             });
             var closeBtn = modal.querySelector('.tb-modal-close');
@@ -559,15 +767,16 @@
             if (d.canEdit) action('image', S.changeCover, function (b) { P.cover(b, d.images, d.coverId, function (v) { return update('cover', v); }); });
             if (d.canEdit) action('calendar', S.changeDue, function (b) { P.due(b, d.dueDate, function (v) { return update('dueDate', v); }); });
             if (d.canMove && myBoard) action('arrow-left-right', S.move, function (b) {
-                var position = cardsIn(d.status).indexOf(card) + 1;
-                P.move(b, { status: d.status, boardName: boardName, position: position, countFor: function (s) { return cardsIn(s, card).length; } },
-                    function (status, index) { return moveTo(card, status, index).then(closeQuickEdit); });
+                var key = keyOf(card);
+                var position = cardsIn(key).indexOf(card) + 1;
+                P.move(b, { status: key, columns: boardColumns(), boardName: boardName, position: position, countFor: function (k) { return cardsIn(k, card).length; } },
+                    function (k, index) { return moveTo(card, k, index).then(closeQuickEdit); });
             });
             if (d.canCopy) action('copy', S.copy, function () {
                 Api.post(C.urls.copy, { id: id }).then(function (r) {
                     closeQuickEdit();
                     showToast(S.copied, 'success');
-                    if (myBoard) return refreshTile(null, r.id).then(function (tile) { listOf('Pending').appendChild(tile); recount(); });
+                    if (myBoard) return refreshTile(null, r.id).then(function (tile) { listOf(firstKey('Pending')).appendChild(tile); recount(); });
                 }).catch(fail);
             });
             if (d.canEdit) action('archive', S.archive, function (b) {
@@ -656,7 +865,7 @@
     setView(saved === 'list' || saved === 'board' ? saved : (window.matchMedia('(max-width: 639px)').matches ? 'list' : 'board'), false);
     var sorts = {};
     try { sorts = JSON.parse(store('raqib-tasks-sort') || '{}'); } catch (e) { sorts = {}; }
-    Object.keys(sorts).forEach(function (status) { if (listOf(status) && sorts[status] !== 'manual') sortColumn(status, sorts[status], false); });
+    Object.keys(sorts).forEach(function (key) { if (colEl(key) && sorts[key] !== 'manual') sortColumn(key, sorts[key], false); });
     syncStar();
     recount();
     applyFilters();
