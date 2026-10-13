@@ -94,6 +94,26 @@ section .lead { color: var(--muted); margin: 0 0 18px; max-width: 65ch; }
 
 .core .item { border-inline-start: 3px solid var(--accent); }
 
+.insight {
+  margin-top: 16px; border-radius: 12px; padding: 22px;
+  background: linear-gradient(135deg, #0D4B66, #082E40); color: #F4E6C1;
+  display: grid; gap: 14px;
+}
+.insight h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 24px; color: #F4E6C1; }
+.insight-head p { margin: 0; color: #BFD0D6; }
+.recs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.recs li {
+  background: rgba(244,230,193,.07); border: 1px solid rgba(244,230,193,.16);
+  border-radius: 10px; padding: 12px 14px; min-width: 0; break-inside: avoid;
+}
+.recs .tag {
+  display: inline-block; font-size: 12px; font-weight: 700; color: #2B1D14;
+  background: #F7A85A; border-radius: 999px; padding: 1px 10px; margin-bottom: 6px;
+}
+.recs p { margin: 0; font-size: 14.5px; color: #F4E6C1; }
+.insight .note { margin: 0; font-size: 12.5px; color: #BFD0D6; }
+@media (max-width: 640px) { .recs { grid-template-columns: 1fr; } }
+
 .roles {
   overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
 }
@@ -167,6 +187,42 @@ footer { color: var(--muted); font-size: 14px; padding-block: 0 40px; }
       <div class="item"><h3>الأصول والموردون</h3><p>سجل للأصول في كل فرع وقائمة موردين ومقارنة عروض الأسعار.</p></div>
       <div class="item"><h3>الاعتماد المالي والفواتير</h3><p>اعتماد العروض والفواتير من الإدارة المختصة، وحساب الضريبة، وتسجيل السداد.</p></div>
       <div class="item"><h3>مؤشرات وتقارير</h3><p>الالتزام بمستوى الخدمة، الميزانية الشهرية والتوقع لنهاية الشهر، وتقارير قابلة للتصدير.</p></div>
+    </div>
+  </section>
+
+  <section class="money">
+    <h2>اعرف أين تذهب أموال الصيانة</h2>
+    <p class="lead">رقيب يتابع كل ريال يُصرف على فروعك، ويحوّل الأرقام إلى قرارات واضحة توفّر عليك.</p>
+    <div class="grid">
+      <div class="item"><h3>فاتورة لا تمر دون عرض سعر معتمد</h3><p>لا تُقبل أي فاتورة إلا مرتبطة بعرض سعر معتمد، ولا يُغلق أمر العمل حتى تُعتمد فواتيره. يتوقف الصرف غير المبرر من البداية.</p></div>
+      <div class="item"><h3>تكلفة كل فرع وكل أصل</h3><p>ترى المصروف حسب الفرع وحسب التصنيف، وأعلى أوامر العمل تكلفة، وتكلفة إصلاح كل جهاز خلال آخر 12 شهرًا.</p></div>
+      <div class="item"><h3>الميزانية تحت السيطرة</h3><p>ميزانية شهرية ونسبة المصروف منها، وتوقع لمصروف نهاية الشهر قبل أن يحدث التجاوز، مع فصل المدفوع عن المعتمد غير المدفوع.</p></div>
+      <div class="item"><h3>تقييم الموردين بالأرقام</h3><p>عدد الأوامر التي نفّذها كل مورد، ونسبة ما أنجزه في الوقت المتفق عليه، وإجمالي ما صُرف معه.</p></div>
+    </div>
+
+    <div class="insight">
+      <div class="insight-head">
+        <h3>توصيات تلقائية تكشف المشكلة قبل أن تكبر</h3>
+        <p>يقرأ رقيب بيانات فروعك ويخبرك بما يحتاج قرارك، بأرقام حقيقية من نظامك. أمثلة على ما يظهر لك:</p>
+      </div>
+      <ul class="recs">
+        <li><span class="tag">استبدال أصل</span><p>تكييف فرع الملقا: تكلفة إصلاحه في 12 شهرًا تجاوزت 60٪ من سعر استبداله. الاستبدال أوفر من الاستمرار في الإصلاح.</p></li>
+        <li><span class="tag">عطل متكرر</span><p>ماكينة الصرف في فرع العليا: 4 أعطال في آخر 90 يومًا. حان وقت النظر في الاستبدال.</p></li>
+        <li><span class="tag">مراجعة مورد</span><p>مورد التكييف أنجز 55٪ فقط من أوامره في الوقت المحدد. راجع التعاقد قبل الطلب التالي.</p></li>
+        <li><span class="tag">ارتفاع مصروف</span><p>مصروف السباكة زاد 80٪ عن الفترة السابقة. ابحث عن السبب قبل أن يصبح نمطًا.</p></li>
+      </ul>
+      <p class="note">الأمثلة توضيحية؛ التوصيات الفعلية تُحسب من بيانات منشأتك.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>الفروع التي تحتاج انتباهك</h2>
+    <p class="lead">بدل أن تبحث عن المشكلة، رقيب يضعها أمامك.</p>
+    <div class="grid">
+      <div class="item"><h3>المشكلة المتكررة لا تختفي</h3><p>إذا تكررت الملاحظة نفسها في الفرع، ترتفع خطورة التذكرة تلقائيًا حتى تحصل على الاهتمام الذي تستحقه.</p></div>
+      <div class="item"><h3>مقارنة الفروع</h3><p>نتائج التدقيق لكل الفروع جنبًا إلى جنب، لتعرف الأفضل والأضعف ومن يتحسن ومن يتراجع.</p></div>
+      <div class="item"><h3>تأخر المعالجة واضح</h3><p>كل تذكرة لها موعد استحقاق، والمتأخر يظهر فورًا لصاحب القرار.</p></div>
+      <div class="item"><h3>تقرير جاهز كل فترة</h3><p>تقرير صيانة دوري يصلك تنبيه به، قابل للتصدير إلى Excel وPDF.</p></div>
     </div>
   </section>
 
