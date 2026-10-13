@@ -66,6 +66,11 @@ public class WorkTask : BaseEntity
     /// image attachment, if any. Not a FK: attachments are keyed by BatchId, not by copy.</summary>
     public int? CoverAttachmentId { get; set; }
 
+    /// <summary>2026-10-13: the assignee's own «مهامي» column (TaskColumn of the assignee). Null, inactive or of another
+    /// kind than <see cref="Status"/> = the assignee's first column of that status (ITaskColumnService.Resolve) — so a
+    /// status change made anywhere else (Complete, audits, the details window) still lands in a sensible column.</summary>
+    public int? ColumnId { get; set; }
+
     /// <summary>Checklist items of THIS copy (items are per copy; the creator's items are added to every copy).</summary>
     public List<TaskChecklistItem> ChecklistItems { get; set; } = new();
 }

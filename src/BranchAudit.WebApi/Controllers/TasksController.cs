@@ -45,12 +45,14 @@ public class TasksController : Controller
     private readonly ITaskRecipientResolver _recipients;
     private readonly ITaskAttachmentService _attachments;
     private readonly IFileStorageService _storage;
+    private readonly ITaskColumnService _columns;
 
     public TasksController(IApplicationDbContext context, UserManager<ApplicationUser> userManager,
         INotificationService notifications, IMyWorkService myWork, ITaskConversationService conversations,
         ITaskBoardService board, ITaskCompletionService completion, ITaskRecipientResolver recipients,
-        ITaskAttachmentService attachments, IFileStorageService storage)
+        ITaskAttachmentService attachments, IFileStorageService storage, ITaskColumnService columns)
     {
+        _columns = columns;
         _context = context;
         _userManager = userManager;
         _notifications = notifications;
@@ -87,7 +89,32 @@ public class TasksController : Controller
         var items = await _myWork.GetItemsAsync(user);
         foreach (var item in items)
             item.Url = EntityLinks.For(Url, item.Type, item.Id);
-        return PartialView("_MyWorkList", new MyWorkViewModel { Items = items, CanCreateTasks = user.ManagedDepartmentId.HasValue });
+
+        // 2026-10-13: open tasks grouped by the user's own columns, in board order (the list shows open tasks only,
+        // so «منجزة» columns never appear).
+        var taskItems = items.Where(i => i.Type == NotificationEntityType.Task).ToList();
+        var taskIds = taskItems.Select(i => i.Id).ToList();
+        var placed = await _context.WorkTasks.AsNoTracking()
+            .Where(t => taskIds.Contains(t.Id) && t.AssignedToUserId == user.Id)
+            .Select(t => new { t.Id, t.ColumnId, t.Status })
+            .ToListAsync();
+        var columns = await _columns.EnsureColumnsAsync(user.Id);
+        var columnOf = placed.ToDictionary(t => t.Id, t => ITaskColumnService.Resolve(columns, t.ColumnId, t.Status));
+        var groups = columns
+            .Select(c => new MyWorkTaskGroup(ITaskColumnService.DisplayName(c), c.Kind,
+                taskItems.Where(i => columnOf.TryGetValue(i.Id, out var col) && col == c.Id).ToList()))
+            .ToList();
+        // A task in the inbox that isn't the user's own copy (shouldn't happen) still shows, under its status.
+        var stray = taskItems.Where(i => !columnOf.ContainsKey(i.Id)).ToList();
+        if (stray.Count > 0)
+            groups.Add(new MyWorkTaskGroup(UiText.T("مهام"), WorkTaskStatus.Pending, stray));
+
+        return PartialView("_MyWorkList", new MyWorkViewModel
+        {
+            Items = items,
+            CanCreateTasks = user.ManagedDepartmentId.HasValue,
+            TaskGroups = groups
+        });
     }
 
     /// <summary>
@@ -366,7 +393,7 @@ public class TasksController : Controller
             return backTo is not null ? LocalRedirect(backTo) : RedirectToAction(nameof(Details), new { id });
         }
 
-        await _board.PlaceAsync(task, WorkTaskStatus.Done, null, null);
+        await _board.PlaceAsync(task, null, WorkTaskStatus.Done, null, null);
         await _completion.ChangeStatusAsync(task, WorkTaskStatus.Done, userId!);
 
         TempData["ToastSuccess"] = UiText.T("تم تسجيل المهمة كمنفذة.");
@@ -375,18 +402,17 @@ public class TasksController : Controller
 
     // ======================= board JSON actions (2026-10-12) =======================
 
-    public sealed record MoveRequest(int Id, string? Status, int? BeforeId, int? AfterId);
+    public sealed record MoveRequest(int Id, string? Status, int? BeforeId, int? AfterId, int? ColumnId = null);
 
-    /// <summary>Drag & drop / «نقل»: the assignee moves THEIR copy. Into «تمت» = complete, out of it = reopen.</summary>
+    /// <summary>Drag & drop / «نقل»: the assignee moves THEIR copy. Into «تمت» = complete, out of it = reopen.
+    /// 2026-10-13: <c>columnId</c> = one of the assignee's own columns (the status = its kind); without it, <c>status</c>
+    /// = the assignee's first column of that status.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Move([FromBody] MoveRequest request)
     {
         var user = await GetCurrentUserAsync();
         if (user is null) return Unauthorized();
-        if (!Enum.TryParse<WorkTaskStatus>(request.Status, out var status) || !Enum.IsDefined(status))
-            return Fail(400, UiText.T("عمود غير معروف."));
-
         var access = await _board.GetAccessAsync(request.Id, user, track: true);
         // Someone else's copy (even of a batch you're on) → 403, like a read-only viewer; a missing id → 404.
         if (access is null) return await _context.WorkTasks.AnyAsync(t => t.Id == request.Id)
@@ -394,16 +420,32 @@ public class TasksController : Controller
         if (!access.IsAssignee) return Fail(403, UiText.T("الحالة بيغيّرها المستلم بس."));
         if (access.Task.IsArchived) return Fail(400, UiText.T("المهمة مؤرشفة."));
 
+        var (status, columnError) = await TargetStatusAsync(user, request.ColumnId, request.Status ?? string.Empty);
+        if (columnError is not null) return Fail(400, columnError);
+
         var task = access.Task;
-        await _board.PlaceAsync(task, status, request.BeforeId, request.AfterId);
+        await _board.PlaceAsync(task, request.ColumnId, status, request.BeforeId, request.AfterId);
         if (!await _completion.ChangeStatusAsync(task, status, user.Id))
             await _context.SaveChangesAsync(CancellationToken.None);
 
-        return Ok(new { status = status.ToString(), position = task.Position, counts = await _board.CountsAsync(user.Id) });
+        return Ok(new { status = status.ToString(), columnId = task.ColumnId, position = task.Position, counts = await _board.CountsAsync(user.Id) });
+    }
+
+    /// <summary>The status a card gets in the caller's column <paramref name="columnId"/> (its kind), else the
+    /// <paramref name="status"/> name. A column that isn't the caller's own active column is refused.</summary>
+    private async Task<(WorkTaskStatus Status, string? Error)> TargetStatusAsync(ApplicationUser user, int? columnId, string? status)
+    {
+        if (columnId is int id)
+        {
+            var column = await _context.TaskColumns.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id && c.UserId == user.Id && c.IsActive);
+            return column is null ? (default, UiText.T("عمود غير معروف.")) : (column.Kind, null);
+        }
+        return Enum.TryParse<WorkTaskStatus>(status, out var s) && Enum.IsDefined(s)
+            ? (s, null) : (default, UiText.T("عمود غير معروف."));
     }
 
     public sealed record QuickCreateRequest(string? Title, string? Status, string? AssigneeId, string? DueDate, List<int>? LabelIds,
-        List<string>? AssigneeIds = null);
+        List<string>? AssigneeIds = null, int? ColumnId = null);
 
     /// <summary>The column composer. Default = a personal task; «عيّن لـ» (department managers) = the same Person rule
     /// as Tasks/Create — one or several people (2026-10-12), one copy each in one batch. The caller's own copy (if they
@@ -419,8 +461,8 @@ public class TasksController : Controller
         var title = request.Title?.Trim();
         if (string.IsNullOrEmpty(title)) return Fail(400, UiText.T("لازم تكتب عنوان المهمة."));
         if (title.Length > 200) return Fail(400, UiText.T("عنوان المهمة طويل جدًا (الحد الأقصى 200 حرف)."));
-        if (!Enum.TryParse<WorkTaskStatus>(request.Status ?? nameof(WorkTaskStatus.Pending), out var status) || !Enum.IsDefined(status))
-            return Fail(400, UiText.T("عمود غير معروف."));
+        var (status, columnError) = await TargetStatusAsync(user, request.ColumnId, request.Status ?? nameof(WorkTaskStatus.Pending));
+        if (columnError is not null) return Fail(400, columnError);
         if (!TryParseDate(request.DueDate, out var dueDate)) return Fail(400, UiText.T("تاريخ غير صحيح."));
 
         var ids = (request.AssigneeIds ?? new List<string>()).Append(request.AssigneeId ?? string.Empty)
@@ -449,7 +491,9 @@ public class TasksController : Controller
                 Status = status == WorkTaskStatus.Done ? WorkTaskStatus.Pending : status,
                 Target = WorkTaskTarget.Person,
                 BatchId = batchId,
-                Position = await _board.BottomPositionAsync(a.Id, status)
+                Position = await _board.BottomPositionAsync(a.Id, status),
+                // 2026-10-13: the caller's own copy goes to the column the composer was opened in (bottom).
+                ColumnId = a.Id == user.Id ? request.ColumnId : null
             });
         }
         _context.WorkTasks.AddRange(tasks);

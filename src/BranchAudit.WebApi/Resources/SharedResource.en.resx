@@ -2715,7 +2715,7 @@ logo</value></data>
   <data name="الوسم" xml:space="preserve"><value>Label</value></data>
   <data name="الوسوم" xml:space="preserve"><value>Labels</value></data>
   <data name="بس مدير القسم يقدر يبعت مهام لغيره." xml:space="preserve"><value>Only a department manager can send tasks to others.</value></data>
-  <data name="بند جديد… (Enter للإضافة)" xml:space="preserve"><value>New item… (Enter to add)</value></data>
+  <data name="بند جديد…" xml:space="preserve"><value>New item…</value></data>
   <data name="تاريخ غير صحيح." xml:space="preserve"><value>Invalid date.</value></data>
   <data name="تحميل" xml:space="preserve"><value>Download</value></data>
   <data name="تذاكر وزيارات وامتحانات" xml:space="preserve"><value>Tickets, visits and exams</value></data>
@@ -2786,4 +2786,26 @@ logo</value></data>
   <data name="الموظفين المسؤولين" xml:space="preserve"><value>Assignees</value></data>
   <data name="موظف أو أكتر من قسمك" xml:space="preserve"><value>One or more people from your department</value></data>
   <data name="المسؤولين بيتغيروا في مهمة «شخص» بس — مش مهمة فريق أو فروع." xml:space="preserve"><value>Assignees can only be changed on a “person” task — not a team or branch task.</value></data>
+  <data name="العمود مش موجود." xml:space="preserve"><value>Column not found.</value></data>
+  <data name="نوع العمود غير معروف." xml:space="preserve"><value>Unknown column type.</value></data>
+  <data name="أقصى عدد {0} أعمدة." xml:space="preserve"><value>At most {0} columns.</value></data>
+  <data name="لازم يفضل عمود واحد على الأقل من نوع «{0}»." xml:space="preserve"><value>Keep at least one «{0}» column.</value></data>
+  <data name="اختار عمود من نفس النوع تتنقل له المهام." xml:space="preserve"><value>Choose a column of the same type to move the tasks to.</value></data>
+  <data name="اكتب اسم العمود." xml:space="preserve"><value>Enter the column name.</value></data>
+  <data name="اسم العمود طويل جدًا (الحد الأقصى {0} حرف)." xml:space="preserve"><value>The column name is too long ({0} characters max).</value></data>
+  <data name="جارية" xml:space="preserve"><value>In progress</value></data>
+  <data name="منجزة" xml:space="preserve"><value>Done</value></data>
+  <data name="لم تبدأ" xml:space="preserve"><value>Not started</value></data>
+  <data name="نوع العمود: {0}" xml:space="preserve"><value>Column type: {0}</value></data>
+  <data name="تقديم العمود" xml:space="preserve"><value>Move column earlier</value></data>
+  <data name="تأخير العمود" xml:space="preserve"><value>Move column later</value></data>
+  <data name="حذف العمود" xml:space="preserve"><value>Delete column</value></data>
+  <data name="إضافة عمود" xml:space="preserve"><value>Add column</value></data>
+  <data name="اسم العمود" xml:space="preserve"><value>Column name</value></data>
+  <data name="مثلاً: مستني رد" xml:space="preserve"><value>e.g. Waiting for reply</value></data>
+  <data name="نوع العمود" xml:space="preserve"><value>Column type</value></data>
+  <data name="النوع بيحدد حالة المهام اللي فيه — نقل مهمة لعمود «منجزة» يسجّلها إنها اتنفذت." xml:space="preserve"><value>The type sets the status of its tasks — moving a task to a «Done» column marks it done.</value></data>
+  <data name="المهام اللي فيه ({0}) تتنقل لـ:" xml:space="preserve"><value>Move its tasks ({0}) to:</value></data>
+  <data name="العمود فاضي — هيتحذف على طول." xml:space="preserve"><value>The column is empty — it will be deleted right away.</value></data>
+  <data name="مهام" xml:space="preserve"><value>Tasks</value></data>
 </root>

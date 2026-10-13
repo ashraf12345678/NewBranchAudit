@@ -9,6 +9,8 @@
     if (Model.Others.Visits > 0) others.Add(L["{0} زيارة", Model.Others.Visits].Value);
     if (Model.Others.Assessments > 0) others.Add(L["{0} امتحان", Model.Others.Assessments].Value);
     var quickChips = Model.Boards.Where(b => b.Key is "mine" or "sent" or "team").ToList();
+    // 2026-10-13: «مهمة جديدة» opens the composer in the first «لم تبدأ» column (on «مهامي» columns are the user's own).
+    var firstOpenKey = Model.Columns.FirstOrDefault(c => c.Status == WorkTaskStatus.Pending)?.Key ?? nameof(WorkTaskStatus.Pending);
 }
 
 @section Styles {
@@ -16,10 +18,12 @@
 }
 
 @* 2026-10-12: «المهام» as a Trello board (docs/design/tasks/05–07). Columns = WorkTaskStatus (جديدة / قيد التنفيذ /
-   تمت). The «قائمة» view = the unified «مهامي» inbox (Tasks/List, loaded on demand). Everything the scripts change goes
+   تمت). 2026-10-13: on «مهامي» the columns are the user's own (TaskColumn: name + kind = the status of its cards) —
+   add / rename / reorder (drag the header or the menu) / delete (cards move to a column of the same kind). The «قائمة» view = the unified «مهامي» inbox (Tasks/List, loaded on demand). Everything the scripts change goes
    through a POST that re-checks access; the page is re-rendered from the server after edits (Tasks/Tile, Tasks/Card). *@
 <div id="task-board" data-board="@Model.BoardKey" data-my-board="@(Model.IsMyBoard ? "1" : "0")"
      data-can-assign="@(Model.CanAssignOthers ? "1" : "0")" data-archived="@(Model.ShowArchived ? "1" : "0")"
+     data-manage-columns="@(Model.CanManageColumns ? "1" : "0")" data-max-columns="@ITaskColumnService.MaxColumns"
      data-board-name="@Model.BoardName" data-today="@AppClock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
      data-week-end="@AppClock.WeekStart.AddDays(6).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)">
 
@@ -113,7 +117,7 @@
         }
         else if (Model.IsMyBoard && !Model.ShowArchived)
         {
-            <button type="button" class="tb-btn tb-btn-primary ms-auto" data-action="compose" data-status="Pending"><i data-lucide="plus" class="w-4 h-4"></i>@L["مهمة جديدة"]</button>
+            <button type="button" class="tb-btn tb-btn-primary ms-auto" data-action="compose" data-col-key="@firstOpenKey"><i data-lucide="plus" class="w-4 h-4"></i>@L["مهمة جديدة"]</button>
         }
     </div>
 
@@ -149,17 +153,29 @@
         <div class="tb-board" id="tb-board">
             @foreach (var col in Model.Columns)
             {
-                <section class="tb-col" data-col="@col.Status" aria-label="@col.Name">
+                <section class="tb-col" data-col="@col.Key" data-kind="@col.Status" data-column-id="@col.Id" aria-label="@col.Name">
                     <header class="tb-col-head">
-                        <span class="tb-dot tb-dot-@col.Status"></span>
-                        <h2 class="tb-col-name">@col.Name</h2>
+                        <span class="tb-dot tb-dot-@col.Status" title="@L["نوع العمود: {0}", col.KindName]"></span>
+                        <h2 class="tb-col-name" data-col-name>@col.Name</h2>
                         <span class="tb-count" data-col-count>@col.Cards.Count</span>
                         <div class="tb-col-menu" data-dropdown>
                             <button type="button" data-dropdown-toggle aria-expanded="false" aria-label="@L["خيارات العمود"]"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
                             <div data-dropdown-panel hidden class="tb-menu">
                                 @if (Model.IsMyBoard && !Model.ShowArchived)
                                 {
-                                    <button type="button" data-action="compose" data-status="@col.Status"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مهمة"]</button>
+                                    <button type="button" data-action="compose" data-col-key="@col.Key"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مهمة"]</button>
+                                    <div class="tb-menu-sep"></div>
+                                }
+                                @if (Model.CanManageColumns)
+                                {
+                                    <div class="tb-menu-label">@L["نوع العمود: {0}", col.KindName]</div>
+                                    <button type="button" data-action="rename-column"><i data-lucide="pencil" class="w-4 h-4"></i>@L["تعديل الاسم"]</button>
+                                    <button type="button" data-action="column-earlier"><i data-lucide="chevrons-right" class="w-4 h-4 tb-flip-ltr"></i>@L["تقديم العمود"]</button>
+                                    <button type="button" data-action="column-later"><i data-lucide="chevrons-left" class="w-4 h-4 tb-flip-ltr"></i>@L["تأخير العمود"]</button>
+                                    @if (col.CanDelete)
+                                    {
+                                        <button type="button" data-action="delete-column"><i data-lucide="trash-2" class="w-4 h-4"></i>@L["حذف العمود"]</button>
+                                    }
                                     <div class="tb-menu-sep"></div>
                                 }
                                 <div class="tb-menu-label">@L["ترتيب حسب"]</div>
@@ -183,9 +199,15 @@
                     </div>
                     @if (Model.IsMyBoard && !Model.ShowArchived)
                     {
-                        <button type="button" class="tb-add" data-action="compose" data-status="@col.Status"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مهمة"]</button>
+                        <button type="button" class="tb-add" data-action="compose" data-col-key="@col.Key"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مهمة"]</button>
                     }
                 </section>
+            }
+            @if (Model.CanAddColumn)
+            {
+                <div class="tb-col tb-col-new" data-add-column>
+                    <button type="button" class="tb-add" data-action="add-column"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة عمود"]</button>
+                </div>
             }
         </div>
         <div class="tb-dots" aria-hidden="true">

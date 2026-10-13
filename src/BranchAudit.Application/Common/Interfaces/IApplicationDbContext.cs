@@ -47,6 +47,7 @@ public interface IApplicationDbContext
     DbSet<TaskLabel> TaskLabels { get; }
     DbSet<WorkTaskLabel> WorkTaskLabels { get; }
     DbSet<TaskChecklistItem> TaskChecklistItems { get; }
+    DbSet<TaskColumn> TaskColumns { get; }
     DbSet<TaskAttachment> TaskAttachments { get; }
 
     // 2026-10-02: Employee Assessments (التقييمات)

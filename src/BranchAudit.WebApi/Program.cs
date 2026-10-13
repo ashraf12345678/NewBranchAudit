@@ -117,6 +117,7 @@ builder.Services.AddScoped<ISidebarNavigationService, SidebarNavigationService>(
 builder.Services.AddScoped<ITaskConversationService, TaskConversationService>();
 // 2026-10-12: Trello board («المهام») — board/access, the one completion path, recipient rules, attachments.
 builder.Services.AddScoped<ITaskBoardService, TaskBoardService>();
+builder.Services.AddScoped<ITaskColumnService, TaskColumnService>();
 builder.Services.AddScoped<ITaskCompletionService, TaskCompletionService>();
 builder.Services.AddScoped<ITaskRecipientResolver, TaskRecipientResolver>();
 builder.Services.AddScoped<ITaskAttachmentService, TaskAttachmentService>();

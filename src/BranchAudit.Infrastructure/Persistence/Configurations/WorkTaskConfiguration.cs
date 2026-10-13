@@ -54,5 +54,11 @@ public class WorkTaskConfiguration : IEntityTypeConfiguration<WorkTask>
         builder.Property(t => t.Priority).HasConversion<string>().HasMaxLength(20).HasDefaultValue(WorkTaskPriority.Normal);
         builder.Property(t => t.IsArchived).HasDefaultValue(false);
         builder.HasIndex(t => new { t.AssignedToUserId, t.Status, t.Position });
+
+        // 2026-10-13: the assignee's own «مهامي» column (nullable; columns are only soft-deleted).
+        builder.HasOne<TaskColumn>()
+            .WithMany()
+            .HasForeignKey(t => t.ColumnId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

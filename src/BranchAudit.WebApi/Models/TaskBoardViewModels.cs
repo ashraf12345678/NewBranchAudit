@@ -27,6 +27,11 @@ public class TaskBoardViewModel
     public bool ShowArchived { get; set; }
 
     public List<TaskBoardColumn> Columns { get; set; } = new();
+
+    /// <summary>2026-10-13: «مهامي» (not the archive): add / rename / move / delete your own columns.</summary>
+    public bool CanManageColumns => IsMyBoard && !ShowArchived;
+    public bool CanAddColumn => CanManageColumns && Columns.Count < ITaskColumnService.MaxColumns;
+
     public List<CardPerson> Members { get; set; } = new();
     public List<TaskLabelOption> Labels { get; set; } = new();
 
@@ -44,8 +49,19 @@ public class TaskBoardViewModel
 
 public class TaskBoardColumn
 {
+    /// <summary>2026-10-13: the TaskColumn on «مهامي»; null on the other boards (one column per status there).</summary>
+    public int? Id { get; set; }
+
+    /// <summary>The column's DOM key: "c{Id}" on «مهامي», the status name elsewhere.</summary>
+    public string Key { get; set; } = string.Empty;
+
+    /// <summary>The status of the cards in this column (the column's kind on «مهامي»).</summary>
     public WorkTaskStatus Status { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string KindName { get; set; } = string.Empty;
+
+    /// <summary>Another column of the same kind exists — the only way this one may be deleted.</summary>
+    public bool CanDelete { get; set; }
     public List<TaskCardViewModel> Cards { get; set; } = new();
 }
 

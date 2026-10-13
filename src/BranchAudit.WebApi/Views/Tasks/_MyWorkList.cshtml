@@ -1,16 +1,19 @@
 @model MyWorkViewModel
 @using BranchAudit.Domain.Enums
 @* 2026-10-12: the «قائمة» view of «المهام» — the unified «مهامي» inbox (MyWorkService, unchanged source: open tasks +
-   tickets you handle + upcoming visits + exams), restyled with the theme tokens. Tasks are grouped by status; the
+   tickets you handle + upcoming visits + exams), restyled with the theme tokens. Tasks are grouped by status (2026-10-13: by the user's own columns); the
    chips above it (الكل / متأخرة / من تدقيق / فيها مرفقات) filter rows client-side via data-*. Task rows open the
    details window on the board page (data-task-id), or Tasks/Details without JavaScript. *@
 @{
-    var groups = new List<(string Title, string Dot, List<MyWorkItemViewModel> Items)>
-    {
-        (L["قيد التنفيذ"].Value, "InProgress", Model.Items.Where(i => i.Type == NotificationEntityType.Task && i.TaskStatus == WorkTaskStatus.InProgress).ToList()),
-        (L["جديدة"].Value, "Pending", Model.Items.Where(i => i.Type == NotificationEntityType.Task && i.TaskStatus != WorkTaskStatus.InProgress).ToList()),
-        (L["تذاكر وزيارات وامتحانات"].Value, "Done", Model.Items.Where(i => i.Type != NotificationEntityType.Task).ToList())
-    };
+    // 2026-10-13: tasks grouped by the user's own «مهامي» columns when given (TasksController.List), else by status.
+    var groups = Model.TaskGroups is { } own
+        ? own.Select(g => (g.Title, Dot: g.Kind.ToString(), g.Items)).ToList()
+        : new List<(string Title, string Dot, List<MyWorkItemViewModel> Items)>
+        {
+            (L["قيد التنفيذ"].Value, "InProgress", Model.Items.Where(i => i.Type == NotificationEntityType.Task && i.TaskStatus == WorkTaskStatus.InProgress).ToList()),
+            (L["جديدة"].Value, "Pending", Model.Items.Where(i => i.Type == NotificationEntityType.Task && i.TaskStatus != WorkTaskStatus.InProgress).ToList())
+        };
+    groups.Add((L["تذاكر وزيارات وامتحانات"].Value, "Done", Model.Items.Where(i => i.Type != NotificationEntityType.Task).ToList()));
 }
 @if (Model.Items.Count == 0)
 {
