@@ -1,0 +1,224 @@
+<title>منصة رقيب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: navy hero band, then a single reading column of module sections with a two-column feature grid; Raqib Espresso brand tokens. */
+:root {
+  --page: #F7F0E4;
+  --surface: #FFFCF6;
+  --line: #E6DCCB;
+  --ink: #2B1D14;
+  --ink-2: #4E3D30;
+  --muted: #6E5A49;
+  --navy: #0D4B66;
+  --navy-2: #082E40;
+  --hero-ink: #F4E6C1;
+  --hero-muted: #BFD0D6;
+  --accent: #F28C28;
+  --accent-ink: #A8530C;
+  --accent-soft: #FDEEDC;
+  --gold: #C9A96A;
+  --font-display: "Amiri", "Times New Roman", serif;
+  --font-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #1A120D; --surface: #241912; --line: #3A2B20;
+    --ink: #F4E6C1; --ink-2: #E2D2B4; --muted: #B8A48A;
+    --navy: #5FA3C2; --navy-2: #0B3347;
+    --accent: #F5A04C; --accent-ink: #F7A85A; --accent-soft: #3A2616; --gold: #D9BC80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #1A120D; --surface: #241912; --line: #3A2B20;
+  --ink: #F4E6C1; --ink-2: #E2D2B4; --muted: #B8A48A;
+  --navy: #5FA3C2; --navy-2: #0B3347;
+  --accent: #F5A04C; --accent-ink: #F7A85A; --accent-soft: #3A2616; --gold: #D9BC80;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.8;
+  direction: rtl;
+}
+.wrap { max-width: 980px; margin: 0 auto; padding-inline: 20px; }
+
+.hero {
+  background: linear-gradient(135deg, #0D4B66, #082E40);
+  color: #F4E6C1;
+  padding-block: 56px 48px;
+}
+.hero .eyebrow {
+  color: #F7A85A; font-weight: 600; font-size: 14px; letter-spacing: .02em;
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 7vw, 64px);
+  line-height: 1.2; margin: 6px 0 12px; text-wrap: balance; color: #F4E6C1;
+}
+.hero p { max-width: 62ch; color: #BFD0D6; font-size: 18px; margin: 0; }
+.flow {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; padding: 0; list-style: none;
+}
+.flow li {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(244,230,193,.08); border: 1px solid rgba(244,230,193,.18);
+  border-radius: 999px; padding: 6px 14px; font-size: 14px; color: #F4E6C1;
+}
+.flow li b { color: #F7A85A; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+main { padding-block: 40px 56px; display: grid; gap: 44px; }
+
+section h2 {
+  font-family: var(--font-display);
+  color: var(--navy);
+  font-size: 30px; line-height: 1.3; margin: 0 0 4px; text-wrap: balance;
+}
+section .lead { color: var(--muted); margin: 0 0 18px; max-width: 65ch; }
+.grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+.item {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 16px 18px; min-width: 0;
+}
+.item h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.item p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+.core .item { border-inline-start: 3px solid var(--accent); }
+
+.roles {
+  overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+table { width: 100%; border-collapse: collapse; min-width: 520px; font-size: 15px; }
+th, td { text-align: start; padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; font-size: 14px; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; color: var(--navy); }
+
+.closing {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 24px; display: grid; gap: 8px;
+}
+.closing h2 { margin: 0; }
+.closing ul { margin: 0; padding-inline-start: 20px; color: var(--ink-2); }
+footer { color: var(--muted); font-size: 14px; padding-block: 0 40px; }
+
+@media (max-width: 640px) {
+  .grid { grid-template-columns: 1fr; }
+  .hero { padding-block: 40px 36px; }
+}
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">منصة إدارة جودة الفروع</div>
+    <h1>رقيب</h1>
+    <p>منصة واحدة لجدولة زيارات الفروع وتدقيقها، ومتابعة كل ملاحظة حتى تُغلق، وإدارة الصيانة وتقييم الموظفين، مع تقارير ولوحات متابعة لكل مستوى إداري.</p>
+    <ul class="flow" aria-label="دورة العمل">
+      <li><b>١</b> جدولة الزيارة</li>
+      <li><b>٢</b> التدقيق في الفرع</li>
+      <li><b>٣</b> تذاكر تلقائية للملاحظات</li>
+      <li><b>٤</b> المعالجة والاعتماد</li>
+      <li><b>٥</b> التقارير والمؤشرات</li>
+    </ul>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="core">
+    <h2>الزيارات والتدقيق</h2>
+    <p class="lead">قلب المنصة: زيارات مجدولة لكل فرع، وتدقيق منظَّم يعطي نتيجة قابلة للمقارنة.</p>
+    <div class="grid">
+      <div class="item"><h3>جدولة الزيارات</h3><p>تحديد المفتش والفرع ونموذج التدقيق والتاريخ، مع زيارات متكررة وعرض تقويم شهري.</p></div>
+      <div class="item"><h3>تدقيق في يوم الزيارة</h3><p>يفتح المفتش زيارته في موعدها ويجيب على أسئلة «نعم / لا» و«العدد» بأوزان محددة، ويرسلها دفعة واحدة.</p></div>
+      <div class="item"><h3>لا تضيع إجابة</h3><p>حفظ تلقائي للإجابات أثناء التدقيق، وتنبيه عند انتهاء الجلسة دون فقدان ما تم إدخاله.</p></div>
+      <div class="item"><h3>الزيارة المجمّعة</h3><p>أكثر من مفتش ونموذج على الفرع نفسه في اليوم نفسه، بنتيجة واحدة موحّدة للزيارة.</p></div>
+      <div class="item"><h3>تقرير تدقيق احترافي</h3><p>تقرير على الشاشة وملف PDF بالعربية يتضمن الدرجة وتفصيل الخصومات وصور الملاحظات.</p></div>
+      <div class="item"><h3>نماذج تدقيق مرنة</h3><p>بنك أسئلة مرقّمة ومصنّفة بأوزان ودرجات خطورة، وقواعد خصم خاصة لأسئلة العدد.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>التذاكر ومتابعة الملاحظات</h2>
+    <p class="lead">كل ملاحظة سلبية تتحول إلى مهمة لها صاحب وموعد، ولا تُغلق إلا بعد اعتمادها.</p>
+    <div class="grid">
+      <div class="item"><h3>تذاكر تلقائية</h3><p>تُنشأ من إجابات التدقيق السلبية، وترتفع خطورتها كلما تكررت المشكلة في الفرع نفسه.</p></div>
+      <div class="item"><h3>توجيه للقسم المختص</h3><p>أنواع تذاكر وأقسام مسؤولة، مع تاريخ استحقاق لكل تذكرة.</p></div>
+      <div class="item"><h3>دورة اعتماد واضحة</h3><p>معالجة ثم اعتماد أو إعادة فتح، مع سجل كامل لكل تغيير في الحالة.</p></div>
+      <div class="item"><h3>مرفقات وإثبات</h3><p>صور عند الإنشاء وصور بعد الحل، وعارض صور مدمج في كل الصفحات.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>إدارة الصيانة</h2>
+    <p class="lead">دورة صيانة كاملة من بلاغ الفرع حتى الدفع، بضوابط اعتماد مالي.</p>
+    <div class="grid">
+      <div class="item"><h3>أوامر العمل</h3><p>مسار من ثماني مراحل: الاستلام، المعاينة، عروض الأسعار، الاعتماد، التنفيذ، صور ما بعد العمل، تأكيد الفرع، الإغلاق.</p></div>
+      <div class="item"><h3>الأصول والموردون</h3><p>سجل للأصول في كل فرع وقائمة موردين ومقارنة عروض الأسعار.</p></div>
+      <div class="item"><h3>الاعتماد المالي والفواتير</h3><p>اعتماد العروض والفواتير من الإدارة المختصة، وحساب الضريبة، وتسجيل السداد.</p></div>
+      <div class="item"><h3>مؤشرات وتقارير</h3><p>الالتزام بمستوى الخدمة، الميزانية الشهرية والتوقع لنهاية الشهر، وتقارير قابلة للتصدير.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>تقييم الموظفين</h2>
+    <p class="lead">اختبارات دورية لقياس معرفة موظفي الفروع ومتابعة تطورهم.</p>
+    <div class="grid">
+      <div class="item"><h3>بنك أسئلة ومنشئ اختبارات</h3><p>إعداد الاختبارات من بنك أسئلة قابل لإعادة الاستخدام.</p></div>
+      <div class="item"><h3>تكليف وتذكير</h3><p>إسناد الاختبارات لموظفين بعينهم، مع تكرار دوري وتذكيرات وتسليم تلقائي عند انتهاء الوقت.</p></div>
+      <div class="item"><h3>تصحيح سريع</h3><p>تصحيح بنقرة لكل بند، والدرجة تُحفظ فورًا.</p></div>
+      <div class="item"><h3>ملخص تنفيذي PDF</h3><p>تقرير من صفحة واحدة لكل نتيجة باسم الشركة وشعارها.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>المهام والمتابعة اليومية</h2>
+    <p class="lead">كل ما ينتظر المستخدم في مكان واحد.</p>
+    <div class="grid">
+      <div class="item"><h3>لوحة مهام</h3><p>أعمدة «معلّقة / قيد التنفيذ / منتهية» بالسحب والإفلات، مع مرفقات وإسناد لشخص أو أكثر.</p></div>
+      <div class="item"><h3>صندوق القرارات</h3><p>كل ما ينتظر اعتمادًا أو إغلاقًا أو سدادًا في قائمة واحدة للمدير.</p></div>
+      <div class="item"><h3>الإشعارات</h3><p>تنبيه فوري داخل المنصة عند كل حدث يخص المستخدم.</p></div>
+      <div class="item"><h3>لوحات متابعة لكل دور</h3><p>صفحة رئيسية مخصصة لكل مستخدم، ومقارنة أداء الفروع ورسوم بيانية.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>لكل دور ما يحتاجه</h2>
+    <p class="lead">صلاحيات حسب المنصب الوظيفي، ويرى كل مستخدم فروعه فقط.</p>
+    <div class="roles">
+      <table>
+        <thead><tr><th>الدور</th><th>ما يقوم به على المنصة</th></tr></thead>
+        <tbody>
+          <tr><td>مدير الجودة</td><td>يجدول الزيارات، يدير نماذج التدقيق، يعتمد التذاكر، ويتابع كل الفروع.</td></tr>
+          <tr><td>مدير العمليات</td><td>يتابع الأداء، يعتمد مصروفات الصيانة، ويدير السداد والميزانية.</td></tr>
+          <tr><td>المفتش</td><td>ينفذ زياراته ويرسل التدقيق من الموقع.</td></tr>
+          <tr><td>مدير الفرع</td><td>يعالج تذاكر فرعه ويؤكد استلام أعمال الصيانة.</td></tr>
+          <tr><td>مدير الصيانة</td><td>يدير أوامر العمل والأصول والموردين وعروض الأسعار.</td></tr>
+          <tr><td>الإدارة العليا</td><td>اطلاع كامل على المؤشرات والتقارير دون تعديل.</td></tr>
+          <tr><td>مدير النظام</td><td>يدير الفروع والموظفين والأقسام والمناصب والصلاحيات.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="closing">
+    <h2>تجربة استخدام</h2>
+    <ul>
+      <li>واجهة عربية بالكامل من اليمين لليسار، مع دعم اللغة الإنجليزية.</li>
+      <li>وضع فاتح وداكن، وتعمل على الجوال والحاسب.</li>
+      <li>هوية الشركة (الاسم والشعار) على التقارير.</li>
+      <li>صلاحيات تُفرض على الخادم، وتسجيل لكل تغيير في التذاكر والاعتمادات.</li>
+    </ul>
+  </section>
+
+</main>
+<footer class="wrap">رقيب · منصة إدارة جودة الفروع</footer>
