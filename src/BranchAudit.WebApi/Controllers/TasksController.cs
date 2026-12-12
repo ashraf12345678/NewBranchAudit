@@ -4,6 +4,7 @@ using BranchAudit.Application.Common.Interfaces;
 using BranchAudit.Domain.Entities;
 using BranchAudit.Domain.Enums;
 using BranchAudit.Infrastructure.Identity;
+using BranchAudit.WebApi.Filters;
 using BranchAudit.WebApi.Localization;
 using BranchAudit.WebApi.Models;
 using BranchAudit.WebApi.Services;
@@ -31,8 +32,10 @@ namespace BranchAudit.WebApi.Controllers;
 ///     uploads = any participant. Refusals are 403 JSON; ids from the client are never trusted.
 ///   - Comments (2026-09-26/27): one shared conversation per batch, live over SignalR (Hubs/TaskCommentsHub).
 /// Every POST has [ValidateAntiForgeryToken] — fetch calls send the token in the RequestVerificationToken header.
+/// 2026-10-21: an unhandled exception in a fetch call → logged + 500 JSON with a reference number (FetchJsonError).
 /// </summary>
 [Authorize]
+[FetchJsonError]
 public class TasksController : Controller
 {
     private readonly IApplicationDbContext _context;
@@ -453,10 +456,13 @@ public class TasksController : Controller
     /// (<c>id</c> null = the task went only to others and lives on «أرسلتها»).</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> QuickCreate([FromBody] QuickCreateRequest request)
+    public async Task<IActionResult> QuickCreate([FromBody] QuickCreateRequest? request)
     {
         var user = await GetCurrentUserAsync();
         if (user is null) return Unauthorized();
+        // 2026-10-21: a body that isn't valid JSON for the request binds to null (no [ApiController] auto-400 here) —
+        // it used to throw a NullReferenceException → «حصل خطأ».
+        if (request is null) return Fail(400, UiText.T("بيانات المهمة وصلت ناقصة أو مش مفهومة. حدّث الصفحة وجرّب تاني."));
 
         var title = request.Title?.Trim();
         if (string.IsNullOrEmpty(title)) return Fail(400, UiText.T("لازم تكتب عنوان المهمة."));

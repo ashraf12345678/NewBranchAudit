@@ -1,0 +1,375 @@
+@model SalesSummaryViewModel
+@using System.Globalization
+@using BranchAudit.Application.Sales
+@using BranchAudit.Domain.Enums
+@* 2026-10-21: «ملخص المبيعات» body — rendered by Index and returned alone by Results (sales-filters.js swaps it; then
+   sales-summary.js redraws the Chart.js charts from #sl-chart-data). APPROVED entries only; every number from
+   ISalesMetricsService.SummaryAsync. «حالة التسوية» intentionally omitted (no settlement data yet). *@
+@{
+    var f = Model.Filter;
+    var d = Model.Data;
+    var inv = CultureInfo.InvariantCulture;
+    var currency = MoneyText.Currency(Model.Money);
+    var indexBase = Url.Action("Index")!;
+    string IndexUrl(SalesFilter x) => indexBase + x.ToQueryString();
+    var allBranches = f.Br.Count == 0 || f.Br.Count == Model.Branches.Count;
+    var compareLabel = f.Range switch
+    {
+        SalesFilter.RangeMonth => L["مقارنة بـ{0}", d.PrevFrom.ToString("MMMM", QmDashboardFormat.DisplayCulture)].Value,
+        SalesFilter.RangeDay => L["مقارنة باليوم اللي قبله"].Value,
+        _ => L["مقارنة بالفترة السابقة"].Value
+    };
+    var ranges = new[]
+    {
+        (SalesFilter.RangeDay, L["اليوم"].Value), (SalesFilter.RangeWeek, L["الأسبوع"].Value), (SalesFilter.RangeMonth, L["الشهر"].Value),
+        (SalesFilter.RangeQuarter, L["ربع سنة"].Value), (SalesFilter.RangeYear, L["سنة"].Value), (SalesFilter.RangeCustom, L["مخصص"].Value)
+    };
+    var noData = d.ApprovedDays == 0;
+    const string sparkGross = "sparkGross", sparkOrders = "sparkOrders";
+    var chartText = new
+    {
+        total = L["الإجمالي"].Value,
+        current = L["الفترة دي"].Value,
+        previous = L["الفترة السابقة"].Value,
+        appsSales = L["مبيعات التطبيقات"].Value,
+        net = L["الصافي"].Value,
+        commissionOf = L["عمولة {0}"].Value
+    };
+    var chartData = new
+    {
+        text = chartText,
+        rtl = !UiLanguage.IsEnglish,
+        days = d.DailyByChannel.Select(x => x.Day.Day.ToString(inv)).ToList(),
+        dayTitles = d.DailyByChannel.Select(x => SalesText.LongDate(x.Day)).ToList(),
+        stack = d.StackLegend.Select((l, i) => new { label = l.Label, tone = l.Tone, data = d.DailyByChannel.Select(x => x.Parts[i].Amount).ToList() }).ToList(),
+        trend = d.GrossSeries.Select(p => p.Value).ToList(),
+        trendPrev = d.PreviousGrossSeries.Select(p => p.Value).ToList(),
+        waterfall = new
+        {
+            apps = d.AppsTotal?.Amount ?? 0m,
+            commissions = d.Apps.Where(a => a.Commission > 0).Select(a => new { label = string.Format(chartText.commissionOf, a.Name), tone = a.Tone, value = a.Commission }).ToList(),
+            net = d.AppsTotal?.Net ?? 0m
+        },
+        payments = d.Payments.Select(p => new { label = p.Label, tone = p.Tone, value = p.Amount }).ToList(),
+        sparkGross = d.GrossSeries.Select(p => p.Value).ToList(),
+        sparkOrders = d.OrdersSeries.Select(p => p.Value).ToList()
+    };
+}
+<div id="sl-body" class="sl-page">
+    <script type="application/json" id="sl-chart-data">@Json.Serialize(chartData)</script>
+
+    <form id="sl-filter" method="get" action="@indexBase" class="contents">
+        <input type="hidden" name="channel" value="@(f.App is null ? f.Channel : null)" />
+        <input type="hidden" name="app" value="@f.App" />
+        <input type="hidden" name="date" value="@f.Date" />
+
+        <div class="sl-head">
+            <div>
+                <h1 class="sl-title">@L["ملخص المبيعات"]</h1>
+                <p class="sl-subtitle">
+                    @(allBranches ? L["كل الفروع"].Value : string.Join(" · ", d.Branches.Select(b => b.Name))) — @SalesText.Period(d.From, d.To)
+                </p>
+            </div>
+            <a href="@(Url.Action("Export") + f.ToQueryString())" class="sl-btn sl-btn-sm"><i data-lucide="download" class="w-4 h-4"></i> @L["تصدير"]</a>
+        </div>
+
+        <div class="sl-filters items-center">
+            <div class="sl-seg" role="radiogroup" aria-label="@L["الفترة"]">
+                @foreach (var (key, label) in ranges)
+                {
+                    <label class="@(f.Range == key ? "on" : null)">
+                        <input type="radio" name="range" value="@key" checked="@(f.Range == key)" class="sr-only" /> @label
+                    </label>
+                }
+            </div>
+
+            <details class="sl-multi" data-sl-multi>
+                <summary class="sl-field sl-select"><span class="unit">@L["الفروع:"]</span>
+                    <span class="sl-multi-value">@(allBranches ? L["كل الفروع ({0})", Model.Branches.Count].Value : L["{0} فروع", f.Br.Count].Value)</span>
+                    <i data-lucide="chevron-down" class="w-4 h-4 me-2 sl-faint"></i>
+                </summary>
+                <div class="sl-multi-panel">
+                    @foreach (var b in Model.Branches)
+                    {
+                        <label><input type="checkbox" name="br" value="@b.Id" checked="@(f.Br.Contains(b.Id))" /> @b.Name @if (b.Code is not null) { <span class="sl-faint" dir="ltr">@b.Code</span> }</label>
+                    }
+                    <p class="text-[11px] sl-muted mt-1">@L["مفيش اختيار = كل الفروع"]</p>
+                </div>
+            </details>
+
+            <label class="sl-field sl-select"><span class="unit">@L["الشيفت:"]</span>
+                <select name="shift">
+                    <option value="">@L["الكل"]</option>
+                    @foreach (var s in SalesText.Shifts)
+                    {
+                        <option value="@SalesText.ShiftKey(s)" selected="@(f.ShiftValue == s)">@SalesText.Shift(s)</option>
+                    }
+                </select>
+            </label>
+            <label class="sl-field sl-select"><span class="unit">@L["طريقة الدفع:"]</span>
+                <select name="pay">
+                    <option value="">@L["الكل"]</option>
+                    @foreach (var m in SalesText.PaymentMethods)
+                    {
+                        <option value="@SalesText.PaymentKey(m)" selected="@(f.PayValue == m)">@SalesText.Payment(m)</option>
+                    }
+                </select>
+            </label>
+
+            @if (f.Range == SalesFilter.RangeCustom)
+            {
+                <label class="sl-field sl-date"><span class="unit">@L["من"]</span><input type="date" name="from" value="@f.From" max="@AppClock.Today.ToString("yyyy-MM-dd", inv)" /></label>
+                <label class="sl-field sl-date"><span class="unit">@L["إلى"]</span><input type="date" name="to" value="@f.To" max="@AppClock.Today.ToString("yyyy-MM-dd", inv)" /></label>
+            }
+            else
+            {
+                <span class="hidden" data-sl-custom>
+                    <label class="sl-field sl-date"><span class="unit">@L["من"]</span><input type="date" name="from" max="@AppClock.Today.ToString("yyyy-MM-dd", inv)" /></label>
+                    <label class="sl-field sl-date"><span class="unit">@L["إلى"]</span><input type="date" name="to" max="@AppClock.Today.ToString("yyyy-MM-dd", inv)" /></label>
+                </span>
+                <div class="flex items-center gap-1">
+                    <a href="@IndexUrl(f.With(x => x.Date = f.Step(-1).ToString("yyyy-MM-dd", inv)))" data-sl-nav class="sl-btn sl-btn-sm" aria-label="@L["الفترة السابقة"]"><i data-lucide="chevron-right" class="flip-ltr w-4 h-4"></i></a>
+                    <span class="sl-btn sl-btn-sm !cursor-default"><i data-lucide="calendar" class="w-4 h-4"></i> <span dir="ltr">@SalesText.Date(d.From) – @SalesText.Date(d.To)</span></span>
+                    @if (d.To < AppClock.Today)
+                    {
+                        <a href="@IndexUrl(f.With(x => x.Date = f.Step(1).ToString("yyyy-MM-dd", inv)))" data-sl-nav class="sl-btn sl-btn-sm" aria-label="@L["الفترة التالية"]"><i data-lucide="chevron-left" class="flip-ltr w-4 h-4"></i></a>
+                    }
+                </div>
+            }
+        </div>
+    </form>
+
+    <partial name="_SalesTabs" model="new SalesTabsPartial { Filter = f, Tabs = d.ChannelTabs, Chips = d.AppChips, IndexBase = indexBase }" />
+
+    <partial name="_SalesKpis" model="new SalesKpisPartial { Current = d.Current, Previous = d.Previous, Money = Model.Money, CompareLabel = compareLabel, GrossSpark = sparkGross, OrdersSpark = sparkOrders, Crossed = f.IsCrossed }" />
+
+    @if (noData)
+    {
+        <div class="sl-note"><i data-lucide="info" class="w-4 h-4"></i><p>@L["مفيش أيام معتمدة في الفترة دي بالفلاتر دي — الأرقام هتظهر أول ما الفروع تعتمد مبيعاتها."]</p></div>
+    }
+
+    @* 1 — daily by channel (stacked) *@
+    <section class="sl-card">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="sl-card-title">@L["المبيعات اليومية حسب القناة"]</h2>
+                <p class="sl-card-sub">@L["كل عمود = يوم (من اليمين لليسار) · مرّر على أي يوم لتفاصيله"]</p>
+            </div>
+            <ul class="sl-legend">
+                @foreach (var l in d.StackLegend)
+                {
+                    <li><span class="sl-dot" style="--tone: var(@l.Tone)"></span> @l.Label</li>
+                }
+            </ul>
+        </div>
+        <div class="sl-chart sl-chart-lg"><canvas id="sl-stack" role="img" aria-label="@L["المبيعات اليومية حسب القناة"]"></canvas></div>
+        @if (f.HasCashierGroup || f.HasPaymentGroup)
+        {
+            <p class="sl-filter-note">@L["الرسم ده مش متقسّم حسب الشيفت أو طريقة الدفع — بيعرض القنوات كاملة."]</p>
+        }
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-2">
+        @* 2 — trend vs previous period *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["اتجاه المبيعات مقابل الفترة السابقة"]</h2>
+            <p class="sl-card-sub">@L["الخط المتقطع = نفس اليوم في الفترة السابقة · الدائرة = أعلى يوم"]</p>
+            <div class="sl-chart"><canvas id="sl-trend" role="img" aria-label="@L["اتجاه المبيعات مقابل الفترة السابقة"]"></canvas></div>
+        </section>
+
+        @* 3 — waterfall apps sales → commissions → net *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["من مبيعات التطبيقات لحد اللي يدخل حسابك"]</h2>
+            <p class="sl-card-sub">@L["مبيعات التطبيقات − عمولة كل تطبيق = الصافي"]</p>
+            @if ((d.AppsTotal?.Amount ?? 0) == 0)
+            {
+                <div class="sl-empty">@L["مفيش مبيعات تطبيقات في الفترة دي."]</div>
+            }
+            else
+            {
+                <div class="sl-chart"><canvas id="sl-waterfall" role="img" aria-label="@L["من مبيعات التطبيقات لحد اللي يدخل حسابك"]"></canvas></div>
+            }
+        </section>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-3">
+        @* 4 — branch composition *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["الفروع — تركيبة المبيعات"]</h2>
+            <p class="sl-card-sub">@L["طول الشريط = حجم الفرع، وألوانه = القنوات"]</p>
+            @{ var maxBranch = d.BranchBars.Count == 0 ? 0m : d.BranchBars.Max(b => b.Total); }
+            @if (maxBranch == 0)
+            {
+                <div class="sl-empty">@L["مفيش مبيعات"]</div>
+            }
+            else
+            {
+                <ul class="sl-legend mt-3">
+                    @foreach (var c in SalesText.Channels)
+                    {
+                        <li><span class="sl-dot" style="--tone: var(@SalesText.ChannelTone(c))"></span> @SalesText.Channel(c)</li>
+                    }
+                </ul>
+                <ul class="sl-branchbars">
+                    @foreach (var b in d.BranchBars)
+                    {
+                        <li>
+                            <div class="flex justify-between gap-2 text-sm"><span class="font-bold">@b.Name</span><span class="font-bold" dir="ltr">@SalesText.Amount(b.Total)</span></div>
+                            <div class="sl-stackbar" style="width: @SalesText.Width(b.Total, maxBranch)">
+                                @foreach (var p in b.Parts.Where(p => p.Amount > 0))
+                                {
+                                    <span style="--tone: var(@p.Tone); flex-grow: @p.Amount.ToString("0.##", inv)" title="@p.Label · @SalesText.Amount(p.Amount)"></span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        @* 5 — payment donut *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["حسب طريقة الدفع"]</h2>
+            <p class="sl-card-sub">@L["«عبر التطبيق» = مبيعات التطبيقات كلها"]</p>
+            @if (d.PaymentsTotal == 0)
+            {
+                <div class="sl-empty">@L["مفيش مبيعات"]</div>
+            }
+            else
+            {
+                <div class="sl-donut-wrap">
+                    <div class="sl-donut">
+                        <canvas id="sl-donut" role="img" aria-label="@L["حسب طريقة الدفع"]"></canvas>
+                        <div class="sl-donut-center"><span>@L["الإجمالي"]</span><strong dir="ltr">@SalesText.Amount(d.PaymentsTotal)</strong></div>
+                    </div>
+                    <ul class="sl-donut-legend">
+                        @foreach (var p in d.Payments)
+                        {
+                            <li><span class="flex items-center gap-2"><span class="sl-dot" style="--tone: var(@p.Tone)"></span> @p.Label</span><strong dir="ltr">@SalesText.Share(p.SharePercent)</strong></li>
+                        }
+                    </ul>
+                </div>
+            }
+            @if (f.HasCashierGroup || f.HasChannelGroup)
+            {
+                <p class="sl-filter-note">@L["مش متقسّم حسب القناة أو الشيفت — بيعرض طرق الدفع كاملة."]</p>
+            }
+        </section>
+
+        @* 6 — average by weekday *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["متوسط المبيعات حسب اليوم"]</h2>
+            @{ var top = d.Weekdays.FirstOrDefault(w => w.IsTop); var maxDay = d.Weekdays.Count == 0 ? 0m : d.Weekdays.Max(w => w.Average); }
+            <p class="sl-card-sub">@(top is null ? L["مفيش بيانات"].Value : L["أقوى يوم: {0}", top.Label].Value)</p>
+            <ul class="sl-hbars mt-3">
+                @foreach (var w in d.Weekdays)
+                {
+                    <li class="@(w.IsTop ? "is-top" : null)">
+                        <span>@w.Label</span>
+                        <span class="sl-track"><span class="sl-fill" style="--tone: var(@(w.IsTop ? "--rgb-accent-600" : "--rgb-navy-chart")); width: @SalesText.Width(w.Average, maxDay)"></span></span>
+                        <strong dir="ltr">@SalesText.Int((int)w.Average)</strong>
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        @* 7 — top 5 cashiers *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["أعلى 5 كاشير"]</h2>
+            <p class="sl-card-sub">@L["بإجمالي المبيعات · البرتقالي = الأعلى · الأحمر = إلغاء {0}% فأكثر", SalesRules.HighCancelRatePercent.ToString("0", inv)]</p>
+            @if (d.TopCashiers.Count == 0)
+            {
+                <div class="sl-empty">@L["مفيش سطور كاشير في الفترة دي."]</div>
+            }
+            else
+            {
+                var maxCashier = d.TopCashiers.Max(c => c.Sales);
+                <ul class="sl-top">
+                    @for (var i = 0; i < d.TopCashiers.Count; i++)
+                    {
+                        var c = d.TopCashiers[i];
+                        <li>
+                            <span class="sl-avatar">@SalesText.Initials(c.Name)</span>
+                            <span class="min-w-0"><span class="block font-bold truncate">@c.Name</span><span class="block text-[11px] sl-muted truncate">@c.BranchName</span></span>
+                            <span class="sl-track"><span class="sl-fill" style="--tone: var(@(i == 0 ? "--rgb-accent-600" : "--rgb-navy-chart")); width: @SalesText.Width(c.Sales, maxCashier)"></span></span>
+                            <strong dir="ltr">@SalesText.Int((int)Math.Round(c.Sales))</strong>
+                            <span class="sl-pill @(SalesRules.IsHighCancelRate(c.VoidRatePercent) ? "sl-tone-danger" : "sl-tone-muted")">@L["إلغاء"] <span dir="ltr">@SalesText.Share(c.VoidRatePercent)</span></span>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (f.HasChannelGroup || f.HasPaymentGroup)
+            {
+                <p class="sl-filter-note">@L["الكاشير مش متقسّم حسب القناة أو طريقة الدفع — بيعرض مبيعاته كاملة."]</p>
+            }
+        </section>
+
+        @* 8 — weekday × shift heatmap *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["خريطة حرارة: اليوم × الشيفت"]</h2>
+            <p class="sl-card-sub">@L["متوسط المبيعات — كل ما اللون أغمق كل ما المبيعات أعلى"]</p>
+            <div class="overflow-x-auto">
+                <table class="sl-heat">
+                    <thead><tr><th></th>@foreach (var s in SalesText.Shifts) { <th>@SalesText.Shift(s)</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var w in d.Weekdays)
+                        {
+                            <tr>
+                                <th>@w.Label</th>
+                                @foreach (var s in SalesText.Shifts)
+                                {
+                                    var cell = d.Heat.FirstOrDefault(h => h.Day == w.Day && h.Shift == s);
+                                    <td><span class="sl-heat-cell l@(cell?.Level ?? 0)" dir="ltr">@(cell is null || cell.Average == 0 ? "—" : SalesText.Int((int)cell.Average))</span></td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="grid gap-5 lg:grid-cols-2">
+        @* 9 — per-app net vs commission *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["مبيعات التطبيقات: الصافي والعمولة"]</h2>
+            <p class="sl-card-sub">@L["الملوّن = الصافي · المنقّط البرتقالي = العمولة"]</p>
+            @{ var maxApp = d.Apps.Count == 0 ? 0m : d.Apps.Max(a => a.Amount); }
+            @if (maxApp == 0)
+            {
+                <div class="sl-empty">@L["مفيش مبيعات تطبيقات في الفترة دي."]</div>
+            }
+            else
+            {
+                <div class="sl-cols">
+                    @foreach (var a in d.Apps.OrderByDescending(a => a.Amount))
+                    {
+                        <div class="sl-col">
+                            <strong dir="ltr">@SalesText.Int((int)Math.Round(a.Amount))</strong>
+                            <div class="sl-col-bar" style="height: @SalesText.Width(a.Amount, maxApp)">
+                                <span class="sl-col-commission" style="flex-grow: @a.Commission.ToString("0.##", inv)"></span>
+                                <span class="sl-col-net" style="--tone: var(@a.Tone); flex-grow: @a.Net.ToString("0.##", inv)"><span dir="ltr">@SalesText.Int((int)Math.Round(a.Net))</span></span>
+                            </div>
+                            <span class="font-bold text-sm">@a.Name</span>
+                            <span class="text-[11px] sl-muted">@L["عمولة {0}", a.Rate is decimal r ? SalesText.Rate(r) : "—"]</span>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        @* 10 — per-app cancel rate: needs data (app lines carry no voids yet) *@
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["نسبة الإلغاء بالتطبيق"]</h2>
+            <p class="sl-card-sub">@L["مقارنة بمتوسط التطبيقات كلها"]</p>
+            <div class="sl-needs-data">
+                <i data-lucide="database" class="w-5 h-5"></i>
+                <p>@L["محتاج بيانات: الإلغاءات بتتسجل لليوم وللكاشير بس، مش لكل تطبيق. أول ما نضيف «ملغي» لسطر التطبيق في التسجيل، الرسم ده هيشتغل."]</p>
+            </div>
+        </section>
+    </div>
+
+    <p class="text-xs sl-muted flex items-center gap-1.5"><i data-lucide="info" class="w-3.5 h-3.5"></i> @L["الملخص بيحسب الأيام المعتمدة بس ({0} يوم في الفترة دي).", d.ApprovedDays]</p>
+</div>

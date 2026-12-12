@@ -1,0 +1,175 @@
+@model MenuIndexViewModel
+@{
+    ViewData["Title"] = L["المنيو"].Value;
+    var currency = MoneyText.Currency(Model.Settings.Money);
+    var o = Model.Settings.Options;
+    object Route(int? cat) => new { q = Model.Q, categoryId = cat, status = Model.Status == "active" ? null : Model.Status, branchId = Model.BranchId };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["المنيو"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["المنيو"]</h1>
+            <p class="inv-subtitle">
+                @L["كل منتجات الشركة · الأسعار والوصفات في مكان واحد"]
+                @if (Model.BranchName is not null) { <span> · @L["أسعار وإتاحة {0}", Model.BranchName]</span> }
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @if (Model.CanSeeCosts)
+            {
+                <a class="inv-btn" asp-controller="MenuReports" asp-action="CostsExcel"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>@L["تصدير"]</a>
+            }
+            @if (Model.CanManage)
+            {
+                <a class="inv-btn inv-btn-primary" asp-controller="Products" asp-action="Create"><i data-lucide="plus" class="w-4 h-4"></i>@L["منتج جديد"]</a>
+            }
+        </div>
+    </div>
+
+    <section class="inv-kpis">
+        <div class="inv-kpi">
+            <div class="label">@L["عدد المنتجات"]</div>
+            <div class="value">@Model.Kpis.Products</div>
+            <div class="hint">@L["في {0} تصنيفات", Model.Kpis.Categories]</div>
+        </div>
+        @if (Model.CanSeeCosts)
+        {
+            <div class="inv-kpi">
+                <div class="label">@L["متوسط التكلفة من السعر"]</div>
+                <div class="value">@MenuText.Percent(Model.Kpis.AverageCostPercent)</div>
+                <div class="hint">@L["الهدف أقل من {0}%", o.TargetCostPercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)]</div>
+            </div>
+            <div class="inv-kpi @(Model.Kpis.WithoutRecipe + Model.Kpis.Incomplete > 0 ? "is-warn" : "")">
+                <div class="label">@L["منتجات بدون وصفة"]</div>
+                <div class="value">@Model.Kpis.WithoutRecipe</div>
+                <div class="hint">@(Model.Kpis.Incomplete > 0 ? L["و {0} تكلفتها غير مكتملة", Model.Kpis.Incomplete] : L["لا يمكن حساب تكلفتها"])</div>
+            </div>
+            <a class="inv-kpi @(Model.Kpis.HighCost > 0 ? "is-alert" : "")" asp-controller="MenuReports" asp-action="Costs">
+                <div class="label">@L["تكلفة مرتفعة (فوق {0}%)", o.HighCostPercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)]</div>
+                <div class="value">@Model.Kpis.HighCost</div>
+                <div class="hint">@(Model.Kpis.HighCost > 0 ? string.Join("، ", Model.Kpis.HighCostNames) + " — " + L["راجع السعر أو الوصفة"].Value : L["مفيش"].Value)</div>
+            </a>
+        }
+    </section>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inv-chips">
+            <a class="inv-chip @(Model.CategoryId is null ? "is-on" : "")" asp-action="Index" asp-all-route-data="@ToDict(Route(null))">@L["الكل"] <span class="count">@Model.AllCount</span></a>
+            @foreach (var c in Model.Chips)
+            {
+                <a class="inv-chip @(Model.CategoryId == c.Id ? "is-on" : "")" asp-action="Index" asp-all-route-data="@ToDict(Route(c.Id))">@c.Name <span class="count">@c.Count</span></a>
+            }
+        </div>
+        <form method="get" asp-action="Index" class="flex flex-wrap items-center gap-2">
+            @if (Model.CategoryId is int cid) { <input type="hidden" name="categoryId" value="@cid" /> }
+            @if (Model.Branches.Count > 1 || (Model.Branches.Count == 1 && Model.BranchId is null))
+            {
+                <select name="branchId" class="inv-select" onchange="this.form.submit()" aria-label="@L["الفرع"]">
+                    <option value="">@L["أسعار الشركة"]</option>
+                    @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Label</option> }
+                </select>
+            }
+            else if (Model.BranchId is int bid) { <input type="hidden" name="branchId" value="@bid" /> }
+            <select name="status" class="inv-select" onchange="this.form.submit()" aria-label="@L["الحالة"]">
+                <option value="active" selected="@(Model.Status == "active")">@L["في المنيو"]</option>
+                <option value="inactive" selected="@(Model.Status == "inactive")">@L["موقوفة"]</option>
+                <option value="all" selected="@(Model.Status == "all")">@L["الكل"]</option>
+            </select>
+            <div class="inv-search relative">
+                <i data-lucide="search" class="w-4 h-4 absolute top-1/2 -translate-y-1/2 start-3 text-[rgb(var(--rgb-text-muted))]"></i>
+                <input type="search" name="q" value="@Model.Q" class="inv-input" placeholder="@L["ابحث في المنيو..."]" />
+            </div>
+        </form>
+    </div>
+
+    @if (Model.Cards.Count == 0)
+    {
+        <div class="inv-card inv-empty">@L["مفيش منتجات بالفلتر ده."]</div>
+    }
+    else
+    {
+        <div class="mn-grid">
+            @foreach (var card in Model.Cards)
+            {
+                var p = card.Product;
+                var basePrice = card.Sizes.FirstOrDefault(s => s.IsBase) ?? card.Sizes.FirstOrDefault();
+                <div class="mn-card @(card.Available ? "" : "is-off")" data-product="@p.Id">
+                    <div class="mn-thumb">
+                        @if (p.HasImage)
+                        {
+                            <img src="@Url.Action("ProductImage", "Menu", new { id = p.Id })" alt="@p.Name" loading="lazy" data-lightbox="menu" data-caption="@p.Name" />
+                        }
+                        else
+                        {
+                            <i data-lucide="coffee" aria-hidden="true"></i>
+                        }
+                        @if (!p.IsOnMenu) { <span class="inv-pill inv-tone-muted mn-off-tag">@L["موقوف"]</span> }
+                        else if (!card.Available) { <span class="inv-pill inv-tone-muted mn-off-tag">@L["مخفي في الفرع"]</span> }
+                    </div>
+                    <div class="mn-card-top">
+                        <div class="min-w-0">
+                            @if (Model.CanManage)
+                            {
+                                <a class="mn-card-name hover:underline" asp-controller="Products" asp-action="Edit" asp-route-id="@p.Id">@p.Name</a>
+                            }
+                            else
+                            {
+                                <div class="mn-card-name">@p.Name</div>
+                            }
+                            <div class="mn-card-cat">@p.CategoryName</div>
+                        </div>
+                        @if (basePrice is not null)
+                        {
+                            <div class="mn-card-price">@MenuText.Amount(basePrice.Price) <small>@currency</small></div>
+                        }
+                    </div>
+                    @if (card.Sizes.Count > 1)
+                    {
+                        <div class="mn-card-sizes">
+                            @for (var i = 0; i < card.Sizes.Count; i++)
+                            {
+                                var s = card.Sizes[i];
+                                if (i > 0) { <span> · </span> }
+                                <span class="@(s.CustomPrice ? "is-custom" : "")">@s.Name @MenuText.Amount(s.Price)</span>
+                            }
+                        </div>
+                    }
+                    @if (Model.CanSeeCosts)
+                    {
+                        <div class="mn-card-foot">
+                            @if (!p.HasRecipe)
+                            {
+                                <span class="inv-pill inv-tone-warning">@L["بدون وصفة"]</span>
+                                @if (Model.CanManage) { <a class="mn-add-recipe" asp-controller="Products" asp-action="Edit" asp-route-id="@p.Id">+ @L["أضف وصفة"]</a> }
+                            }
+                            else if (!p.IsComplete)
+                            {
+                                <span class="inv-pill inv-tone-warning">@L["تكلفة غير مكتملة"]</span>
+                                <span title="@string.Join("، ", p.MissingItems)">@L["{0} مكوّن من غير تكلفة", p.MissingItems.Count]</span>
+                            }
+                            else
+                            {
+                                <span class="inv-pill inv-tone-@(card.CostTone switch { "good" => "success", "warn" => "warning", "bad" => "danger", _ => "muted" })">@L["تكلفة {0}", MenuText.Percent(p.Base?.CostPercent)]</span>
+                                <span>@L["الوصفة مكتملة"]</span>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@functions {
+    private static Dictionary<string, string> ToDict(object o) =>
+        o.GetType().GetProperties().Where(p => p.GetValue(o) is not null)
+            .ToDictionary(p => p.Name, p => Convert.ToString(p.GetValue(o), System.Globalization.CultureInfo.InvariantCulture)!);
+}

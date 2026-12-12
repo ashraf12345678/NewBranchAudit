@@ -1,0 +1,146 @@
+@model PosCloseViewModel
+@using System.Globalization
+@{
+    Layout = "_PosLayout";
+    ViewData["Title"] = L["إقفال الشيفت"].Value;
+    // 2026-12-01: «إقفال الشيفت» (docs/design/pos/pos-5-shift-close.png). Every number is DERIVED from the shift's POS orders
+    // (Services/Pos/PosShiftTotals) and locked («من نقطة البيع»); the cashier types only the counted cash (+ a note). The
+    // difference shown live is counted − expected (display only; the server stores it). Close is refused while a held order
+    // exists. After the close the branch manager approves the day on «المبيعات اليومية» (the Sales module, unchanged).
+    var inv = CultureInfo.InvariantCulture;
+    var cur = MoneyText.Currency(Model.Money);
+    var stats = ViewData["PosStats"] as BranchAudit.WebApi.Services.Pos.PosShiftStats;
+    var top = new PosTopBarModel(Model.BranchId, "", Array.Empty<OptionItem>(), Model.CashierName,
+        L["{0} · إقفال", Model.ShiftName].Value, stats?.Sales ?? Model.Gross, stats?.Orders ?? Model.Orders, cur, true, Model.IsReturned);
+    string A(decimal v) => BranchAudit.WebApi.Services.Pos.PosText.Signed(v);
+}
+<partial name="_PosTopBar" model="top" />
+
+<main class="pos-page">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h1 class="pos-h1">@L["إقفال الشيفت"]</h1>
+            <p style="color: rgb(var(--rgb-text-muted))">@Model.ShiftName · <span dir="ltr">@Model.BusinessDate.ToString("dd-MM-yyyy", inv)</span> · @Model.CashierName</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @if (Model.OpenOrders > 0)
+            {
+                <span class="pos-pill is-warn">@L["{0} طلب معلّق", Model.OpenOrders]</span>
+            }
+            else
+            {
+                <span class="pos-pill is-ok">@L["لا طلبات معلّقة"]</span>
+            }
+            @if (Model.VoidedOrders > 0) { <span class="pos-pill is-muted">@L["طلبات ملغية: {0}", Model.VoidedOrders]</span> }
+            @if (Model.RefundOrders > 0) { <span class="pos-pill is-danger">@L["مرتجعات: {0}", Model.RefundOrders]</span> }
+        </div>
+    </div>
+
+    @if (Model.IsReturned)
+    {
+        <div class="pos-hint" role="status">
+            <i data-lucide="undo-2" class="w-4 h-4 shrink-0"></i>
+            <span>@L["مدير الفرع رجّع الشيفت ده"] @if (Model.ReturnedByName is not null) { <text>(@Model.ReturnedByName)</text> }: «@Model.ReturnNote». @L["راجعه وقفّله تاني — مفيش بيع جديد عليه."]</span>
+        </div>
+    }
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <div class="pos-error" role="alert">@foreach (var e in Model.ErrorMessages) { <div>@e</div> }</div>
+    }
+
+    <div class="pos-kpis">
+        <div class="pos-kpi"><div class="k">@L["إجمالي المبيعات (شامل الضريبة)"]</div><div class="v" dir="ltr">@A(Model.Gross)</div><div class="s">@L["{0} طلب", Model.Orders]</div></div>
+        <div class="pos-kpi"><div class="k">@L["الضريبة المحصّلة"]</div><div class="v" dir="ltr">@A(Model.Tax)</div><div class="s" dir="ltr">@Model.Money.VatRatePercent.ToString("0.##", inv)%</div></div>
+        <div class="pos-kpi"><div class="k">@L["متوسط الطلب"]</div><div class="v" dir="ltr">@A(Model.AverageOrder)</div><div class="s">@cur</div></div>
+        <div class="pos-kpi"><div class="k">@L["النقد المتوقع في الدرج"]</div><div class="v" dir="ltr">@A(Model.ExpectedCash)</div><div class="s">@L["من مبيعات النقد"]</div></div>
+    </div>
+
+    <div class="pos-close">
+        <div class="flex flex-col gap-4">
+            <section class="pos-card-box">
+                <h2>@L["المبيعات حسب القناة"]</h2>
+                <table class="pos-table">
+                    <thead><tr><th>@L["القناة"]</th><th class="num">@L["الطلبات"]</th><th class="num">@L["المبلغ ({0})", cur]</th><th>@L["المصدر"]</th></tr></thead>
+                    <tbody>
+                        @if (Model.Channels.Count == 0) { <tr class="is-muted"><td colspan="4">@L["مفيش مبيعات على الشيفت لسه."]</td></tr> }
+                        @foreach (var r in Model.Channels)
+                        {
+                            <tr><td>@r.Label</td><td class="num">@r.Orders</td><td class="num" dir="ltr">@A(r.Amount)</td><td><span class="pos-pill"><i data-lucide="lock" class="w-3 h-3"></i> @L["من نقطة البيع"]</span></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+            <section class="pos-card-box">
+                <h2>@L["المبيعات حسب طريقة الدفع"]</h2>
+                <table class="pos-table">
+                    <thead><tr><th>@L["الطريقة"]</th><th class="num">@L["الطلبات"]</th><th class="num">@L["المبلغ ({0})", cur]</th><th>@L["المصدر"]</th></tr></thead>
+                    <tbody>
+                        @if (Model.Payments.Count == 0) { <tr class="is-muted"><td colspan="4">—</td></tr> }
+                        @foreach (var r in Model.Payments)
+                        {
+                            <tr><td>@r.Label</td><td class="num">@r.Orders</td><td class="num" dir="ltr">@A(r.Amount)</td><td><span class="pos-pill"><i data-lucide="lock" class="w-3 h-3"></i> @L["من نقطة البيع"]</span></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <form method="post" asp-action="Close" class="flex flex-col gap-4" data-pos-close-form>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="branchId" value="@Model.BranchId" />
+            <section class="pos-card-box">
+                <h2>@L["عدّ النقد في الدرج"]</h2>
+                <div class="pad">
+                    <div class="pos-field">
+                        <label for="pos-counted">@L["النقد الفعلي بعد العدّ"]</label>
+                        <input id="pos-counted" name="countedCash" class="pos-input" type="number" step="0.01" min="0" inputmode="decimal" dir="ltr" required
+                               style="font-size: 1.8rem; font-weight: 700; min-height: 4rem;" value="@(Model.CountedCash?.ToString("0.00", inv))"
+                               data-expected="@Model.ExpectedCash.ToString("0.00", inv)" data-pos-counted />
+                    </div>
+                    <div class="pos-diff" data-pos-diff>
+                        <span>@L["الفرق"]</span>
+                        <span dir="ltr" data-pos-diff-value>—</span>
+                    </div>
+                    <div class="pos-field">
+                        <label for="pos-note">@L["ملاحظة (اختياري)"]</label>
+                        <input id="pos-note" name="note" class="pos-input" maxlength="500" value="@Model.Note" />
+                    </div>
+                </div>
+            </section>
+            <div class="pos-hint">
+                <i data-lucide="triangle-alert" class="w-4 h-4 shrink-0"></i>
+                <span>@L["الأرقام اللي بالقفل جاية من طلباتك في نقطة البيع ولا تتعدّل. بعد الإقفال يعتمد مدير الفرع اليوم من «المبيعات اليومية»."]</span>
+            </div>
+            <button type="submit" class="pos-btn is-primary" disabled="@(Model.OpenOrders > 0)"><i data-lucide="lock" class="w-5 h-5"></i> @L["إقفال الشيفت"]</button>
+            @if (Model.OpenOrders > 0)
+            {
+                <p class="text-sm" style="color: rgb(var(--rgb-warning-text))">@L["ادفع أو شيل الطلبات المعلّقة الأول."]</p>
+            }
+            <a class="pos-btn" asp-action="Index" asp-route-branchId="@Model.BranchId">@L["رجوع لنقطة البيع"]</a>
+        </form>
+    </div>
+</main>
+
+@section Scripts {
+    <script>
+        // display only: counted − expected (the server computes and stores the real difference)
+        (function () {
+            var input = document.querySelector('[data-pos-counted]');
+            var box = document.querySelector('[data-pos-diff]');
+            var out = document.querySelector('[data-pos-diff-value]');
+            var cur = @Json.Serialize(cur);
+            var shortT = @Json.Serialize(L["عجز"].Value), overT = @Json.Serialize(L["زيادة"].Value), evenT = @Json.Serialize(L["مظبوط"].Value);
+            function paint() {
+                box.classList.remove('is-short', 'is-over');
+                if (input.value === '') { out.textContent = '—'; return; }
+                var d = Math.round(parseFloat(input.value) * 100) - Math.round(parseFloat(input.dataset.expected) * 100);
+                var abs = (Math.abs(d) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+                if (d < 0) { box.classList.add('is-short'); out.textContent = '−' + abs + ' ' + cur + ' (' + shortT + ')'; }
+                else if (d > 0) { box.classList.add('is-over'); out.textContent = '+' + abs + ' ' + cur + ' (' + overT + ')'; }
+                else out.textContent = '0.00 (' + evenT + ')';
+            }
+            input.addEventListener('input', paint);
+            paint();
+        })();
+    </script>
+}

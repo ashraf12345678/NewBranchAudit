@@ -1,0 +1,33 @@
+@model BranchAudit.WebApi.ViewComponents.BranchInventoryTodayModel
+@using BranchAudit.Domain.Enums
+@*
+    2026-11-28: «جرد اليوم» — small card in the Branch Manager home's side column (BranchInventoryTodayViewComponent).
+    Uses the existing .bh-card classes and status tokens (inventory.css is not loaded on BranchHome).
+*@
+@{
+    var closed = Model.Status == BranchInventoryDayStatus.Closed;
+    var tone = closed ? "success" : "warning";
+}
+<section class="bh-card" aria-labelledby="bh-inv-title">
+    <div class="bh-card-head">
+        <h2 id="bh-inv-title" class="bh-card-title"><i data-lucide="clipboard-check" class="w-4 h-4 text-[rgb(var(--rgb-accent-text))]"></i> @L["جرد اليوم"]</h2>
+        <a asp-controller="BranchInventory" asp-action="Index" asp-route-branchId="@Model.BranchId" class="bh-link">@L["افتح ←"]</a>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-[12px]">
+        <span class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold bg-[rgb(var(--rgb-@(tone)-bg))] text-[rgb(var(--rgb-@(tone)-text))] border-[rgb(var(--rgb-@(tone)-border))]">
+            <i data-lucide="@(closed ? "lock" : "clock")" class="w-3 h-3"></i>
+            @(Model.Status is null ? L["لسه ماتبدأش"] : closed ? L["متقفل"] : L["مفتوح"])
+        </span>
+        @if (Model.OpenPastDays > 0)
+        {
+            <span class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold bg-[rgb(var(--rgb-danger-bg))] text-[rgb(var(--rgb-danger-text))] border-[rgb(var(--rgb-danger-border))]">
+                @L["{0} يوم مفتوح", Model.OpenPastDays]
+            </span>
+        }
+    </div>
+    <div class="mt-2 flex items-center justify-between gap-3">
+        <span class="text-[11px] text-[rgb(var(--rgb-text-muted))]">@L["أصناف تحت الحد"]</span>
+        <a asp-controller="StockRequests" asp-action="Create" asp-route-branchId="@Model.BranchId"
+           class="text-lg font-black @(Model.BelowMin > 0 ? "text-[rgb(var(--rgb-danger-text))]" : "text-[rgb(var(--rgb-text-heading))]")" dir="ltr">@Model.BelowMin</a>
+    </div>
+</section>

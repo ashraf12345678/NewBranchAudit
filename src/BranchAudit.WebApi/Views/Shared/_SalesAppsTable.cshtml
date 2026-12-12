@@ -1,0 +1,42 @@
+@model (List<SalesAppRowData> Rows, SalesAppRowData? Total)
+@* 2026-10-21: Sales — «تطبيقات التوصيل — العمولة والصافي» (orders, sales, rate snapshot, commission, net). *@
+@if (Model.Rows.Count == 0)
+{
+    <div class="sl-empty">@L["مفيش تطبيقات توصيل."]</div>
+}
+else
+{
+    <div class="overflow-x-auto mt-3">
+        <table class="sl-table">
+            <thead>
+                <tr><th>@L["التطبيق"]</th><th>@L["الطلبات"]</th><th>@L["المبيعات"]</th><th>@L["النسبة"]</th><th>@L["العمولة"]</th><th>@L["الصافي"]</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr class="@(r.Selected ? "is-selected" : null)">
+                        <td><span class="flex items-center gap-2"><span class="sl-dot" style="--tone: var(@r.Tone)"></span><span class="strong">@r.Name</span></span></td>
+                        <td class="num">@SalesText.Int(r.Orders)</td>
+                        <td class="num">@SalesText.Amount(r.Amount)</td>
+                        <td class="num" dir="ltr">@(r.Rate is decimal rate ? SalesText.Rate(rate) : "—")</td>
+                        <td class="num sl-accent-text">@SalesText.Amount(r.Commission)</td>
+                        <td class="num strong">@SalesText.Amount(r.Net)</td>
+                    </tr>
+                }
+            </tbody>
+            @if (Model.Total is { } t)
+            {
+                <tfoot>
+                    <tr>
+                        <td>@t.Name</td>
+                        <td class="num">@SalesText.Int(t.Orders)</td>
+                        <td class="num">@SalesText.Amount(t.Amount)</td>
+                        <td class="num" dir="ltr">@(t.Rate is decimal tr ? SalesText.Share(tr) : "—")</td>
+                        <td class="num">@SalesText.Amount(t.Commission)</td>
+                        <td class="num">@SalesText.Amount(t.Net)</td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </div>
+}

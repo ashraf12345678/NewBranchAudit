@@ -150,6 +150,27 @@
     --rgb-qe-stack: 43 29 20;        /* #2B1D14 */
     --rgb-qe-stack-text: 244 230 193;
     --rgb-on-label: 255 255 255;     /* text on danger / navy / success / plum label fills */
+
+    /* 2026-10-21: Sales («المبيعات») — channel / payment-method / delivery-app series colours (marks only: dots, bars,
+       chart series; text never wears them). Validated with the dataviz validator (scripts/validate_palette.js) against
+       the card surface: channels and payment methods PASS every check (lightness band, chroma, adjacent CVD ΔE ≥ 8,
+       normal-vision ΔE ≥ 15, ≥ 3:1); the app palette is user-picked from 6, so the seeded trio (orange, purple,
+       teal) is validated and every app chart is also direct-labelled. Light = 0F5E8C B8741A 3A9367 7E3A1C. */
+    --rgb-chan-dinein: 15 94 140;    /* #0F5E8C */
+    --rgb-chan-takeaway: 184 116 26; /* #B8741A */
+    --rgb-chan-direct: 58 147 103;   /* #3A9367 */
+    --rgb-chan-apps: 126 58 28;      /* #7E3A1C */
+    --rgb-pay-cash: 58 147 103;
+    --rgb-pay-card: 15 94 140;
+    --rgb-pay-instapay: 198 95 158;  /* #C65F9E */
+    --rgb-pay-wallet: 184 116 26;
+    --rgb-pay-app: 126 58 28;
+    --rgb-app-red: 192 47 74;        /* #C02F4A */
+    --rgb-app-orange: 210 105 15;    /* #D2690F */
+    --rgb-app-purple: 138 79 168;    /* #8A4FA8 */
+    --rgb-app-teal: 11 140 123;      /* #0B8C7B */
+    --rgb-app-navy: 15 94 140;
+    --rgb-app-gold: 184 116 26;
 }
 
 :root.dark {
@@ -244,6 +265,24 @@
     --rgb-qe-stack: 43 29 20;
     --rgb-qe-stack-text: 244 230 193;
     --rgb-on-label: 255 255 255;     /* text on danger / navy / success / plum label fills */
+
+    /* 2026-10-21: Sales colours, dark — validated against #211712 the same way (channels 5584D6 BD8A30 2E9E8A A94F30,
+       payments 3FA06A 5584D6 C95A97 BD8A30 A94F30, seeded apps D9761E B07ACF 2AA392: all PASS). */
+    --rgb-chan-dinein: 85 132 214;   /* #5584D6 */
+    --rgb-chan-takeaway: 189 138 48; /* #BD8A30 */
+    --rgb-chan-direct: 46 158 138;   /* #2E9E8A */
+    --rgb-chan-apps: 169 79 48;      /* #A94F30 */
+    --rgb-pay-cash: 63 160 106;      /* #3FA06A */
+    --rgb-pay-card: 85 132 214;
+    --rgb-pay-instapay: 201 90 151;  /* #C95A97 */
+    --rgb-pay-wallet: 189 138 48;
+    --rgb-pay-app: 169 79 48;
+    --rgb-app-red: 224 90 110;       /* #E05A6E */
+    --rgb-app-orange: 217 118 30;    /* #D9761E */
+    --rgb-app-purple: 176 122 207;   /* #B07ACF */
+    --rgb-app-teal: 42 163 146;      /* #2AA392 */
+    --rgb-app-navy: 85 132 214;
+    --rgb-app-gold: 189 138 48;
 }
 
 * {

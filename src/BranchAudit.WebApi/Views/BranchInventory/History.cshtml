@@ -1,0 +1,82 @@
+@model BranchInventoryHistoryViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["سجل الجرد"].Value;
+    // 2026-11-28: «سجل الجرد» — a branch's days of one month; a day nobody opened (after the branch's start) shows as open.
+    var inv = CultureInfo.InvariantCulture;
+    var m = Model.Month.ToString("yyyy-MM", inv);
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["سجل الجرد"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["سجل الجرد"] · @Model.BranchName</h1>
+            <p class="inv-subtitle">@InventoryText.Month(Model.Month)</p>
+        </div>
+        <a class="inv-btn inv-btn-primary" asp-action="Index" asp-route-branchId="@Model.BranchId"><i data-lucide="clipboard-check" class="w-4 h-4"></i> @L["جرد اليوم"]</a>
+    </div>
+
+    <form method="get" class="flex flex-wrap items-end gap-2">
+        @if (Model.Branches.Count > 1)
+        {
+            <label class="flex flex-col"><span class="inv-label">@L["الفرع"]</span>
+                <select name="branchId" class="inv-select" onchange="this.form.submit()">
+                    @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Label</option> }
+                </select>
+            </label>
+        }
+        else { <input type="hidden" name="branchId" value="@Model.BranchId" /> }
+        <label class="flex flex-col"><span class="inv-label">@L["الشهر"]</span>
+            <input type="month" name="month" value="@m" class="inv-input" onchange="this.form.submit()" />
+        </label>
+        <noscript><button class="inv-btn inv-btn-sm">@L["عرض"]</button></noscript>
+    </form>
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll">
+            <table class="inv-table inv-report-table">
+                <thead>
+                    <tr>
+                        <th>@L["اليوم"]</th>
+                        <th>@L["الحالة"]</th>
+                        <th class="num">@L["أصناف"]</th>
+                        <th class="num">@L["اتجردت"]</th>
+                        <th class="num">@L["فيها فرق"]</th>
+                        <th class="num">@L["زيادة مخزون"]</th>
+                        <th class="num">@L["زيادة إنتاج"]</th>
+                        <th class="num">@L["تلف خارجي"]</th>
+                        <th class="num">@L["تلف داخلي"]</th>
+                        <th>@L["قفله"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Rows.Count == 0) { <tr><td colspan="11" class="inv-empty">@L["مفيش أيام جرد في الشهر ده."]</td></tr> }
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td>@InventoryText.Date(r.Date)</td>
+                            <td>
+                                <span class="inv-pill @InventoryText.DayStatusTone(r.Status)">@InventoryText.DayStatus(r.Status)</span>
+                                @if (!r.Exists) { <span class="text-xs inv-faint ms-1">@L["ماتفتحش"]</span> }
+                                @if (r.Reopens > 0) { <span class="text-xs inv-warning-text ms-1">@L["اتفتح {0} مرة", r.Reopens]</span> }
+                            </td>
+                            <td class="num">@r.Items</td>
+                            <td class="num">@r.Counted</td>
+                            <td class="num @(r.WithVariance > 0 ? "inv-danger-text strong" : "")">@r.WithVariance</td>
+                            <td class="num">@InventoryText.Qty(r.WastageOverStock)</td>
+                            <td class="num">@InventoryText.Qty(r.WastageOverProduction)</td>
+                            <td class="num">@InventoryText.Qty(r.ExternalDamage)</td>
+                            <td class="num">@InventoryText.Qty(r.InternalDamage)</td>
+                            <td>@(r.ClosedBy is null ? "—" : r.ClosedBy + " · " + InventoryText.When(r.ClosedAt))</td>
+                            <td><a class="inv-link" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-date="@r.Date.ToString("yyyy-MM-dd", inv)">@(r.Status == BranchInventoryDayStatus.Closed ? L["عرض"] : L["فتح"])</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

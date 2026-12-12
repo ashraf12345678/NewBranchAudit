@@ -85,6 +85,54 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<CalibrationSession> CalibrationSessions => Set<CalibrationSession>();
     public DbSet<CalibrationEntry> CalibrationEntries => Set<CalibrationEntry>();
 
+    // 2026-10-21: Sales («المبيعات»), phase 1
+    public DbSet<DailySalesEntry> DailySalesEntries => Set<DailySalesEntry>();
+    public DbSet<SalesShiftEntry> SalesShiftEntries => Set<SalesShiftEntry>();
+    public DbSet<DailySalesChannelLine> DailySalesChannelLines => Set<DailySalesChannelLine>();
+    public DbSet<DailySalesAppLine> DailySalesAppLines => Set<DailySalesAppLine>();
+    public DbSet<DailySalesPaymentLine> DailySalesPaymentLines => Set<DailySalesPaymentLine>();
+    public DbSet<SalesAttachment> SalesAttachments => Set<SalesAttachment>();
+    public DbSet<SalesApp> SalesApps => Set<SalesApp>();
+    public DbSet<SalesAppCommissionRate> SalesAppCommissionRates => Set<SalesAppCommissionRate>();
+    public DbSet<SalesPaymentMethodSetting> SalesPaymentMethodSettings => Set<SalesPaymentMethodSetting>();
+
+    // 2026-11-22: Inventory («المخزن»), phase 1
+    public DbSet<ItemSection> ItemSections => Set<ItemSection>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<StockLocation> StockLocations => Set<StockLocation>();
+    public DbSet<StockBalance> StockBalances => Set<StockBalance>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<StockRequest> StockRequests => Set<StockRequest>();
+    public DbSet<StockRequestLine> StockRequestLines => Set<StockRequestLine>();
+    public DbSet<StockRequestAttachment> StockRequestAttachments => Set<StockRequestAttachment>();
+    // 2026-11-28: Inventory phase 2.
+    public DbSet<BranchInventoryDay> BranchInventoryDays => Set<BranchInventoryDay>();
+    public DbSet<BranchInventoryDayReopen> BranchInventoryDayReopens => Set<BranchInventoryDayReopen>();
+    public DbSet<BranchInventoryEntry> BranchInventoryEntries => Set<BranchInventoryEntry>();
+    public DbSet<BranchItemMinimum> BranchItemMinimums => Set<BranchItemMinimum>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
+    public DbSet<StockTransferAttachment> StockTransferAttachments => Set<StockTransferAttachment>();
+    // 2026-11-28: menu & recipes (inventory phase 3)
+    public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductSize> ProductSizes => Set<ProductSize>();
+    public DbSet<RecipeLine> RecipeLines => Set<RecipeLine>();
+    public DbSet<ProductSizeRecipeOverride> ProductSizeRecipeOverrides => Set<ProductSizeRecipeOverride>();
+    public DbSet<RecipeVersion> RecipeVersions => Set<RecipeVersion>();
+    public DbSet<MenuBranchProduct> MenuBranchProducts => Set<MenuBranchProduct>();
+    public DbSet<MenuBranchProductSize> MenuBranchProductSizes => Set<MenuBranchProductSize>();
+    public DbSet<ItemCostHistory> ItemCostHistories => Set<ItemCostHistory>();
+
+    // 2026-12-01: POS «نقطة البيع» (inventory phase 4).
+    public DbSet<BranchAudit.Domain.Pos.PosOrder> PosOrders => Set<BranchAudit.Domain.Pos.PosOrder>();
+    public DbSet<BranchAudit.Domain.Pos.PosOrderLine> PosOrderLines => Set<BranchAudit.Domain.Pos.PosOrderLine>();
+    public DbSet<BranchAudit.Domain.Pos.PosPayment> PosPayments => Set<BranchAudit.Domain.Pos.PosPayment>();
+    public DbSet<BranchAudit.Domain.Pos.PosSequence> PosSequences => Set<BranchAudit.Domain.Pos.PosSequence>();
+    public DbSet<BranchAudit.Domain.Pos.PosSettings> PosSettings => Set<BranchAudit.Domain.Pos.PosSettings>();
+    public DbSet<BranchAudit.Domain.Pos.PosBranchSetting> PosBranchSettings => Set<BranchAudit.Domain.Pos.PosBranchSetting>();
+    public DbSet<BranchAudit.Domain.Pos.PosShiftClose> PosShiftCloses => Set<BranchAudit.Domain.Pos.PosShiftClose>();
+
     // 2026-10-09 — TEMPORARY «إعادة الزيارة»: see IApplicationDbContext.BeginTransactionAsync.
     public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(
         System.Data.IsolationLevel isolationLevel, CancellationToken cancellationToken = default) =>

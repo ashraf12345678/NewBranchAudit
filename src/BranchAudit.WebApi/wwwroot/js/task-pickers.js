@@ -15,14 +15,29 @@
         return String(text).replace(/\{(\d+)\}/g, function (m, i) { return args[i] != null ? args[i] : m; });
     }
 
+    // 2026-10-21: say WHY a call failed instead of the generic «حصل خطأ». The server's { error } wins; without one:
+    // a redirect (redirect: 'manual' → opaqueredirect = the login page) or 401 = session over, an empty 400 = the
+    // antiforgery check (every business 400 carries { error }), 403/404/413/5xx by status, a rejected fetch = network.
+    function statusMessage(status) {
+        if (status === 400) return S.antiforgery;
+        if (status === 403) return S.forbidden;
+        if (status === 404) return S.notFound;
+        if (status === 413) return S.tooLarge;
+        if (status >= 500) return fmt(S.serverError, status);
+        return S.error;
+    }
+
     function handle(r) {
+        if (r.type === 'opaqueredirect' || r.status === 401) throw new Error(S.sessionExpired);
         return r.text().then(function (t) {
             var j = null;
             try { j = t ? JSON.parse(t) : {}; } catch (e) { j = null; }
-            if (!r.ok) throw new Error((j && j.error) || S.error);
+            if (!r.ok) throw new Error((j && j.error) || statusMessage(r.status));
             return j !== null ? j : t;
         });
     }
+
+    function offline() { throw new Error(S.networkError); }
 
     function headers(json) {
         var h = { 'RequestVerificationToken': C.token, 'X-Requested-With': 'fetch' };
@@ -32,17 +47,23 @@
 
     var TaskApi = {
         post: function (url, data) {
-            return fetch(url, { method: 'POST', credentials: 'same-origin', headers: headers(true), body: JSON.stringify(data || {}) }).then(handle);
+            return fetch(url, { method: 'POST', credentials: 'same-origin', redirect: 'manual', headers: headers(true), body: JSON.stringify(data || {}) })
+                .then(handle, offline);
         },
         get: function (url) {
-            return fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).then(handle);
+            return fetch(url, { credentials: 'same-origin', redirect: 'manual', headers: { 'X-Requested-With': 'fetch' } }).then(handle, offline);
         },
         html: function (url) {
-            return fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
-                .then(function (r) { if (!r.ok) throw new Error(S.error); return r.text(); });
+            return fetch(url, { credentials: 'same-origin', redirect: 'manual', headers: { 'X-Requested-With': 'fetch' } })
+                .then(function (r) {
+                    if (r.type === 'opaqueredirect' || r.status === 401) throw new Error(S.sessionExpired);
+                    if (!r.ok) throw new Error(statusMessage(r.status));
+                    return r.text();
+                }, offline);
         },
         upload: function (url, formData) {
-            return fetch(url, { method: 'POST', credentials: 'same-origin', headers: headers(false), body: formData }).then(handle);
+            return fetch(url, { method: 'POST', credentials: 'same-origin', redirect: 'manual', headers: headers(false), body: formData })
+                .then(handle, offline);
         },
         fmt: fmt,
         // Same rules as the server (ITaskAttachmentService) — just to answer early; the server checks again.

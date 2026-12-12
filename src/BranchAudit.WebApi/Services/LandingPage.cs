@@ -13,6 +13,9 @@ namespace BranchAudit.WebApi.Services;
 ///   ViewExecutiveDashboard → Dashboard/Index (مدير الجودة / مدير التشغيل / الرئيس التنفيذي — Index picks the variant)
 ///   ViewMaintenance → MaintenanceHome/Index (مدير الصيانة)
 ///   ViewAdminHub → Dashboard/Admin (مسؤول النظام)
+///   FulfillStockRequests → StockInbox/Index (مدير المخزن, 2026-11-22)
+///   UsePos → Pos/Index (كاشير نقطة البيع, 2026-12-01 — a branch without the POS is sent on to SalesEntry/Index)
+///   EnterSales → SalesEntry/Index (كاشير, 2026-10-24)
 ///   nothing → Home/Index
 /// </summary>
 public static class LandingPage
@@ -24,6 +27,9 @@ public static class LandingPage
         (Policies.ViewExecutiveDashboard, "Index", "Dashboard"),
         (Policies.ViewMaintenance, "Index", "MaintenanceHome"),
         (Policies.ViewAdminHub, "Admin", "Dashboard"),
+        (Policies.FulfillStockRequests, "Index", "StockInbox"), // 2026-11-22: «مدير المخزن» → «طلبات الفروع»
+        (Policies.UsePos, "Index", "Pos"), // 2026-12-01: the POS cashier (Pos/Index sends a non-POS branch on to SalesEntry)
+        (Policies.EnterSales, "Index", "SalesEntry"), // 2026-10-24: the cashier's screen
     };
 
     public static async Task<(string Action, string Controller)> ForAsync(ClaimsPrincipal user, IAuthorizationService authorization)

@@ -7,6 +7,14 @@
     var strings = new Dictionary<string, string>
     {
         ["error"] = L["حصل خطأ، جرّب تاني."].Value,
+        // 2026-10-21: the specific reasons TaskApi shows instead of the generic «حصل خطأ».
+        ["sessionExpired"] = L["انتهت جلستك — سجّل الدخول تاني (في تبويب جديد عشان متضيعش اللي كتبته) وبعدين جرّب."].Value,
+        ["antiforgery"] = L["الصفحة دي اتفتحت من بدري ورمز الأمان بتاعها انتهى — حدّث الصفحة وجرّب تاني."].Value,
+        ["forbidden"] = L["مش مسموحلك تعمل الخطوة دي."].Value,
+        ["notFound"] = L["المهمة دي مش موجودة أو مبقتش متاحة ليك — حدّث الصفحة."].Value,
+        ["tooLarge"] = L["حجم الطلب أكبر من المسموح — قلّل عدد الصور أو حجمها وحاول تاني."].Value,
+        ["serverError"] = L["حصل خطأ في السيرفر ({0}) ومتحفظش التغيير — جرّب تاني بعد شوية."].Value,
+        ["networkError"] = L["تعذّر الاتصال بالسيرفر — اتأكد من الإنترنت وجرّب تاني."].Value,
         ["save"] = L["حفظ"].Value,
         ["cancel"] = L["إلغاء"].Value,
         ["add"] = L["إضافة"].Value,

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!--
   2026-09-27: English UI strings. Key = the Arabic text exactly as written in @L["..."] /
   _l["..."] / ErrorMessage = "..." (Arabic is the default and needs no resource file).
@@ -3201,4 +3201,1234 @@ logo</value></data>
   <data name="هوامش السماح خارج المدى المعقول." xml:space="preserve"><value>Tolerances are out of a sensible range.</value></data>
   <data name="وصفة" xml:space="preserve"><value>recipe</value></data>
   <data name="وصفة غير متاحة." xml:space="preserve"><value>Recipe not available.</value></data>
+  <!-- 2026-10-21: task board — specific error messages instead of «حصل خطأ، جرّب تاني.» -->
+  <data name="انتهت جلستك — سجّل الدخول تاني (في تبويب جديد عشان متضيعش اللي كتبته) وبعدين جرّب." xml:space="preserve"><value>Your session has ended — sign in again (in a new tab so you don't lose what you typed), then try again.</value></data>
+  <data name="الصفحة دي اتفتحت من بدري ورمز الأمان بتاعها انتهى — حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>This page has been open for a while and its security token expired — refresh the page and try again.</value></data>
+  <data name="مش مسموحلك تعمل الخطوة دي." xml:space="preserve"><value>You're not allowed to do this.</value></data>
+  <data name="المهمة دي مش موجودة أو مبقتش متاحة ليك — حدّث الصفحة." xml:space="preserve"><value>This task doesn't exist or is no longer available to you — refresh the page.</value></data>
+  <data name="حصل خطأ في السيرفر ({0}) ومتحفظش التغيير — جرّب تاني بعد شوية." xml:space="preserve"><value>A server error occurred ({0}) and the change wasn't saved — try again in a moment.</value></data>
+  <data name="تعذّر الاتصال بالسيرفر — اتأكد من الإنترنت وجرّب تاني." xml:space="preserve"><value>Couldn't reach the server — check your connection and try again.</value></data>
+  <data name="حصل خطأ في السيرفر ومتحفظش التغيير. لو اتكرر، ابعت رقم المرجع ده للدعم الفني: {0}" xml:space="preserve"><value>A server error occurred and the change wasn't saved. If it happens again, send this reference number to support: {0}</value></data>
+  <data name="بيانات المهمة وصلت ناقصة أو مش مفهومة. حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>The task data arrived incomplete or unreadable. Refresh the page and try again.</value></data>
+  <!-- 2026-10-21: Sales («المبيعات») — entry, daily, summary, settings, Excel. -->
+  <data name="مبيعات {0} {1}.csv" xml:space="preserve"><value>Sales {0} {1}.csv</value></data>
+  <data name="فيه قيم مش أرقام صحيحة — راجع الخانات." xml:space="preserve"><value>Some values aren't valid numbers — check the fields.</value></data>
+  <data name="مينفعش تعتمد اليوم قبل ما الفحوصات كلها تبقى خضرا — احفظه مسودة لحد ما تظبطها." xml:space="preserve"><value>You can't approve the day until every check is green — save it as a draft until it balances.</value></data>
+  <data name="مبيعات النهارده اتسجلت من شوية من مكان تاني — حدّث الصفحة وراجع." xml:space="preserve"><value>Today's sales were just saved from somewhere else — refresh the page and review.</value></data>
+  <data name="تم اعتماد مبيعات اليوم." xml:space="preserve"><value>Today's sales were approved.</value></data>
+  <data name="تم حفظ المسودة." xml:space="preserve"><value>Draft saved.</value></data>
+  <data name="اليوم ده مش معتمد أصلًا." xml:space="preserve"><value>This day isn't approved.</value></data>
+  <data name="تم فتح اليوم للتعديل — مدير الفرع يقدر يعدّل ويعتمد تاني." xml:space="preserve"><value>The day was unlocked — the branch manager can edit and approve it again.</value></data>
+  <data name="اكتب اسم الكاشير (لحد 100 حرف)." xml:space="preserve"><value>Enter the cashier's name (up to 100 characters).</value></data>
+  <data name="أقصى عدد {0} ملفات لليوم." xml:space="preserve"><value>At most {0} files per day.</value></data>
+  <data name="صور أو PDF بس" xml:space="preserve"><value>images or PDF only</value></data>
+  <data name="مبيعات النهارده اتسجلت من شوية من مكان تاني — حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>Today's sales were just saved from somewhere else — refresh the page and try again.</value></data>
+  <data name="اختار ملف Excel الأول." xml:space="preserve"><value>Choose an Excel file first.</value></data>
+  <data name="الملف لازم يكون Excel بامتداد .xlsx (نزّل النموذج واملاه)." xml:space="preserve"><value>The file must be an Excel .xlsx file (download the template and fill it in).</value></data>
+  <data name="الملف أكبر من 2 م.ب." xml:space="preserve"><value>The file is larger than 2 MB.</value></data>
+  <data name="الملف مش ملف Excel سليم (.xlsx) — نزّل النموذج واملاه." xml:space="preserve"><value>This isn't a valid Excel (.xlsx) file — download the template and fill it in.</value></data>
+  <data name="«{0}»: القيمة لازم تكون بين 0 و {1}." xml:space="preserve"><value>“{0}”: the value must be between 0 and {1}.</value></data>
+  <data name="«{0}»: بحد أقصى رقمين عشريين." xml:space="preserve"><value>“{0}”: at most two decimals.</value></data>
+  <data name="«{0}»: العدد لازم يكون بين 0 و 1,000,000." xml:space="preserve"><value>“{0}”: the count must be between 0 and 1,000,000.</value></data>
+  <data name="إجمالي المبيعات" xml:space="preserve"><value>Gross sales</value></data>
+  <data name="الخصومات" xml:space="preserve"><value>Discounts</value></data>
+  <data name="طلبات ملغية — القيمة" xml:space="preserve"><value>Voided orders — value</value></data>
+  <data name="عدد الطلبات" xml:space="preserve"><value>Orders</value></data>
+  <data name="طلبات ملغية — العدد" xml:space="preserve"><value>Voided orders — count</value></data>
+  <data name="الضريبة مينفعش تكون أكبر من إجمالي المبيعات." xml:space="preserve"><value>Tax can't be larger than gross sales.</value></data>
+  <data name="الملاحظات أطول من 1000 حرف." xml:space="preserve"><value>Notes are longer than 1000 characters.</value></data>
+  <data name="تطبيق توصيل مش متاح." xml:space="preserve"><value>Delivery app not available.</value></data>
+  <data name="«{0}» متكرر." xml:space="preserve"><value>“{0}” appears twice.</value></data>
+  <data name="«{0}» مالوش نسبة عمولة سارية النهارده — راجع «إعدادات المبيعات»." xml:space="preserve"><value>“{0}” has no commission rate in effect today — check “Sales settings”.</value></data>
+  <data name="طريقة الدفع «{0}» موقوفة." xml:space="preserve"><value>Payment method “{0}” is switched off.</value></data>
+  <data name="سطر الكاشير {0}" xml:space="preserve"><value>Cashier row {0}</value></data>
+  <data name="«{0}»: اختار الكاشير." xml:space="preserve"><value>“{0}”: choose the cashier.</value></data>
+  <data name="«{0}»: اختار الشيفت." xml:space="preserve"><value>“{0}”: choose the shift.</value></data>
+  <data name="«{0}»: «منها نقدي» أكبر من المبيعات." xml:space="preserve"><value>“{0}”: “of which cash” is more than the sales.</value></data>
+  <data name="«{0}» متسجل مرتين في الشيفت {1}." xml:space="preserve"><value>“{0}” is entered twice in the {1} shift.</value></data>
+  <data name="اكتب اسم التطبيق بالعربي." xml:space="preserve"><value>Enter the app's Arabic name.</value></data>
+  <data name="الاسم أطول من 100 حرف." xml:space="preserve"><value>The name is longer than 100 characters.</value></data>
+  <data name="نسبة العمولة لازم تكون بين 0 و 100." xml:space="preserve"><value>The commission rate must be between 0 and 100.</value></data>
+  <data name="نسبة العمولة بحد أقصى رقمين عشريين." xml:space="preserve"><value>The commission rate can have at most two decimals.</value></data>
+  <data name="اختار لون من الألوان المتاحة." xml:space="preserve"><value>Choose one of the available colours.</value></data>
+  <data name="اختار دورة التسوية." xml:space="preserve"><value>Choose the settlement cycle.</value></data>
+  <data name="تاريخ السريان لازم يكون النهارده أو بعده — الأيام اللي فاتت محتفظة بنسبتها." xml:space="preserve"><value>The effective date must be today or later — past days keep their rate.</value></data>
+  <data name="فيه تطبيق بنفس الاسم." xml:space="preserve"><value>An app with this name already exists.</value></data>
+  <data name="تمت إضافة التطبيق." xml:space="preserve"><value>App added.</value></data>
+  <data name="تم حفظ التطبيق." xml:space="preserve"><value>App saved.</value></data>
+  <data name="تم تفعيل التطبيق." xml:space="preserve"><value>App activated.</value></data>
+  <data name="تم إيقاف التطبيق." xml:space="preserve"><value>App deactivated.</value></data>
+  <data name="تم تفعيل «{0}»." xml:space="preserve"><value>“{0}” switched on.</value></data>
+  <data name="تم إيقاف «{0}»." xml:space="preserve"><value>“{0}” switched off.</value></data>
+  <data name="ملخص المبيعات {0} - {1}.csv" xml:space="preserve"><value>Sales summary {0} - {1}.csv</value></data>
+  <data name="عمولات التطبيقات" xml:space="preserve"><value>App commissions</value></data>
+  <data name="الصافي بعد العمولة" xml:space="preserve"><value>Net after commission</value></data>
+  <data name="متوسط الطلب" xml:space="preserve"><value>Average order</value></data>
+  <data name="الطلبات" xml:space="preserve"><value>Orders</value></data>
+  <data name="التطبيق" xml:space="preserve"><value>App</value></data>
+  <data name="المبيعات" xml:space="preserve"><value>Sales</value></data>
+  <data name="النسبة" xml:space="preserve"><value>Rate</value></data>
+  <data name="العمولة" xml:space="preserve"><value>Commission</value></data>
+  <data name="الصافي" xml:space="preserve"><value>Net</value></data>
+  <data name="الكاشير" xml:space="preserve"><value>Cashier</value></data>
+  <data name="الشيفت" xml:space="preserve"><value>Shift</value></data>
+  <data name="نقدي" xml:space="preserve"><value>Cash</value></data>
+  <data name="ملغي (عدد)" xml:space="preserve"><value>Voided (count)</value></data>
+  <data name="ملغي (قيمة)" xml:space="preserve"><value>Voided (value)</value></data>
+  <data name="المبيعات اليومية" xml:space="preserve"><value>Daily sales</value></data>
+  <data name="مفيش تسجيل" xml:space="preserve"><value>Not logged</value></data>
+  <data name="القناة" xml:space="preserve"><value>Channel</value></data>
+  <data name="طريقة الدفع" xml:space="preserve"><value>Payment method</value></data>
+  <data name="ملخص المبيعات" xml:space="preserve"><value>Sales summary</value></data>
+  <data name="القناة «{0}» مش معروفة." xml:space="preserve"><value>Unknown channel “{0}”.</value></data>
+  <data name="التطبيق «{0}» مش موجود في «إعدادات المبيعات» أو موقوف." xml:space="preserve"><value>App “{0}” isn't in “Sales settings” or is switched off.</value></data>
+  <data name="طريقة الدفع «{0}» مش معروفة أو موقوفة." xml:space="preserve"><value>Payment method “{0}” is unknown or switched off.</value></data>
+  <data name="اسم الكاشير فاضي." xml:space="preserve"><value>The cashier name is empty.</value></data>
+  <data name="الكاشير «{0}» مش مسجل في الفرع — ضيفه من الفورم الأول." xml:space="preserve"><value>Cashier “{0}” isn't registered at this branch — add them from the form first.</value></data>
+  <data name="الشيفت «{0}» مش معروف (صباحي / مسائي / ليلي)." xml:space="preserve"><value>Unknown shift “{0}” (صباحي / مسائي / ليلي).</value></data>
+  <data name="الشيت «{0}» مش موجود في الملف — استخدم النموذج." xml:space="preserve"><value>Sheet “{0}” is missing from the file — use the template.</value></data>
+  <data name="الشيت «{0}»: العمود {1} لازم يكون «{2}» — استخدم النموذج من غير ما تغيّر العناوين." xml:space="preserve"><value>Sheet “{0}”: column {1} must be “{2}” — use the template without changing the headers.</value></data>
+  <data name="شيت «{0}» — صف {1}: {2}" xml:space="preserve"><value>Sheet “{0}” — row {1}: {2}</value></data>
+  <data name="لازم يكون رقم موجب" xml:space="preserve"><value>must be a positive number</value></data>
+  <data name="لازم يكون عدد صحيح موجب" xml:space="preserve"><value>must be a positive whole number</value></data>
+  <data name="شيت «{0}» — «{1}»: القيمة «{2}» {3}." xml:space="preserve"><value>Sheet “{0}” — “{1}”: the value “{2}” {3}.</value></data>
+  <data name="«{0}»: القيمة «{1}» {2}." xml:space="preserve"><value>“{0}”: the value “{1}” {2}.</value></data>
+  <data name="إجمالي المبيعات (شامل الضريبة)" xml:space="preserve"><value>Gross sales (incl. tax)</value></data>
+  <data name="كل التطبيقات" xml:space="preserve"><value>All apps</value></data>
+  <data name="محفظة" xml:space="preserve"><value>Wallet</value></data>
+  <data name="كل أسبوعين" xml:space="preserve"><value>Every two weeks</value></data>
+  <data name="مسودة · لم تُعتمد" xml:space="preserve"><value>Draft · not approved</value></data>
+  <data name="أحمر" xml:space="preserve"><value>Red</value></data>
+  <data name="برتقالي" xml:space="preserve"><value>Orange</value></data>
+  <data name="بنفسجي" xml:space="preserve"><value>Purple</value></data>
+  <data name="أخضر مزرق" xml:space="preserve"><value>Teal</value></data>
+  <data name="كحلي" xml:space="preserve"><value>Navy</value></data>
+  <data name="ذهبي" xml:space="preserve"><value>Gold</value></data>
+  <data name="تيك أواي" xml:space="preserve"><value>Takeaway</value></data>
+  <data name="ديليفري مباشر" xml:space="preserve"><value>Direct delivery</value></data>
+  <data name="تطبيقات التوصيل" xml:space="preserve"><value>Delivery apps</value></data>
+  <data name="صالة" xml:space="preserve"><value>Dine-in</value></data>
+  <data name="فيزا" xml:space="preserve"><value>Card</value></data>
+  <data name="إنستا باي" xml:space="preserve"><value>InstaPay</value></data>
+  <data name="محفظة (فودافون كاش…)" xml:space="preserve"><value>Wallet (Vodafone Cash…)</value></data>
+  <data name="عبر التطبيق" xml:space="preserve"><value>Via app</value></data>
+  <data name="مسائي" xml:space="preserve"><value>Evening</value></data>
+  <data name="ليلي" xml:space="preserve"><value>Night</value></data>
+  <data name="صباحي" xml:space="preserve"><value>Morning</value></data>
+  <data name="صور، PDF، Word، Excel بس" xml:space="preserve"><value>images, PDF, Word, Excel only</value></data>
+  <data name="«{0}»: نوع الملف مش مسموح ({1})." xml:space="preserve"><value>“{0}”: file type not allowed ({1}).</value></data>
+  <data name="تعذّر تحميل الأرقام." xml:space="preserve"><value>Couldn't load the numbers.</value></data>
+  <data name="مقارنة بأمس" xml:space="preserve"><value>vs yesterday</value></data>
+  <data name="الأرقام هنا لليوم كله — مش متقسّمة حسب الشيفت أو الكاشير." xml:space="preserve"><value>These are whole-day numbers — they aren't split by shift or cashier.</value></data>
+  <data name="اليوم السابق" xml:space="preserve"><value>Previous day</value></data>
+  <data name="اليوم التالي" xml:space="preserve"><value>Next day</value></data>
+  <data name="مفيش فروع في نطاقك." xml:space="preserve"><value>No branches in your scope.</value></data>
+  <data name="الفرع:" xml:space="preserve"><value>Branch:</value></data>
+  <data name="الشيفت:" xml:space="preserve"><value>Shift:</value></data>
+  <data name="الكاشير:" xml:space="preserve"><value>Cashier:</value></data>
+  <data name="طريقة الدفع:" xml:space="preserve"><value>Payment:</value></data>
+  <data name="مفيش مبيعات متسجلة لليوم ده" xml:space="preserve"><value>No sales logged for this day</value></data>
+  <data name="سجّل مبيعات اليوم ←" xml:space="preserve"><value>Log today's sales →</value></data>
+  <data name="اعتمده {0} الساعة {1}" xml:space="preserve"><value>Approved by {0} at {1}</value></data>
+  <data name="فتح اليوم للتعديل" xml:space="preserve"><value>Unlock the day</value></data>
+  <data name="الأرقام دي لسه مسودة — مش داخلة في «ملخص المبيعات» لحد الاعتماد." xml:space="preserve"><value>These numbers are still a draft — they aren't in the “Sales summary” until approved.</value></data>
+  <data name="كمّل التسجيل ←" xml:space="preserve"><value>Continue logging →</value></data>
+  <data name="آخر فتح للتعديل: {0} — {1}" xml:space="preserve"><value>Last unlocked: {0} — {1}</value></data>
+  <data name="حسب القناة" xml:space="preserve"><value>By channel</value></data>
+  <data name="كل قناة بلونها، ونفس اللون في كل الصفحات" xml:space="preserve"><value>Each channel has its colour, the same on every page</value></data>
+  <data name="الأرقام هنا لليوم كله — مش متقسّمة حسب طريقة الدفع." xml:space="preserve"><value>These are whole-day numbers — they aren't split by payment method.</value></data>
+  <data name="حسب طريقة الدفع" xml:space="preserve"><value>By payment method</value></data>
+  <data name="الأرقام هنا لليوم كله — مش متقسّمة حسب القناة." xml:space="preserve"><value>These are whole-day numbers — they aren't split by channel.</value></data>
+  <data name="تطبيقات التوصيل — العمولة والصافي" xml:space="preserve"><value>Delivery apps — commission and net</value></data>
+  <data name="نسبة العمولة من «إعدادات المبيعات» وقت البيع" xml:space="preserve"><value>Commission rate from “Sales settings” at the time of sale</value></data>
+  <data name="حسب الكاشير والشيفت" xml:space="preserve"><value>By cashier and shift</value></data>
+  <data name="اليوم المحدد فقط" xml:space="preserve"><value>Selected day only</value></data>
+  <data name="كل الشيفتات" xml:space="preserve"><value>All shifts</value></data>
+  <data name="مفيش سطور كاشير لليوم ده بالفلاتر دي." xml:space="preserve"><value>No cashier rows for this day with these filters.</value></data>
+  <data name="ملغي (عدد · قيمة)" xml:space="preserve"><value>Voided (count · value)</value></data>
+  <data name="إثبات الفاتورة" xml:space="preserve"><value>Invoice proof</value></data>
+  <data name="تسجيل مبيعات اليوم" xml:space="preserve"><value>Log today's sales</value></data>
+  <data name="مفيش فرع مربوط بحسابك — كلّم مسؤول النظام." xml:space="preserve"><value>No branch is linked to your account — contact the system administrator.</value></data>
+  <data name="طلب" xml:space="preserve"><value>orders</value></data>
+  <data name="عمولة" xml:space="preserve"><value>Commission</value></data>
+  <data name="ناقص {0}" xml:space="preserve"><value>short by {0}</value></data>
+  <data name="زيادة {0}" xml:space="preserve"><value>over by {0}</value></data>
+  <data name="＋ كاشير جديد…" xml:space="preserve"><value>＋ New cashier…</value></data>
+  <data name="اتملت الخانات من الملف — راجعها وبعدين احفظ أو اعتمد." xml:space="preserve"><value>The fields were filled from the file — review them, then save or approve.</value></data>
+  <data name="الملف فيه أخطاء — الخانات السليمة بس اتملت:" xml:space="preserve"><value>The file has errors — only the valid fields were filled:</value></data>
+  <data name="تعذّر رفع الملف — جرّب تاني." xml:space="preserve"><value>Couldn't upload the file — try again.</value></data>
+  <data name="مالوش نسبة سارية" xml:space="preserve"><value>no rate in effect</value></data>
+  <data name="اليوم الحالي فقط" xml:space="preserve"><value>Today only</value></data>
+  <data name="اليوم معتمد ومقفول للتعديل." xml:space="preserve"><value>The day is approved and locked.</value></data>
+  <data name="اعتمده {0} الساعة {1}." xml:space="preserve"><value>Approved by {0} at {1}.</value></data>
+  <data name="لو محتاج تعديل، اطلب من مدير الجودة يفتحه." xml:space="preserve"><value>If it needs a change, ask the quality manager to unlock it.</value></data>
+  <data name="اتفتح للتعديل بواسطة {0} الساعة {1} — راجع واعتمد تاني." xml:space="preserve"><value>Unlocked by {0} at {1} — review and approve again.</value></data>
+  <data name="عندك ملف Excel لمبيعات اليوم؟" xml:space="preserve"><value>Have an Excel file of today's sales?</value></data>
+  <data name="ارفعه وهنملأ الخانات تحت تلقائيًا، وتراجعها وتعدّل قبل الاعتماد" xml:space="preserve"><value>Upload it and we'll fill in the fields below — you review and edit before approving</value></data>
+  <data name="تحميل النموذج" xml:space="preserve"><value>Download template</value></data>
+  <data name="رفع ملف Excel" xml:space="preserve"><value>Upload Excel file</value></data>
+  <data name="المبيعات حسب القناة" xml:space="preserve"><value>Sales by channel</value></data>
+  <data name="= مجموع التطبيقات تحت" xml:space="preserve"><value>= sum of the apps below</value></data>
+  <data name="مفيش تطبيقات توصيل مفعّلة." xml:space="preserve"><value>No active delivery apps.</value></data>
+  <data name="طرق الدفع" xml:space="preserve"><value>Payment methods</value></data>
+  <data name="الكاشير والشيفت" xml:space="preserve"><value>Cashier and shift</value></data>
+  <data name="إضافة سطر" xml:space="preserve"><value>Add row</value></data>
+  <data name="منها نقدي" xml:space="preserve"><value>Of which cash</value></data>
+  <data name="اسم الكاشير الجديد" xml:space="preserve"><value>New cashier's name</value></data>
+  <data name="بيتحسب تلقائيًا من نسب «إعدادات المبيعات»" xml:space="preserve"><value>Calculated from the rates in “Sales settings”</value></data>
+  <data name="فحص قبل الاعتماد" xml:space="preserve"><value>Checks before approval</value></data>
+  <data name="لازم الثلاثة يبقوا أخضر" xml:space="preserve"><value>All three must be green</value></data>
+  <data name="مجموع القنوات = إجمالي اليوم" xml:space="preserve"><value>Channels total = day's gross</value></data>
+  <data name="مجموع القنوات ≠ إجمالي اليوم" xml:space="preserve"><value>Channels total ≠ day's gross</value></data>
+  <data name="مجموع طرق الدفع = إجمالي اليوم" xml:space="preserve"><value>Payments total = day's gross</value></data>
+  <data name="مجموع طرق الدفع ≠ إجمالي اليوم" xml:space="preserve"><value>Payments total ≠ day's gross</value></data>
+  <data name="مجموع الكاشير = إجمالي اليوم" xml:space="preserve"><value>Cashiers total = day's gross</value></data>
+  <data name="مجموع الكاشير ≠ إجمالي اليوم" xml:space="preserve"><value>Cashiers total ≠ day's gross</value></data>
+  <data name="صورة تقرير الـ POS المطبوع أو PDF — بتتحفظ مع اليوم" xml:space="preserve"><value>A photo of the printed POS report or a PDF — kept with the day</value></data>
+  <data name="اسحب صورة أو PDF هنا، أو" xml:space="preserve"><value>Drag an image or PDF here, or</value></data>
+  <data name="اختر ملف" xml:space="preserve"><value>choose a file</value></data>
+  <data name="أي حاجة غير عادية في اليوم..." xml:space="preserve"><value>Anything unusual today...</value></data>
+  <data name="اعتماد اليوم" xml:space="preserve"><value>Approve the day</value></data>
+  <data name="حفظ مسودة" xml:space="preserve"><value>Save draft</value></data>
+  <data name="بعد الاعتماد اليوم بيتقفل ولا يتعدل" xml:space="preserve"><value>Once approved, the day is locked</value></data>
+  <data name="اترفعت {0}" xml:space="preserve"><value>uploaded {0}</value></data>
+  <data name="اختر الكاشير" xml:space="preserve"><value>Choose cashier</value></data>
+  <data name="حذف السطر" xml:space="preserve"><value>Delete row</value></data>
+  <data name="إعدادات المبيعات" xml:space="preserve"><value>Sales settings</value></data>
+  <data name="القنوات وطرق الدفع ثابتة، والتطبيقات ونسب العمولة بتديرها بنفسك" xml:space="preserve"><value>Channels and payment methods are fixed; you manage the apps and commission rates</value></data>
+  <data name="كل تطبيق له لون ثابت يظهر في الفلاتر والرسومات والجداول" xml:space="preserve"><value>Each app has a fixed colour used in filters, charts and tables</value></data>
+  <data name="إضافة تطبيق" xml:space="preserve"><value>Add app</value></data>
+  <data name="نسبة العمولة" xml:space="preserve"><value>Commission rate</value></data>
+  <data name="دورة التسوية" xml:space="preserve"><value>Settlement cycle</value></data>
+  <data name="مفيش تطبيقات لسه — أضف أول تطبيق." xml:space="preserve"><value>No apps yet — add the first one.</value></data>
+  <data name="من {0}: {1}" xml:space="preserve"><value>from {0}: {1}</value></data>
+  <data name="عليه مبيعات — بيتوقف بس ومش بيتمسح" xml:space="preserve"><value>Has sales — it can only be deactivated, never deleted</value></data>
+  <data name="تغيير النسبة بيسري من النهارده لقدّام." xml:space="preserve"><value>A rate change applies from today forward.</value></data>
+  <data name="المبيعات اللي اتسجلت قبل التعديل بتحتفظ بالنسبة اللي كانت وقت البيع، فأرقام الشهور اللي فاتت متتغيرش." xml:space="preserve"><value>Sales logged before the change keep the rate in effect at the time of sale, so past months never change.</value></data>
+  <data name="القنوات" xml:space="preserve"><value>Channels</value></data>
+  <data name="ثابتة في النظام" xml:space="preserve"><value>Fixed in the system</value></data>
+  <data name="ثابتة" xml:space="preserve"><value>Fixed</value></data>
+  <data name="«عبر التطبيق» بيتحدد تلقائيًا لأي طلب جاي من تطبيقات التوصيل" xml:space="preserve"><value>“Via app” is set automatically for every delivery-app order</value></data>
+  <data name="تلقائي" xml:space="preserve"><value>Automatic</value></data>
+  <data name="إضافة تطبيق توصيل" xml:space="preserve"><value>Add delivery app</value></data>
+  <data name="تعديل تطبيق توصيل" xml:space="preserve"><value>Edit delivery app</value></data>
+  <data name="اسم التطبيق (عربي)" xml:space="preserve"><value>App name (Arabic)</value></data>
+  <data name="الاسم بالإنجليزي (اختياري)" xml:space="preserve"><value>English name (optional)</value></data>
+  <data name="نسبة العمولة %" xml:space="preserve"><value>Commission rate %</value></data>
+  <data name="اللون" xml:space="preserve"><value>Colour</value></data>
+  <data name="يسري من تاريخ" xml:space="preserve"><value>Effective from</value></data>
+  <data name="النسبة الجديدة بتطبق على الأيام من التاريخ ده ولقدّام بس." xml:space="preserve"><value>The new rate applies only to days from this date on.</value></data>
+  <data name="حفظ التطبيق" xml:space="preserve"><value>Save app</value></data>
+  <data name="مقارنة بـ{0}" xml:space="preserve"><value>vs {0}</value></data>
+  <data name="مقارنة باليوم اللي قبله" xml:space="preserve"><value>vs the previous day</value></data>
+  <data name="مقارنة بالفترة السابقة" xml:space="preserve"><value>vs the previous period</value></data>
+  <data name="ربع سنة" xml:space="preserve"><value>Quarter</value></data>
+  <data name="سنة" xml:space="preserve"><value>Year</value></data>
+  <data name="الفترة دي" xml:space="preserve"><value>This period</value></data>
+  <data name="مبيعات التطبيقات" xml:space="preserve"><value>App sales</value></data>
+  <data name="عمولة {0}" xml:space="preserve"><value>{0} commission</value></data>
+  <data name="الفروع:" xml:space="preserve"><value>Branches:</value></data>
+  <data name="كل الفروع ({0})" xml:space="preserve"><value>All branches ({0})</value></data>
+  <data name="مفيش اختيار = كل الفروع" xml:space="preserve"><value>None selected = all branches</value></data>
+  <data name="مفيش أيام معتمدة في الفترة دي بالفلاتر دي — الأرقام هتظهر أول ما الفروع تعتمد مبيعاتها." xml:space="preserve"><value>No approved days in this period with these filters — numbers appear once branches approve their sales.</value></data>
+  <data name="المبيعات اليومية حسب القناة" xml:space="preserve"><value>Daily sales by channel</value></data>
+  <data name="كل عمود = يوم (من اليمين لليسار) · مرّر على أي يوم لتفاصيله" xml:space="preserve"><value>Each column = a day · hover a day for details</value></data>
+  <data name="الرسم ده مش متقسّم حسب الشيفت أو طريقة الدفع — بيعرض القنوات كاملة." xml:space="preserve"><value>This chart isn't split by shift or payment method — it shows the full channels.</value></data>
+  <data name="اتجاه المبيعات مقابل الفترة السابقة" xml:space="preserve"><value>Sales trend vs the previous period</value></data>
+  <data name="الخط المتقطع = نفس اليوم في الفترة السابقة · الدائرة = أعلى يوم" xml:space="preserve"><value>Dashed line = the same day of the previous period · circle = best day</value></data>
+  <data name="من مبيعات التطبيقات لحد اللي يدخل حسابك" xml:space="preserve"><value>From app sales to what reaches your account</value></data>
+  <data name="مبيعات التطبيقات − عمولة كل تطبيق = الصافي" xml:space="preserve"><value>App sales − each app's commission = net</value></data>
+  <data name="مفيش مبيعات تطبيقات في الفترة دي." xml:space="preserve"><value>No app sales in this period.</value></data>
+  <data name="الفروع — تركيبة المبيعات" xml:space="preserve"><value>Branches — sales mix</value></data>
+  <data name="طول الشريط = حجم الفرع، وألوانه = القنوات" xml:space="preserve"><value>Bar length = branch size, colours = channels</value></data>
+  <data name="مفيش مبيعات" xml:space="preserve"><value>No sales</value></data>
+  <data name="«عبر التطبيق» = مبيعات التطبيقات كلها" xml:space="preserve"><value>“Via app” = all app sales</value></data>
+  <data name="مش متقسّم حسب القناة أو الشيفت — بيعرض طرق الدفع كاملة." xml:space="preserve"><value>Not split by channel or shift — it shows the full payment methods.</value></data>
+  <data name="متوسط المبيعات حسب اليوم" xml:space="preserve"><value>Average sales by weekday</value></data>
+  <data name="مفيش بيانات" xml:space="preserve"><value>No data</value></data>
+  <data name="أقوى يوم: {0}" xml:space="preserve"><value>Strongest day: {0}</value></data>
+  <data name="أعلى 5 كاشير" xml:space="preserve"><value>Top 5 cashiers</value></data>
+  <data name="بإجمالي المبيعات · البرتقالي = الأعلى · الأحمر = إلغاء {0}% فأكثر" xml:space="preserve"><value>By total sales · orange = top · red = voids of {0}% or more</value></data>
+  <data name="مفيش سطور كاشير في الفترة دي." xml:space="preserve"><value>No cashier rows in this period.</value></data>
+  <data name="الكاشير مش متقسّم حسب القناة أو طريقة الدفع — بيعرض مبيعاته كاملة." xml:space="preserve"><value>Cashiers aren't split by channel or payment method — their full sales are shown.</value></data>
+  <data name="خريطة حرارة: اليوم × الشيفت" xml:space="preserve"><value>Heatmap: weekday × shift</value></data>
+  <data name="متوسط المبيعات — كل ما اللون أغمق كل ما المبيعات أعلى" xml:space="preserve"><value>Average sales — the darker the cell, the higher the sales</value></data>
+  <data name="مبيعات التطبيقات: الصافي والعمولة" xml:space="preserve"><value>App sales: net and commission</value></data>
+  <data name="الملوّن = الصافي · المنقّط البرتقالي = العمولة" xml:space="preserve"><value>Coloured = net · orange hatched = commission</value></data>
+  <data name="نسبة الإلغاء بالتطبيق" xml:space="preserve"><value>Void rate by app</value></data>
+  <data name="مقارنة بمتوسط التطبيقات كلها" xml:space="preserve"><value>Compared with the average of all apps</value></data>
+  <data name="محتاج بيانات: الإلغاءات بتتسجل لليوم وللكاشير بس، مش لكل تطبيق. أول ما نضيف «ملغي» لسطر التطبيق في التسجيل، الرسم ده هيشتغل." xml:space="preserve"><value>Needs data: voids are logged per day and per cashier, not per app. Once app rows get a “voided” field, this chart will work.</value></data>
+  <data name="الملخص بيحسب الأيام المعتمدة بس ({0} يوم في الفترة دي)." xml:space="preserve"><value>The summary counts approved days only ({0} days in this period).</value></data>
+  <data name="مفيش تطبيقات توصيل." xml:space="preserve"><value>No delivery apps.</value></data>
+  <data name="{0} من مبيعات التطبيقات" xml:space="preserve"><value>{0} of app sales</value></data>
+  <data name="مفيش مبيعات تطبيقات" xml:space="preserve"><value>No app sales</value></data>
+  <data name="داخل حسابك فعلًا" xml:space="preserve"><value>actually reaches your account</value></data>
+  <data name="طلبات ملغية" xml:space="preserve"><value>Voided orders</value></data>
+  <data name="الفلاتر دي من أنواع مختلفة (قناة/تطبيق، طريقة دفع، شيفت/كاشير) والأرقام مش متسجلة متقاطعة — فالمؤشرات بتظهر «—»." xml:space="preserve"><value>These filters are of different kinds (channel/app, payment method, shift/cashier) and the numbers aren't recorded crosswise — so the KPIs show “—”.</value></data>
+  <data name="{0} طلب" xml:space="preserve"><value>{0} orders</value></data>
+  <data name="التطبيق:" xml:space="preserve"><value>App:</value></data>
+  <data name="فلتر التطبيق بيشتغل على تاب «تطبيقات التوصيل» وعلى كل الأرقام تحته" xml:space="preserve"><value>The app filter applies to the “Delivery apps” tab and every number below it</value></data>
+  <data name="النطاق = مبيعات أنهي فروع يشوفها" xml:space="preserve"><value>Scope = which branches' sales they see</value></data>
+  <data name="النطاق = يسجّل مبيعات أنهي فروع" xml:space="preserve"><value>Scope = which branches they log sales for</value></data>
+  <data name="الإعدادات واحدة للشركة كلها — مالهاش نطاق" xml:space="preserve"><value>Settings are company-wide — no scope</value></data>
+  <data name="مفيش أيام معتمدة" xml:space="preserve"><value>No approved days</value></data>
+  <data name="مفتاح — والفرع لازم يكون في نطاق عرضه" xml:space="preserve"><value>On/off — and the branch must be within their view scope</value></data>
+  <data name="تحميل النموذج ←" xml:space="preserve"><value>Download template →</value></data>
+  <!-- 2026-10-24: Sales per shift (cashier logs, branch manager approves the day). -->
+  <data name="اليوم ده معتمد بالفعل." xml:space="preserve"><value>This day is already approved.</value></data>
+  <data name="مينفعش تعتمد اليوم وفيه شيفت لسه مفتوح (أو مفيش ولا شيفت متسجل)." xml:space="preserve"><value>You can't approve the day while a shift is still open (or no shift is logged).</value></data>
+  <data name="تم اعتماد اليوم — دخل في «ملخص المبيعات»." xml:space="preserve"><value>The day was approved — it now counts in the “Sales summary”.</value></data>
+  <data name="اكتب للكاشير سبب الإرجاع." xml:space="preserve"><value>Write the reason for the cashier.</value></data>
+  <data name="الشيفت ده لسه مفتوح." xml:space="preserve"><value>This shift is still open.</value></data>
+  <data name="تم إرجاع الشيفت {0} للكاشير." xml:space="preserve"><value>The {0} shift was returned to its cashier.</value></data>
+  <data name="مينفعش تقفل الشيفت قبل ما الفحوصات كلها تبقى خضرا — احفظه مسودة لحد ما تظبطه." xml:space="preserve"><value>You can't close the shift until every check is green — save it as a draft until it balances.</value></data>
+  <data name="الشيفت ده اتسجل من شوية من حساب تاني — حدّث الصفحة." xml:space="preserve"><value>This shift was just logged from another account — refresh the page.</value></data>
+  <data name="تم تقفيل الشيفت {0} — مدير الفرع هيراجع ويعتمد اليوم." xml:space="preserve"><value>The {0} shift is closed — the branch manager will review and approve the day.</value></data>
+  <data name="تم فتح اليوم — مدير الفرع يقدر يرجّع شيفت للكاشير ويعتمد تاني." xml:space="preserve"><value>The day was unlocked — the branch manager can return a shift to its cashier and approve again.</value></data>
+  <data name="أقصى عدد {0} ملفات للشيفت." xml:space="preserve"><value>At most {0} files per shift.</value></data>
+  <data name="لم يُعتمد بعد" xml:space="preserve"><value>Not approved yet</value></data>
+  <data name="مقفول" xml:space="preserve"><value>Closed</value></data>
+  <data name="مسودة · لسه مفتوح" xml:space="preserve"><value>Draft · still open</value></data>
+  <data name="مفيش شيفتات متسجلة لليوم ده" xml:space="preserve"><value>No shifts logged for this day</value></data>
+  <data name="الأرقام دي مش داخلة في «ملخص المبيعات» لحد ما مدير الفرع يعتمد اليوم." xml:space="preserve"><value>These numbers aren't in the “Sales summary” until the branch manager approves the day.</value></data>
+  <data name="سجّل شيفتك ←" xml:space="preserve"><value>Log your shift →</value></data>
+  <data name="مش متسجل" xml:space="preserve"><value>Not logged</value></data>
+  <data name="مرجوع للكاشير: {0}" xml:space="preserve"><value>Returned to the cashier: {0}</value></data>
+  <data name="إرجاع للكاشير" xml:space="preserve"><value>Return to cashier</value></data>
+  <data name="السبب (هيوصل للكاشير)" xml:space="preserve"><value>Reason (sent to the cashier)</value></data>
+  <data name="سبب الإرجاع" xml:space="preserve"><value>Reason for returning</value></data>
+  <data name="إرجاع" xml:space="preserve"><value>Return</value></data>
+  <data name="ملاحظة على اليوم (اختياري)" xml:space="preserve"><value>Note on the day (optional)</value></data>
+  <data name="لازم كل الشيفتات اللي اتفتحت تتقفل الأول." xml:space="preserve"><value>Every opened shift must be closed first.</value></data>
+  <data name="الأرقام هنا مش متقسّمة حسب طريقة الدفع." xml:space="preserve"><value>These numbers aren't split by payment method.</value></data>
+  <data name="الأرقام هنا مش متقسّمة حسب القناة." xml:space="preserve"><value>These numbers aren't split by channel.</value></data>
+  <data name="حسب الشيفت والكاشير" xml:space="preserve"><value>By shift and cashier</value></data>
+  <data name="تسجيل الشيفت" xml:space="preserve"><value>Log shift</value></data>
+  <data name="اتملت الخانات من الملف — راجعها وبعدين احفظ أو قفّل الشيفت." xml:space="preserve"><value>The fields were filled from the file — review them, then save or close the shift.</value></data>
+  <data name="الكاشير: {0}" xml:space="preserve"><value>Cashier: {0}</value></data>
+  <data name="اليوم معتمد" xml:space="preserve"><value>Day approved</value></data>
+  <data name="شيفتك بس" xml:space="preserve"><value>Your shift only</value></data>
+  <data name="فاضي" xml:space="preserve"><value>Free</value></data>
+  <data name="شيفتات النهارده كلها متسجلة بحسابات تانية — لو ده غلط كلّم مدير الفرع." xml:space="preserve"><value>Every shift today is logged by other accounts — if that's wrong, contact the branch manager.</value></data>
+  <data name="الشيفت ده اتقفل." xml:space="preserve"><value>This shift is closed.</value></data>
+  <data name="اتقفل الساعة {0}." xml:space="preserve"><value>Closed at {0}.</value></data>
+  <data name="مدير الفرع هيراجعه — لو فيه غلط هيرجّعهولك تعدّله." xml:space="preserve"><value>The branch manager will review it — if something is wrong they'll return it to you to fix.</value></data>
+  <data name="مدير الفرع رجّع الشيفت ده ليك:" xml:space="preserve"><value>The branch manager returned this shift to you:</value></data>
+  <data name="عندك ملف Excel لمبيعات الشيفت؟" xml:space="preserve"><value>Have an Excel file of the shift's sales?</value></data>
+  <data name="ارفعه وهنملأ الخانات تحت تلقائيًا، وتراجعها وتعدّل قبل التقفيل" xml:space="preserve"><value>Upload it and we'll fill in the fields below — you review and edit before closing</value></data>
+  <data name="ملخص الشيفت" xml:space="preserve"><value>Shift summary</value></data>
+  <data name="فحص قبل التقفيل" xml:space="preserve"><value>Checks before closing</value></data>
+  <data name="لازم الاتنين يبقوا أخضر" xml:space="preserve"><value>Both must be green</value></data>
+  <data name="مجموع القنوات = إجمالي الشيفت" xml:space="preserve"><value>Channels total = shift gross</value></data>
+  <data name="مجموع القنوات ≠ إجمالي الشيفت" xml:space="preserve"><value>Channels total ≠ shift gross</value></data>
+  <data name="مجموع طرق الدفع = إجمالي الشيفت" xml:space="preserve"><value>Payments total = shift gross</value></data>
+  <data name="مجموع طرق الدفع ≠ إجمالي الشيفت" xml:space="preserve"><value>Payments total ≠ shift gross</value></data>
+  <data name="صورة تقرير الـ POS المطبوع أو PDF — بتتحفظ مع الشيفت" xml:space="preserve"><value>A photo of the printed POS report or a PDF — kept with the shift</value></data>
+  <data name="أي حاجة غير عادية في الشيفت..." xml:space="preserve"><value>Anything unusual in this shift...</value></data>
+  <data name="تقفيل الشيفت" xml:space="preserve"><value>Close the shift</value></data>
+  <data name="بعد التقفيل الشيفت بيتقفل عليك، ومدير الفرع بيعتمد اليوم" xml:space="preserve"><value>Once closed the shift is locked for you, and the branch manager approves the day</value></data>
+  <data name="النطاق = يسجّل شيفتات أنهي فروع" xml:space="preserve"><value>Scope = which branches' shifts they log</value></data>
+  <data name="النطاق = يعتمد أيام أنهي فروع" xml:space="preserve"><value>Scope = which branches' days they approve</value></data>
+  <data name="{0} · {1}" xml:space="preserve"><value>{0} · {1}</value></data>
+  <!-- 2026-10-24: branch manager picks a shift. -->
+  <data name="اختار الشيفت اللي هتسجّله:" xml:space="preserve"><value>Choose the shift you are logging:</value></data>
+  <!-- 2026-11-22: Inventory («المخزن»), phase 1. -->
+  <data name="المخزن" xml:space="preserve"><value>Inventory</value></data>
+  <data name="طلبات البضاعة" xml:space="preserve"><value>Goods orders</value></data>
+  <data name="مطلوب قبل" xml:space="preserve"><value>Needed by</value></data>
+  <data name="أُرسل بعد موعد الطلب الإضافي" xml:space="preserve"><value>Sent after the extra-order cutoff</value></data>
+  <data name="تعديل المسودة" xml:space="preserve"><value>Edit draft</value></data>
+  <data name="فتح في طلبات الفروع" xml:space="preserve"><value>Open in branch orders</value></data>
+  <data name="إلغاء الطلب" xml:space="preserve"><value>Cancel order</value></data>
+  <data name="سبب الرفض" xml:space="preserve"><value>Rejection reason</value></data>
+  <data name="الصنف" xml:space="preserve"><value>Item</value></data>
+  <data name="المطلوب" xml:space="preserve"><value>Requested</value></data>
+  <data name="المعتمد" xml:space="preserve"><value>Approved</value></data>
+  <data name="المشحون" xml:space="preserve"><value>Sent</value></data>
+  <data name="المستلم" xml:space="preserve"><value>Received</value></data>
+  <data name="ملاحظة / تالف" xml:space="preserve"><value>Note / damaged</value></data>
+  <data name="تالف" xml:space="preserve"><value>Damaged</value></data>
+  <data name="معلّق: {0}" xml:space="preserve"><value>Pending: {0}</value></data>
+  <data name="ملاحظة الفرع" xml:space="preserve"><value>Branch note</value></data>
+  <data name="ملاحظة الاستلام" xml:space="preserve"><value>Receipt note</value></data>
+  <data name="كل الطلبات" xml:space="preserve"><value>All orders</value></data>
+  <data name="طلب بضاعة" xml:space="preserve"><value>Order goods</value></data>
+  <data name="طلب بضاعة من المخزن الرئيسي" xml:space="preserve"><value>Order goods from the main warehouse</value></data>
+  <data name="السلة فاضية — زوّد كمية أي صنف." xml:space="preserve"><value>The basket is empty — add a quantity to any item.</value></data>
+  <data name="{0} أصناف" xml:space="preserve"><value>{0} items</value></data>
+  <data name="أنشئ الطلب وسيصل مباشرة لمدير المخزن" xml:space="preserve"><value>Create the order — it goes straight to the warehouse manager</value></data>
+  <data name="مسودة غير مرسلة" xml:space="preserve"><value>Unsent draft</value></data>
+  <data name="ابحث عن صنف..." xml:space="preserve"><value>Search for an item...</value></data>
+  <data name="الوحدة" xml:space="preserve"><value>Unit</value></data>
+  <data name="الكمية المطلوبة" xml:space="preserve"><value>Quantity requested</value></data>
+  <data name="أقل" xml:space="preserve"><value>Less</value></data>
+  <data name="أكتر" xml:space="preserve"><value>More</value></data>
+  <data name="مفيش أصناف مطابقة للبحث." xml:space="preserve"><value>No items match the search.</value></data>
+  <data name="سلة الطلب" xml:space="preserve"><value>Order basket</value></data>
+  <data name="نوع الطلب" xml:space="preserve"><value>Order type</value></data>
+  <data name="طلب إضافي لنفس اليوم — وقت الطلب: {0}." xml:space="preserve"><value>Same-day extra order — ordered at {0}.</value></data>
+  <data name="بعد موعد {0} — ممكن مايتجهزش النهارده." xml:space="preserve"><value>After the {0} cutoff — it may not be prepared today.</value></data>
+  <data name="مطلوب وصوله قبل" xml:space="preserve"><value>Needed by</value></data>
+  <data name="ملاحظات للمخزن" xml:space="preserve"><value>Notes for the warehouse</value></data>
+  <data name="مثال: نحتاج الحليب قبل الويكند..." xml:space="preserve"><value>e.g. we need the milk before the weekend...</value></data>
+  <data name="مرفقات (اختياري)" xml:space="preserve"><value>Attachments (optional)</value></data>
+  <data name="صور أو PDF — لحد {0} ملفات، 10 م.ب للملف." xml:space="preserve"><value>Images or PDF — up to {0} files, 10 MB each.</value></data>
+  <data name="إرسال الطلب للمخزن الرئيسي" xml:space="preserve"><value>Send the order to the main warehouse</value></data>
+  <data name="إلغاء المسودة" xml:space="preserve"><value>Cancel draft</value></data>
+  <data name="في الطريق" xml:space="preserve"><value>On the way</value></data>
+  <data name="منتهية" xml:space="preserve"><value>Closed</value></data>
+  <data name="مسودات" xml:space="preserve"><value>Drafts</value></data>
+  <data name="طلبات الفروع من المخزن الرئيسي وحالتها" xml:space="preserve"><value>Branch orders from the main warehouse and their status</value></data>
+  <data name="مفيش طلبات هنا." xml:space="preserve"><value>No orders here.</value></data>
+  <data name="رقم الطلب" xml:space="preserve"><value>Order no.</value></data>
+  <data name="الأصناف" xml:space="preserve"><value>Items</value></data>
+  <data name="أُرسل" xml:space="preserve"><value>Sent</value></data>
+  <data name="إجراء" xml:space="preserve"><value>Action</value></data>
+  <data name="تكملة" xml:space="preserve"><value>Continue</value></data>
+  <data name="استلام الطلب" xml:space="preserve"><value>Receive order</value></data>
+  <data name="فرق {0}" xml:space="preserve"><value>Diff {0}</value></data>
+  <data name="جزئي" xml:space="preserve"><value>Partial</value></data>
+  <data name="تأكيد الاستلام مع بلاغ عن الفرق" xml:space="preserve"><value>Confirm receipt and report the difference</value></data>
+  <data name="مطلوبة عند وجود فرق أو تالف" xml:space="preserve"><value>Required when there is a difference or damage</value></data>
+  <data name="شحنة من المخزن الرئيسي" xml:space="preserve"><value>Shipment from the main warehouse</value></data>
+  <data name="بانتظار تأكيد الاستلام" xml:space="preserve"><value>Awaiting receipt confirmation</value></data>
+  <data name="راجع الكميات اللي وصلتك فعلًا" xml:space="preserve"><value>Check the quantities that actually arrived</value></data>
+  <data name="الكمية المستلمة معبّأة مسبقًا بالمشحون" xml:space="preserve"><value>Received is pre-filled with what was sent</value></data>
+  <data name="المستلم فعليًا" xml:space="preserve"><value>Actually received</value></data>
+  <data name="إرفاق صورة" xml:space="preserve"><value>Attach photo</value></data>
+  <data name="ملخص الاستلام" xml:space="preserve"><value>Receipt summary</value></data>
+  <data name="أصناف مطابقة" xml:space="preserve"><value>Matching items</value></data>
+  <data name="أصناف بها فرق" xml:space="preserve"><value>Items with a difference</value></data>
+  <data name="بانتظار شحنة لاحقة" xml:space="preserve"><value>Awaiting a later shipment</value></data>
+  <data name="عند التأكيد يزيد رصيد الفرع بالكميات المستلمة فقط، والمتبقي يفضل معلّق عند المخزن." xml:space="preserve"><value>On confirmation the branch stock increases by the received quantities only; the rest stays pending at the warehouse.</value></data>
+  <data name="لو فيه فرق أو تالف لازم ترفق صورة، والمخزن هيوصله إشعار بالفرق مع التفاصيل." xml:space="preserve"><value>If anything differs or is damaged, attach a photo — the warehouse is notified of the difference with the details.</value></data>
+  <data name="ملاحظات الاستلام (اختياري)" xml:space="preserve"><value>Receipt notes (optional)</value></data>
+  <data name="طلبات الفروع" xml:space="preserve"><value>Branch orders</value></data>
+  <data name="قيد التجهيز" xml:space="preserve"><value>Preparing</value></data>
+  <data name="مرفوضة / ملغاة" xml:space="preserve"><value>Rejected / cancelled</value></data>
+  <data name="مدير المخزن" xml:space="preserve"><value>Warehouse manager</value></data>
+  <data name="رصيد المخزن" xml:space="preserve"><value>Warehouse stock</value></data>
+  <data name="ملخص" xml:space="preserve"><value>Summary</value></data>
+  <data name="طلبات جديدة" xml:space="preserve"><value>New orders</value></data>
+  <data name="{0} منها عاجلة" xml:space="preserve"><value>{0} urgent</value></data>
+  <data name="مفيش طلبات عاجلة" xml:space="preserve"><value>No urgent orders</value></data>
+  <data name="أقدمها اعتُمد {0}" xml:space="preserve"><value>Oldest approved {0}</value></data>
+  <data name="شُحنت اليوم" xml:space="preserve"><value>Shipped today</value></data>
+  <data name="عبر {0} فروع" xml:space="preserve"><value>To {0} branches</value></data>
+  <data name="أصناف تحت الحد في المخزن" xml:space="preserve"><value>Warehouse items below minimum</value></data>
+  <data name="تحتاج شراء من الموردين" xml:space="preserve"><value>Need buying from suppliers</value></data>
+  <data name="كل الأصناف فوق الحد" xml:space="preserve"><value>All items above minimum</value></data>
+  <data name="مفيش طلبات في القائمة دي." xml:space="preserve"><value>No orders in this list.</value></data>
+  <data name="بعد الموعد" xml:space="preserve"><value>After cutoff</value></data>
+  <data name="اختار طلب من الجدول." xml:space="preserve"><value>Pick an order from the table.</value></data>
+  <data name="أرسله {0} {1}" xml:space="preserve"><value>Sent by {0} {1}</value></data>
+  <data name="المتاح" xml:space="preserve"><value>Available</value></data>
+  <data name="المتاح أقل من المطلوب" xml:space="preserve"><value>Less available than requested</value></data>
+  <data name="اعتماد جزئي — الباقي {0} معلّق" xml:space="preserve"><value>Partly approved — {0} still pending</value></data>
+  <data name="«المشحون» = المعتمد افتراضيًا — عدّله قبل الشحن لو هتبعت أقل. «تم الشحن» بيخصم من رصيد المخزن." xml:space="preserve"><value>“Sent” defaults to the approved quantity — lower it before shipping if you send less. “Shipped” deducts the warehouse stock.</value></data>
+  <data name="اعتماد وتجهيز" xml:space="preserve"><value>Approve and prepare</value></data>
+  <data name="تم الشحن" xml:space="preserve"><value>Shipped</value></data>
+  <data name="سبب الرفض (مطلوب)" xml:space="preserve"><value>Rejection reason (required)</value></data>
+  <data name="كل تفاصيل الطلب" xml:space="preserve"><value>Full order details</value></data>
+  <data name="اختار الصنف…" xml:space="preserve"><value>Choose an item…</value></data>
+  <data name="الكميات بوحدة الصنف زي ما هي في شيت الجرد" xml:space="preserve"><value>Quantities are in each item's unit as written in the inventory sheet</value></data>
+  <data name="حركة المخزن" xml:space="preserve"><value>Stock movements</value></data>
+  <data name="أصناف نشطة" xml:space="preserve"><value>Active items</value></data>
+  <data name="أصناف لها رصيد" xml:space="preserve"><value>Items in stock</value></data>
+  <data name="تحت الحد" xml:space="preserve"><value>Below minimum</value></data>
+  <data name="حركات المخزن" xml:space="preserve"><value>Stock actions</value></data>
+  <data name="استلام من مورد" xml:space="preserve"><value>Receive from supplier</value></data>
+  <data name="الكمية المستلمة" xml:space="preserve"><value>Quantity received</value></data>
+  <data name="رقم فاتورة المورد (اختياري)" xml:space="preserve"><value>Supplier invoice no. (optional)</value></data>
+  <data name="إضافة للرصيد" xml:space="preserve"><value>Add to stock</value></data>
+  <data name="تسوية جرد" xml:space="preserve"><value>Count adjustment</value></data>
+  <data name="الكمية الفعلية بعد الجرد" xml:space="preserve"><value>Actual quantity after the count</value></data>
+  <data name="سبب التسوية (مطلوب)" xml:space="preserve"><value>Adjustment reason (required)</value></data>
+  <data name="الفرق بين الجرد والرصيد بيتسجل حركة تسوية (+ أو −)." xml:space="preserve"><value>The difference between the count and the balance is recorded as an adjustment (+ or −).</value></data>
+  <data name="تسجيل التسوية" xml:space="preserve"><value>Record adjustment</value></data>
+  <data name="هالك" xml:space="preserve"><value>Wastage</value></data>
+  <data name="كمية الهالك" xml:space="preserve"><value>Wasted quantity</value></data>
+  <data name="السبب (اختياري)" xml:space="preserve"><value>Reason (optional)</value></data>
+  <data name="خصم من الرصيد" xml:space="preserve"><value>Deduct from stock</value></data>
+  <data name="ابحث بالاسم أو كود ERP..." xml:space="preserve"><value>Search by name or ERP code...</value></data>
+  <data name="كل الأقسام" xml:space="preserve"><value>All sections</value></data>
+  <data name="تحت الحد بس" xml:space="preserve"><value>Below minimum only</value></data>
+  <data name="مفيش أصناف مطابقة." xml:space="preserve"><value>No matching items.</value></data>
+  <data name="كود ERP" xml:space="preserve"><value>ERP code</value></data>
+  <data name="الرصيد" xml:space="preserve"><value>Balance</value></data>
+  <data name="الحد الأدنى" xml:space="preserve"><value>Minimum</value></data>
+  <data name="الحركة" xml:space="preserve"><value>Movements</value></data>
+  <data name="كافٍ" xml:space="preserve"><value>Enough</value></data>
+  <data name="مفيش حد" xml:space="preserve"><value>No minimum</value></data>
+  <data name="آخر {0} حركة" xml:space="preserve"><value>Last {0} movements</value></data>
+  <data name="كل الأصناف" xml:space="preserve"><value>All items</value></data>
+  <data name="كل الحركات" xml:space="preserve"><value>All movements</value></data>
+  <data name="مفيش حركات لسه." xml:space="preserve"><value>No movements yet.</value></data>
+  <data name="الكمية" xml:space="preserve"><value>Quantity</value></data>
+  <data name="الرصيد بعدها" xml:space="preserve"><value>Balance after</value></data>
+  <data name="المرجع" xml:space="preserve"><value>Reference</value></data>
+  <data name="صنف جديد" xml:space="preserve"><value>New item</value></data>
+  <data name="تعديل صنف" xml:space="preserve"><value>Edit item</value></data>
+  <data name="متوقف" xml:space="preserve"><value>Inactive</value></data>
+  <data name="اسم الصنف" xml:space="preserve"><value>Item name</value></data>
+  <data name="كود ERP (اختياري)" xml:space="preserve"><value>ERP code (optional)</value></data>
+  <data name="اختار القسم…" xml:space="preserve"><value>Choose a section…</value></data>
+  <data name="وحدة القياس (زي الشيت)" xml:space="preserve"><value>Unit of measure (as in the sheet)</value></data>
+  <data name="اتقرت:" xml:space="preserve"><value>Read as:</value></data>
+  <data name="مش مقروءة بالكامل:" xml:space="preserve"><value>Not fully read:</value></data>
+  <data name="الرصيد بيتحسب بالوحدة دي زي ما هي (علبة / جالون / كيس / قطعة)." xml:space="preserve"><value>Stock is counted in this unit as written (box / gallon / bag / piece).</value></data>
+  <data name="الحد الأدنى للمخزن" xml:space="preserve"><value>Warehouse minimum</value></data>
+  <data name="رجوع" xml:space="preserve"><value>Back</value></data>
+  <data name="استيراد الأصناف" xml:space="preserve"><value>Import items</value></data>
+  <data name="استيراد" xml:space="preserve"><value>Import</value></data>
+  <data name="استيراد الأصناف من شيت الجرد" xml:space="preserve"><value>Import items from the inventory sheet</value></data>
+  <data name="بيتقري شيت «01» بس — الأقسام والأصناف والوحدات. باقي الشيتات (الاستلام، الطلب الإضافي، الملخص، الأيام) مش بتتقري." xml:space="preserve"><value>Only sheet “01” is read — sections, items and units. The other sheets (receipt, extra order, summary, days) are not read.</value></data>
+  <data name="ملف Excel (.xlsx)" xml:space="preserve"><value>Excel file (.xlsx)</value></data>
+  <data name="معاينة بس (من غير حفظ)" xml:space="preserve"><value>Preview only (nothing saved)</value></data>
+  <data name="الصنف بيتطابق بكود ERP، ولو مفيش كود بالاسم — فتكرار الاستيراد مش بيكرر أصناف." xml:space="preserve"><value>Items are matched by ERP code, or by name when there is no code — importing again never duplicates items.</value></data>
+  <data name="الاستيراد مش بيغيّر الحد الأدنى ولا الاسم الإنجليزي ولا حالة الصنف، ولا الاسم لو اتعدّل من الشاشة." xml:space="preserve"><value>The import never changes the minimum, the English name, the item status, or a name edited on screen.</value></data>
+  <data name="الوحدات اللي مش واضحة بتتساب زي ما هي وبتظهر في التقرير — مفيش تخمين." xml:space="preserve"><value>Unclear units are kept as written and listed in the report — nothing is guessed.</value></data>
+  <data name="تقرير الاستيراد" xml:space="preserve"><value>Import report</value></data>
+  <data name="معاينة — ماتحفظش حاجة" xml:space="preserve"><value>Preview — nothing was saved</value></data>
+  <data name="اتحفظ" xml:space="preserve"><value>Saved</value></data>
+  <data name="أصناف بأسماء في الشيت" xml:space="preserve"><value>Named items in the sheet</value></data>
+  <data name="اتضافت" xml:space="preserve"><value>Created</value></data>
+  <data name="اتحدّثت" xml:space="preserve"><value>Updated</value></data>
+  <data name="زي ما هي" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="اتسابت" xml:space="preserve"><value>Skipped</value></data>
+  <data name="من غير كود ERP" xml:space="preserve"><value>Without ERP code</value></data>
+  <data name="سطور فاضية (اتسابت)" xml:space="preserve"><value>Blank rows (skipped)</value></data>
+  <data name="أقسام جديدة" xml:space="preserve"><value>New sections</value></data>
+  <data name="القسم في الشيت" xml:space="preserve"><value>Sheet section</value></data>
+  <data name="سطور اتسابت ({0})" xml:space="preserve"><value>Skipped rows ({0})</value></data>
+  <data name="سطر {0}" xml:space="preserve"><value>Row {0}</value></data>
+  <data name="وحدات مش مقروءة بالكامل ({0})" xml:space="preserve"><value>Units not fully read ({0})</value></data>
+  <data name="الوحدة في الشيت" xml:space="preserve"><value>Sheet unit</value></data>
+  <data name="الناقص" xml:space="preserve"><value>Missing</value></data>
+  <data name="عدد الأصناف" xml:space="preserve"><value>Items</value></data>
+  <data name="أصناف من غير كود ERP ({0})" xml:space="preserve"><value>Items without an ERP code ({0})</value></data>
+  <data name="{0} صنف — معروض {1} · {2} من غير كود ERP" xml:space="preserve"><value>{0} items — {1} shown · {2} without ERP code</value></data>
+  <data name="استيراد من Excel" xml:space="preserve"><value>Import from Excel</value></data>
+  <data name="النشطة" xml:space="preserve"><value>Active</value></data>
+  <data name="المتوقفة" xml:space="preserve"><value>Inactive</value></data>
+  <data name="مفيش أصناف لسه — ابدأ باستيراد شيت الجرد." xml:space="preserve"><value>No items yet — start by importing the inventory sheet.</value></data>
+  <data name="التعبئة" xml:space="preserve"><value>Pack</value></data>
+  <data name="بدون كود" xml:space="preserve"><value>No code</value></data>
+  <data name="غير مقروءة" xml:space="preserve"><value>Not read</value></data>
+  <data name="من الشيت" xml:space="preserve"><value>From sheet</value></data>
+  <data name="مراحل الطلب" xml:space="preserve"><value>Order steps</value></data>
+  <data name="اليوم {0}" xml:space="preserve"><value>Today {0}</value></data>
+  <data name="أمس {0}" xml:space="preserve"><value>Yesterday {0}</value></data>
+  <data name="غدًا" xml:space="preserve"><value>Tomorrow</value></data>
+  <data name="الطلب اتغيّر من شوية من حساب تاني — حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>The order was just changed from another account — refresh the page and try again.</value></data>
+  <data name="الطلب ده اتبعت خلاص — مينفعش يتعدّل." xml:space="preserve"><value>This order was already sent — it can't be edited.</value></data>
+  <data name="نوع الطلب أو الأولوية مش صحيحة." xml:space="preserve"><value>The order type or priority is not valid.</value></data>
+  <data name="تاريخ «مطلوب وصوله قبل» لازم يكون النهارده أو بعده." xml:space="preserve"><value>“Needed by” must be today or later.</value></data>
+  <data name="فيه صنف في الطلب مش موجود أو متوقف." xml:space="preserve"><value>An item in the order doesn't exist or is inactive.</value></data>
+  <data name="كمية «{0}» مش صحيحة (رقم موجب، لحد 3 أرقام عشرية)." xml:space="preserve"><value>The quantity of “{0}” is not valid (a positive number, up to 3 decimals).</value></data>
+  <data name="السلة فاضية — زوّد كمية صنف واحد على الأقل." xml:space="preserve"><value>The basket is empty — add a quantity to at least one item.</value></data>
+  <data name="أقصى عدد {0} ملفات للطلب." xml:space="preserve"><value>At most {0} files per order.</value></data>
+  <data name="تم إرسال الطلب {0} للمخزن الرئيسي." xml:space="preserve"><value>Order {0} was sent to the main warehouse.</value></data>
+  <data name="تم حفظ الطلب {0} كمسودة." xml:space="preserve"><value>Order {0} was saved as a draft.</value></data>
+  <data name="مينفعش تلغي الطلب بعد ما المخزن اعتمده." xml:space="preserve"><value>The order can't be cancelled after the warehouse approved it.</value></data>
+  <data name="تم إلغاء الطلب {0}." xml:space="preserve"><value>Order {0} was cancelled.</value></data>
+  <data name="الطلب ده مش مستني اعتماد." xml:space="preserve"><value>This order is not waiting for approval.</value></data>
+  <data name="«{0}»: المعتمد لازم يكون بين 0 و{1} (المطلوب {2}، المتاح {3})." xml:space="preserve"><value>“{0}”: approved must be between 0 and {1} (requested {2}, available {3}).</value></data>
+  <data name="اعتمد كمية لصنف واحد على الأقل — أو ارفض الطلب." xml:space="preserve"><value>Approve a quantity for at least one item — or reject the order.</value></data>
+  <data name="تم اعتماد الطلب {0} — قيد التجهيز." xml:space="preserve"><value>Order {0} approved — now preparing.</value></data>
+  <data name="مينفعش ترفض الطلب ده في حالته الحالية." xml:space="preserve"><value>This order can't be rejected in its current status.</value></data>
+  <data name="سبب الرفض مطلوب." xml:space="preserve"><value>A rejection reason is required.</value></data>
+  <data name="سبب الرفض أطول من 500 حرف." xml:space="preserve"><value>The rejection reason is longer than 500 characters.</value></data>
+  <data name="تم رفض الطلب {0}." xml:space="preserve"><value>Order {0} was rejected.</value></data>
+  <data name="الطلب ده مش جاهز للشحن (لازم يتعتمد الأول، ومايكونش اتشحن قبل كده)." xml:space="preserve"><value>This order is not ready to ship (it must be approved first and not shipped already).</value></data>
+  <data name="«{0}»: المشحون لازم يكون بين 0 و{1} (المعتمد)." xml:space="preserve"><value>“{0}”: sent must be between 0 and {1} (approved).</value></data>
+  <data name="مفيش أي كمية هتتشحن — لو مش هتشحن حاجة ارفض الطلب." xml:space="preserve"><value>Nothing would be shipped — if you are not sending anything, reject the order.</value></data>
+  <data name="رصيد «{0}» في المخزن مش كفاية: المتاح {1} والمطلوب شحنه {2}. قلّل الكمية أو استلم من المورد الأول." xml:space="preserve"><value>Not enough “{0}” in the warehouse: {1} available, {2} to ship. Lower the quantity or receive from the supplier first.</value></data>
+  <data name="تم شحن الطلب {0} وخصم الكميات من المخزن." xml:space="preserve"><value>Order {0} shipped and the quantities deducted from the warehouse.</value></data>
+  <data name="الطلب ده اتأكد استلامه قبل كده أو لسه ماتشحنش." xml:space="preserve"><value>This order was already received or hasn't shipped yet.</value></data>
+  <data name="«{0}»: المستلم لازم يكون بين 0 و{1} (المشحون)." xml:space="preserve"><value>“{0}”: received must be between 0 and {1} (sent).</value></data>
+  <data name="ملاحظة «{0}» أطول من 500 حرف." xml:space="preserve"><value>The note on “{0}” is longer than 500 characters.</value></data>
+  <data name="صور بس" xml:space="preserve"><value>Images only</value></data>
+  <data name="فيه فرق أو صنف تالف — لازم ترفق صورة واحدة على الأقل." xml:space="preserve"><value>There is a difference or a damaged item — attach at least one photo.</value></data>
+  <data name="تم تأكيد استلام {0} بفروقات — المخزن وصله إشعار." xml:space="preserve"><value>Receipt of {0} confirmed with differences — the warehouse was notified.</value></data>
+  <data name="تم تأكيد استلام {0} وإضافة الكميات لرصيد الفرع." xml:space="preserve"><value>Receipt of {0} confirmed and added to the branch stock.</value></data>
+  <data name="أرسل الطلب" xml:space="preserve"><value>Order sent</value></data>
+  <data name="ملغي" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="اعتمده المخزن" xml:space="preserve"><value>Approved by warehouse</value></data>
+  <data name="استلام بفروقات" xml:space="preserve"><value>Received with differences</value></data>
+  <data name="استلام الفرع" xml:space="preserve"><value>Branch receipt</value></data>
+  <data name="الملف مش Excel صالح (.xlsx) أو مقفول بكلمة سر." xml:space="preserve"><value>The file is not a valid Excel workbook (.xlsx) or is password-protected.</value></data>
+  <data name="تصنيف غير معروف «{0}»" xml:space="preserve"><value>Unknown category “{0}”</value></data>
+  <data name="وحدة القياس فاضية" xml:space="preserve"><value>Empty unit of measure</value></data>
+  <data name="كود ERP مكرر في الملف «{0}»" xml:space="preserve"><value>Duplicate ERP code in the file “{0}”</value></data>
+  <data name="اسم مكرر في الملف من غير كود ERP" xml:space="preserve"><value>Duplicate name in the file without an ERP code</value></data>
+  <data name="بيطابق صنف تاني في نفس الملف" xml:space="preserve"><value>Matches another item in the same file</value></data>
+  <data name="تعذّر الحفظ — فيه كود ERP في الملف مستخدم لصنف تاني. راجع الأصناف وجرّب تاني." xml:space="preserve"><value>Could not save — an ERP code in the file is used by another item. Check the items and try again.</value></data>
+  <data name="الملف مفيهوش شيت «{0}» — ارفع ملف الجرد اليومي للفرع." xml:space="preserve"><value>The file has no sheet “{0}” — upload the branch daily inventory workbook.</value></data>
+  <data name="الصنف قبل أول قسم" xml:space="preserve"><value>Item before the first section</value></data>
+  <data name="اسم الصنف مطلوب." xml:space="preserve"><value>The item name is required.</value></data>
+  <data name="اسم الصنف أطول من 200 حرف." xml:space="preserve"><value>The item name is longer than 200 characters.</value></data>
+  <data name="الاسم الإنجليزي أطول من 200 حرف." xml:space="preserve"><value>The English name is longer than 200 characters.</value></data>
+  <data name="كود ERP أطول من 50 حرف." xml:space="preserve"><value>The ERP code is longer than 50 characters.</value></data>
+  <data name="وحدة القياس مطلوبة." xml:space="preserve"><value>The unit of measure is required.</value></data>
+  <data name="وحدة القياس أطول من 50 حرف." xml:space="preserve"><value>The unit of measure is longer than 50 characters.</value></data>
+  <data name="التصنيف مش صحيح." xml:space="preserve"><value>The category is not valid.</value></data>
+  <data name="اختار القسم." xml:space="preserve"><value>Choose the section.</value></data>
+  <data name="الحد الأدنى لازم يكون رقم موجب (لحد 3 أرقام عشرية)." xml:space="preserve"><value>The minimum must be a positive number (up to 3 decimals).</value></data>
+  <data name="كود ERP «{0}» مستخدم لصنف تاني." xml:space="preserve"><value>ERP code “{0}” is used by another item.</value></data>
+  <data name="تم حفظ الصنف «{0}»." xml:space="preserve"><value>Item “{0}” saved.</value></data>
+  <data name="تم تفعيل الصنف." xml:space="preserve"><value>Item activated.</value></data>
+  <data name="تم إيقاف الصنف — مش هيظهر في الطلبات الجديدة." xml:space="preserve"><value>Item deactivated — it won't show in new orders.</value></data>
+  <data name="اسم القسم أطول من 100 حرف." xml:space="preserve"><value>The section name is longer than 100 characters.</value></data>
+  <data name="تم حفظ القسم «{0}»." xml:space="preserve"><value>Section “{0}” saved.</value></data>
+  <data name="الملف لازم يكون .xlsx." xml:space="preserve"><value>The file must be .xlsx.</value></data>
+  <data name="الملف أكبر من 10 م.ب." xml:space="preserve"><value>The file is larger than 10 MB.</value></data>
+  <data name="اختار الصنف." xml:space="preserve"><value>Choose the item.</value></data>
+  <data name="الملاحظة أطول من 500 حرف." xml:space="preserve"><value>The note is longer than 500 characters.</value></data>
+  <data name="المرجع أطول من 100 حرف." xml:space="preserve"><value>The reference is longer than 100 characters.</value></data>
+  <data name="اكتب الكمية الفعلية بعد الجرد (رقم موجب، لحد 3 أرقام عشرية)." xml:space="preserve"><value>Enter the actual quantity after the count (a positive number, up to 3 decimals).</value></data>
+  <data name="سبب التسوية مطلوب." xml:space="preserve"><value>An adjustment reason is required.</value></data>
+  <data name="الكمية لازم تكون رقم أكبر من صفر (لحد 3 أرقام عشرية)." xml:space="preserve"><value>The quantity must be greater than zero (up to 3 decimals).</value></data>
+  <data name="الرصيد مطابق للجرد — مفيش تسوية." xml:space="preserve"><value>The balance matches the count — no adjustment.</value></data>
+  <data name="الكمية أكبر من رصيد «{0}» ({1})." xml:space="preserve"><value>The quantity is more than the “{0}” balance ({1}).</value></data>
+  <data name="الرصيد اتغيّر من شوية — حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>The balance just changed — refresh the page and try again.</value></data>
+  <data name="تم استلام {0} {1} من «{2}»." xml:space="preserve"><value>Received {0} {1} of “{2}”.</value></data>
+  <data name="تم تسجيل هالك {0} {1} من «{2}»." xml:space="preserve"><value>Recorded wastage of {0} {1} of “{2}”.</value></data>
+  <data name="تمت تسوية «{0}» على {1}." xml:space="preserve"><value>“{0}” adjusted to {1}.</value></data>
+  <data name="الملفات اللي اخترتها ماتحفظتش — اختارها تاني." xml:space="preserve"><value>The files you chose were not saved — choose them again.</value></data>
+  <data name="الطلب ده مش مستني تأكيد استلام." xml:space="preserve"><value>This order is not waiting for a receipt confirmation.</value></data>
+  <data name="الصور اللي اخترتها ماتحفظتش — اختارها تاني." xml:space="preserve"><value>The photos you chose were not saved — choose them again.</value></data>
+  <data name="نصف مصنّع" xml:space="preserve"><value>Semi-finished</value></data>
+  <data name="مشروبات" xml:space="preserve"><value>Beverages</value></data>
+  <data name="تغليف" xml:space="preserve"><value>Packaging</value></data>
+  <data name="مستهلكات" xml:space="preserve"><value>Consumables</value></data>
+  <data name="منتجات" xml:space="preserve"><value>Products</value></data>
+  <data name="أغذية" xml:space="preserve"><value>Food</value></data>
+  <data name="مخبوزات" xml:space="preserve"><value>Bakery</value></data>
+  <data name="طلب إضافي" xml:space="preserve"><value>Extra order</value></data>
+  <data name="طلب عادي" xml:space="preserve"><value>Regular order</value></data>
+  <data name="شحن لفرع" xml:space="preserve"><value>Shipped to branch</value></data>
+  <data name="استلام من المخزن" xml:space="preserve"><value>Received from warehouse</value></data>
+  <data name="مخزن واحد للشركة — مالهاش نطاق" xml:space="preserve"><value>One company warehouse — no scope</value></data>
+  <data name="الأصناف واحدة للشركة كلها — مالهاش نطاق" xml:space="preserve"><value>Items are company-wide — no scope</value></data>
+  <data name="مفتاح — بيشوف طلبات كل الفروع" xml:space="preserve"><value>On/off — sees every branch's orders</value></data>
+  <data name="النطاق = يطلب لأنهي فروع" xml:space="preserve"><value>Scope = which branches they order for</value></data>
+  <data name="النطاق = يأكد استلام أنهي فروع" xml:space="preserve"><value>Scope = which branches' receipts they confirm</value></data>
+  <data name="النطاق = طلبات أنهي فروع يشوفها" xml:space="preserve"><value>Scope = which branches' orders they see</value></data>
+  <!-- 2026-11-28: Inventory phase 2 (branch daily inventory, transfers, opening balances, reports) -->
+  <data name="Opening (G)" xml:space="preserve"><value>Opening (G)</value></data>
+  <data name="Stock On Hand (K)" xml:space="preserve"><value>Stock On Hand (K)</value></data>
+  <data name="«{0}»: {1}" xml:space="preserve"><value>&quot;{0}&quot;: {1}</value></data>
+  <data name="«{0}»: المستلم لازم يكون بين 0 و{1} (المبعوت)." xml:space="preserve"><value>&quot;{0}&quot;: received must be between 0 and {1} (sent).</value></data>
+  <data name="«إجمالي المستلم» = كل اللي اتستلم (من المخزن + من فروع)، و«تحويل وارد» = جزء منه جه من فروع تانية." xml:space="preserve"><value>&quot;Total received&quot; = everything received (from the warehouse + from branches); &quot;Transfer in&quot; = the part that came from other branches.</value></data>
+  <data name="أصناف" xml:space="preserve"><value>Items</value></data>
+  <data name="أصناف تحت الحد" xml:space="preserve"><value>Items below minimum</value></data>
+  <data name="أصناف ليها حركة" xml:space="preserve"><value>Items with activity</value></data>
+  <data name="أيام مفتوحة" xml:space="preserve"><value>Open days</value></data>
+  <data name="إجمالي الطلب" xml:space="preserve"><value>Total ordered</value></data>
+  <data name="إجمالي الفرق" xml:space="preserve"><value>Total variance</value></data>
+  <data name="إجمالي المستلم" xml:space="preserve"><value>Total received</value></data>
+  <data name="إجمالي الهالك" xml:space="preserve"><value>Total wastage</value></data>
+  <data name="اتبعت" xml:space="preserve"><value>Sent</value></data>
+  <data name="اتجردت" xml:space="preserve"><value>Counted</value></data>
+  <data name="اتحفظ {0}" xml:space="preserve"><value>Saved {0}</value></data>
+  <data name="اتستلم" xml:space="preserve"><value>Received</value></data>
+  <data name="اتسجل رصيد افتتاحي لـ {0} صنف، اتستبدل {1}، واتساب {2} (ليهم رصيد افتتاحي قبل كده)." xml:space="preserve"><value>Opening balance posted for {0} items, {1} replaced, {2} skipped (they already had an opening balance).</value></data>
+  <data name="اتقفلت" xml:space="preserve"><value>Closed</value></data>
+  <data name="اختار الفرع المستلم للتحويل." xml:space="preserve"><value>Choose the branch receiving the transfer.</value></data>
+  <data name="اختار ملف Excel (.xlsx)." xml:space="preserve"><value>Choose an Excel file (.xlsx).</value></data>
+  <data name="ارفع ملف الجرد اليومي بنفس الشكل (شيت «01»): الأصناف بتتطابق بكود ERP أو بالاسم." xml:space="preserve"><value>Upload the daily inventory workbook in the same layout (sheet &quot;01&quot;): items are matched by ERP code or by name.</value></data>
+  <data name="استبدال رصيد «{0}» هيخلّي الرصيد بالسالب (اتصرف منه بعد الافتتاحي)." xml:space="preserve"><value>Replacing &quot;{0}&quot; would make its balance negative (stock was used after the opening).</value></data>
+  <data name="افتتاحي" xml:space="preserve"><value>Opening</value></data>
+  <data name="افتتاحي أول يوم" xml:space="preserve"><value>First-day opening</value></data>
+  <data name="افتح ←" xml:space="preserve"><value>Open →</value></data>
+  <data name="الأيام بتتقفل بالترتيب — قفّل الأقدم الأول." xml:space="preserve"><value>Days close in order — close the oldest first.</value></data>
+  <data name="الاسم أو كود ERP" xml:space="preserve"><value>Name or ERP code</value></data>
+  <data name="الافتراضي" xml:space="preserve"><value>Default</value></data>
+  <data name="التبويبات" xml:space="preserve"><value>Tabs</value></data>
+  <data name="التحويل بيتبعت لما الفرع المرسل يقفل جرد يومه، والفرع المستلم يأكد اللي وصله فعلًا." xml:space="preserve"><value>A transfer is sent when the sending branch closes its day; the receiving branch confirms what actually arrived.</value></data>
+  <data name="التحويل ده اتأكد استلامه قبل كده أو اتسحب." xml:space="preserve"><value>This transfer was already received or was withdrawn.</value></data>
+  <data name="التحويل ده مش متاح لحسابك." xml:space="preserve"><value>This transfer isn&apos;t available to your account.</value></data>
+  <data name="التحويلات بين الفروع" xml:space="preserve"><value>Transfers between branches</value></data>
+  <data name="التقفيل بيسجّل المبيعات والهالك والتحويلات في رصيد الفرع، وبيخلّي رصيد بكرة الافتتاحي = الجرد الفعلي. بعد التقفيل اليوم بيبقى للعرض بس." xml:space="preserve"><value>Closing posts the sales, wastage and transfers to the branch stock and makes tomorrow&apos;s opening = the physical count. After closing, the day is read-only.</value></data>
+  <data name="الجرد الفعلي" xml:space="preserve"><value>Physical count</value></data>
+  <data name="الجلسة انتهت — سجّل الدخول في تبويب جديد وارجع هنا، اللي كتبته لسه في الصفحة." xml:space="preserve"><value>Your session expired — sign in in a new tab and come back; what you typed is still on this page.</value></data>
+  <data name="الحد الأدنى للفروع لازم يكون رقم موجب (لحد 3 أرقام عشرية)." xml:space="preserve"><value>The branch minimum must be a positive number (up to 3 decimals).</value></data>
+  <data name="الختامي" xml:space="preserve"><value>Closing</value></data>
+  <data name="الرصيد الافتتاحي" xml:space="preserve"><value>Opening balances</value></data>
+  <data name="الرصيد الختامي بالسالب — علّم «تأكيد»." xml:space="preserve"><value>Negative closing — tick &quot;Confirm&quot;.</value></data>
+  <data name="الرصيد الختامي بالسالب — لازم تسجّل الجرد الفعلي." xml:space="preserve"><value>Negative closing — enter the physical count.</value></data>
+  <data name="السبب (مطلوب)" xml:space="preserve"><value>Reason (required)</value></data>
+  <data name="السبب أطول من {0} حرف." xml:space="preserve"><value>The reason is longer than {0} characters.</value></data>
+  <data name="الصنف ده متوقف." xml:space="preserve"><value>This item is deactivated.</value></data>
+  <data name="الصنف متكرر في الملف" xml:space="preserve"><value>Item appears twice in the file</value></data>
+  <data name="الصنف مش موجود." xml:space="preserve"><value>Item not found.</value></data>
+  <data name="الطلب" xml:space="preserve"><value>Order</value></data>
+  <data name="الفرع المستلم" xml:space="preserve"><value>Receiving branch</value></data>
+  <data name="الفرع المستلم للتحويل مش موجود." xml:space="preserve"><value>The receiving branch doesn&apos;t exist.</value></data>
+  <data name="الفرع ده قفل أول يوم جرد خلاص — الرصيد الافتتاحي بيتسجل قبل أول يوم متقفل بس." xml:space="preserve"><value>This branch has already closed an inventory day — opening balances can only be set before the first closed day.</value></data>
+  <data name="الفرع ده مش في نطاقك." xml:space="preserve"><value>This branch is outside your scope.</value></data>
+  <data name="الفرق = المستلم − المشحون (زي شيت «receipt confirmation»). الطلبات المسودة والملغية والمرفوضة مش داخلة." xml:space="preserve"><value>Variance = received − sent (as in the &quot;receipt confirmation&quot; sheet). Draft, cancelled and rejected orders are excluded.</value></data>
+  <data name="الكميات لازم تكون أرقام موجبة (لحد 3 أرقام عشرية)." xml:space="preserve"><value>Quantities must be positive numbers (up to 3 decimals).</value></data>
+  <data name="المبعوت" xml:space="preserve"><value>Sent</value></data>
+  <data name="المخزن الرئيسي" xml:space="preserve"><value>Main warehouse</value></data>
+  <data name="المعاينة انتهت أو اتغيرت — ارفع الملف تاني." xml:space="preserve"><value>The preview expired or changed — upload the file again.</value></data>
+  <data name="الملاحظة أطول من {0} حرف." xml:space="preserve"><value>The note is longer than {0} characters.</value></data>
+  <data name="الملف لازم يكون .xlsx" xml:space="preserve"><value>The file must be .xlsx</value></data>
+  <data name="الهالك" xml:space="preserve"><value>Wastage</value></data>
+  <data name="اليوم التجاري الحالي" xml:space="preserve"><value>Current business day</value></data>
+  <data name="اليوم اللي بعده" xml:space="preserve"><value>Next day</value></data>
+  <data name="اليوم اللي قبله" xml:space="preserve"><value>Previous day</value></data>
+  <data name="اليوم ده قبل آخر يوم متقفل ({0}) — مينفعش يتجرد." xml:space="preserve"><value>This day is before the last closed day ({0}) — it can&apos;t be entered.</value></data>
+  <data name="اليوم ده متقفل — للعرض بس." xml:space="preserve"><value>This day is closed — read-only.</value></data>
+  <data name="اليوم متقفل — للعرض بس." xml:space="preserve"><value>The day is closed — read-only.</value></data>
+  <data name="بصفر (اتسابوا)" xml:space="preserve"><value>Zero (skipped)</value></data>
+  <data name="بيتحفظ…" xml:space="preserve"><value>Saving…</value></data>
+  <data name="بيتفتح آخر يوم متقفل بس ({0})." xml:space="preserve"><value>Only the latest closed day can be reopened ({0}).</value></data>
+  <data name="بيتفتح آخر يوم متقفل بس." xml:space="preserve"><value>Only the latest closed day can be reopened.</value></data>
+  <data name="تأكيد التقفيل" xml:space="preserve"><value>Confirm closing</value></data>
+  <data name="تأكيد الرصيد السالب" xml:space="preserve"><value>Confirm negative balance</value></data>
+  <data name="تحويل" xml:space="preserve"><value>Transfer</value></data>
+  <data name="تحويل صادر" xml:space="preserve"><value>Transfer out</value></data>
+  <data name="تحويل لفرع" xml:space="preserve"><value>Transfer to branch</value></data>
+  <data name="تحويل من فرع" xml:space="preserve"><value>Transfer from branch</value></data>
+  <data name="تحويل وارد" xml:space="preserve"><value>Transfer in</value></data>
+  <data name="تحويلات واردة" xml:space="preserve"><value>Incoming transfers</value></data>
+  <data name="تسوية الجرد اليومي" xml:space="preserve"><value>Daily count adjustment</value></data>
+  <data name="تصدير Excel" xml:space="preserve"><value>Export Excel</value></data>
+  <data name="تقرير الطلبات والاستلام" xml:space="preserve"><value>Orders &amp; receipts report</value></data>
+  <data name="تقفيل اليوم" xml:space="preserve"><value>Close the day</value></data>
+  <data name="تلف خارجي" xml:space="preserve"><value>External damage</value></data>
+  <data name="تلف داخلي" xml:space="preserve"><value>Internal damage</value></data>
+  <data name="تم تأكيد استلام التحويل {0} بفروقات — الفرع المرسل وصله إشعار." xml:space="preserve"><value>Transfer {0} received with differences — the sending branch was notified.</value></data>
+  <data name="تم تأكيد استلام التحويل {0} وإضافة الكميات لرصيد الفرع." xml:space="preserve"><value>Transfer {0} received and added to the branch stock.</value></data>
+  <data name="تم تقفيل جرد يوم {0}." xml:space="preserve"><value>Inventory day {0} closed.</value></data>
+  <data name="تم حفظ حدود الفرع." xml:space="preserve"><value>Branch minimums saved.</value></data>
+  <data name="تم فتح يوم {0} للتعديل — حركاته اتلغت لحد ما يتقفل تاني." xml:space="preserve"><value>Day {0} reopened — its movements were reversed until it is closed again.</value></data>
+  <data name="جرد اليوم" xml:space="preserve"><value>Daily inventory</value></data>
+  <data name="حالة الحفظ" xml:space="preserve"><value>Save status</value></data>
+  <data name="حد الفرع" xml:space="preserve"><value>Branch minimum</value></data>
+  <data name="حدود الفروع" xml:space="preserve"><value>Branch minimums</value></data>
+  <data name="حركات اليوم هتتلغي بحركات عكسية مربوطة بيها، والتحويلات اللي لسه ماتستلمتش هتتسحب لحد ما اليوم يتقفل تاني." xml:space="preserve"><value>The day&apos;s movements will be reversed by linked reversal movements, and transfers not yet received will be withdrawn until the day is closed again.</value></data>
+  <data name="حصل تعارض في الحفظ — جرّب تاني." xml:space="preserve"><value>Save conflict — try again.</value></data>
+  <data name="ختامي آخر يوم" xml:space="preserve"><value>Last-day closing</value></data>
+  <data name="رصيد «{0}» هيبقى بالسالب — راجع المبيعات والهالك أو سجّل الجرد الفعلي." xml:space="preserve"><value>&quot;{0}&quot; would go negative — check the sales and wastage or enter the physical count.</value></data>
+  <data name="رصيد افتتاحي" xml:space="preserve"><value>Opening balance</value></data>
+  <data name="رصيد الفرع" xml:space="preserve"><value>Branch balance</value></data>
+  <data name="رقم التحويل" xml:space="preserve"><value>Transfer no.</value></data>
+  <data name="زيادة إنتاج" xml:space="preserve"><value>Over production</value></data>
+  <data name="زيادة مخزون" xml:space="preserve"><value>Over stock</value></data>
+  <data name="سبب الهالك" xml:space="preserve"><value>Wastage reason</value></data>
+  <data name="سبب الهالك أطول من {0} حرف." xml:space="preserve"><value>The wastage reason is longer than {0} characters.</value></data>
+  <data name="سبب الهالك مطلوب لما يكون فيه هالك." xml:space="preserve"><value>A wastage reason is required when there is wastage.</value></data>
+  <data name="سبب فتح اليوم مطلوب." xml:space="preserve"><value>A reason for reopening the day is required.</value></data>
+  <data name="سجل الجرد" xml:space="preserve"><value>Inventory history</value></data>
+  <data name="سجل فتح اليوم" xml:space="preserve"><value>Reopen log</value></data>
+  <data name="سطر" xml:space="preserve"><value>Row</value></data>
+  <data name="سيب الخانة فاضية عشان الفرع ياخد الحد الافتراضي للصنف." xml:space="preserve"><value>Leave a field empty for the branch to use the item&apos;s default minimum.</value></data>
+  <data name="سيبه فاضي عشان مايتغيّرش" xml:space="preserve"><value>Leave empty to keep them unchanged</value></data>
+  <data name="عرض بس — الأرقام الحالية لحد ما الفرع يقفل اليوم." xml:space="preserve"><value>View only — current figures until the branch closes the day.</value></data>
+  <data name="عند التأكيد يزيد رصيد فرعك بالكميات المستلمة فقط، والفرع المرسل بيوصله إشعار لو فيه فرق." xml:space="preserve"><value>On confirmation your branch stock increases by the received quantities only; the sending branch is notified of any difference.</value></data>
+  <data name="غير صالح" xml:space="preserve"><value>Invalid</value></data>
+  <data name="فتح" xml:space="preserve"><value>Open</value></data>
+  <data name="فتح اليوم" xml:space="preserve"><value>Reopen the day</value></data>
+  <data name="فيه {0} صنف ليهم حركة ماتجردوش." xml:space="preserve"><value>{0} items with activity were not counted.</value></data>
+  <data name="فيه {0} صنف ماتجردش — علّم «تأكيد التقفيل» وقفّل تاني." xml:space="preserve"><value>{0} items were not counted — tick &quot;Confirm closing&quot; and close again.</value></data>
+  <data name="فيه فرع مستلم من غير كمية تحويل." xml:space="preserve"><value>A receiving branch is set without a transfer quantity.</value></data>
+  <data name="فيها فرق" xml:space="preserve"><value>With variance</value></data>
+  <data name="قفل أول يوم جرد" xml:space="preserve"><value>first day closed</value></data>
+  <data name="قفله" xml:space="preserve"><value>Closed by</value></data>
+  <data name="لازم تقفل يوم {0} الأول — الأيام بتتقفل بالترتيب." xml:space="preserve"><value>Close {0} first — days close in order.</value></data>
+  <data name="لسه ماتبدأش" xml:space="preserve"><value>Not started</value></data>
+  <data name="لـ" xml:space="preserve"><value>For</value></data>
+  <data name="للفرع: قبل أول يوم جرد متقفل بس. الصنف اللي ليه رصيد افتتاحي قبل كده بيتساب، إلا لو اخترت «استبدال» وكتبت السبب — ساعتها بيتسجل الفرق بس." xml:space="preserve"><value>For a branch: only before its first closed day. An item that already has an opening balance is skipped unless you choose &quot;Replace&quot; and give a reason — then only the difference is posted.</value></data>
+  <data name="له حركة" xml:space="preserve"><value>Has activity</value></data>
+  <data name="له حركة / رصيد" xml:space="preserve"><value>Has activity / balance</value></data>
+  <data name="ماتحفظش — هنحاول تاني" xml:space="preserve"><value>Not saved — will retry</value></data>
+  <data name="ماتفتحش" xml:space="preserve"><value>never opened</value></data>
+  <data name="مبعوتة من فروعي" xml:space="preserve"><value>Sent by my branches</value></data>
+  <data name="مبيعات الفرع" xml:space="preserve"><value>Branch sales</value></data>
+  <data name="متقفل" xml:space="preserve"><value>Closed</value></data>
+  <data name="مسحوب" xml:space="preserve"><value>Withdrawn</value></data>
+  <data name="مسحوب: يوم الجرد بتاع الفرع المرسل اتفتح للتعديل." xml:space="preserve"><value>Withdrawn: the sending branch&apos;s inventory day was reopened.</value></data>
+  <data name="مش رقم موجب صالح (لحد 3 أرقام عشرية)" xml:space="preserve"><value>Not a valid positive number (up to 3 decimals)</value></data>
+  <data name="مش متطابق" xml:space="preserve"><value>Unmatched</value></data>
+  <data name="مش مسموح لحسابك يحفظ هنا دلوقتي." xml:space="preserve"><value>Your account can&apos;t save here right now.</value></data>
+  <data name="مفتوح" xml:space="preserve"><value>Open</value></data>
+  <data name="مفيش أيام جرد في الشهر ده." xml:space="preserve"><value>No inventory days this month.</value></data>
+  <data name="مفيش اتصال بالسيرفر — اللي كتبته لسه في الصفحة وهيتحفظ لما الاتصال يرجع." xml:space="preserve"><value>No connection to the server — what you typed is still on the page and will be saved when the connection returns.</value></data>
+  <data name="مفيش تحويلات هنا." xml:space="preserve"><value>No transfers here.</value></data>
+  <data name="مفيش طلبات في الشهر ده." xml:space="preserve"><value>No orders this month.</value></data>
+  <data name="مفيش فروع." xml:space="preserve"><value>No branches.</value></data>
+  <data name="ملاحظات الاستلام" xml:space="preserve"><value>Receipt notes</value></data>
+  <data name="ملخص الشهر" xml:space="preserve"><value>Monthly summary</value></data>
+  <data name="من الأيام المتقفلة بس" xml:space="preserve"><value>closed days only</value></data>
+  <data name="مينفعش تجرد يوم لسه ماجاش." xml:space="preserve"><value>You can&apos;t enter a day that hasn&apos;t come yet.</value></data>
+  <data name="مينفعش تحوّل لنفس الفرع." xml:space="preserve"><value>You can&apos;t transfer to the same branch.</value></data>
+  <data name="مينفعش يتفتح: إلغاء حركات اليوم هيخلّي رصيد صنف بالسالب." xml:space="preserve"><value>Can&apos;t reopen: reversing the day&apos;s movements would make an item&apos;s balance negative.</value></data>
+  <data name="مينفعش يتفتح: فيه تحويل من اليوم ده الفرع التاني أكّد استلامه." xml:space="preserve"><value>Can&apos;t reopen: a transfer from this day was already confirmed by the other branch.</value></data>
+  <data name="هالك (زيادة إنتاج)" xml:space="preserve"><value>Wastage (over production)</value></data>
+  <data name="هالك (زيادة مخزون)" xml:space="preserve"><value>Wastage (over stock)</value></data>
+  <data name="واردة لتأكيد الاستلام" xml:space="preserve"><value>Incoming to confirm</value></data>
+  <data name="يوم الجرد" xml:space="preserve"><value>Inventory day</value></data>
+  <data name="← كل التحويلات" xml:space="preserve"><value>← All transfers</value></data>
+  <data name="{0} يوم متقفل" xml:space="preserve"><value>{0} closed days</value></data>
+  <data name="{0} يوم مفتوح" xml:space="preserve"><value>{0} open days</value></data>
+  <data name="أضف كل الأصناف تحت الحد ({0})" xml:space="preserve"><value>Add all items below minimum ({0})</value></data>
+  <data name="اتفتح {0} مرة" xml:space="preserve"><value>reopened {0}×</value></data>
+  <data name="استبدال الرصيد الافتتاحي الموجود ({0} صنف) — السبب" xml:space="preserve"><value>Replace the existing opening balance ({0} items) — reason</value></data>
+  <data name="تطبيق على: {0}" xml:space="preserve"><value>Apply to: {0}</value></data>
+  <data name="تقفيل جرد يوم {0}" xml:space="preserve"><value>Close inventory day {0}</value></data>
+  <data name="رصيد افتتاحي موجود: {0}" xml:space="preserve"><value>Existing opening balance: {0}</value></data>
+  <data name="قفله {0} {1}." xml:space="preserve"><value>Closed by {0} {1}.</value></data>
+  <data name="من {0} إلى {1}" xml:space="preserve"><value>From {0} to {1}</value></data>
+  <data name="منه {0} تحويل من فروع" xml:space="preserve"><value>of which {0} transferred from branches</value></data>
+  <data name="منهم {0} ليهم رصيد افتتاحي قبل كده" xml:space="preserve"><value>{0} of them already have an opening balance</value></data>
+  <data name="يوم الجرد {0}" xml:space="preserve"><value>Inventory day {0}</value></data>
+  <data name="النطاق = جرد أنهي فروع يشوفه (وملخص الشهر وتقرير الطلبات)" xml:space="preserve"><value>Scope = which branches&apos; inventory they see (and the monthly summary and orders report)</value></data>
+  <data name="النطاق = يجرد أنهي فروع" xml:space="preserve"><value>Scope = which branches they count</value></data>
+  <data name="النطاق = يأكد تحويلات أنهي فروع" xml:space="preserve"><value>Scope = which branches&apos; transfers they confirm</value></data>
+  <data name="مفتاح — للمخزن الرئيسي ولأي فرع قبل أول يوم متقفل" xml:space="preserve"><value>Switch — for the main warehouse and any branch before its first closed day</value></data>
+  <data name="الحد الأدنى للفروع (افتراضي)" xml:space="preserve"><value>Branch minimum (default)</value></data>
+  <data name="كل فرع ممكن يغيّره من «حدود الفروع»." xml:space="preserve"><value>Each branch can override it on &quot;Branch minimums&quot;.</value></data>
+  <data name="تحويل {0}" xml:space="preserve"><value>Transfer {0}</value></data>
+  <data name="{0} مخفية" xml:space="preserve"><value>{0} hidden</value></data>
+  <data name="{0} مكوّن" xml:space="preserve"><value>{0} ingredients</value></data>
+  <data name="{0} مكوّن من غير تكلفة" xml:space="preserve"><value>{0} ingredient(s) without a cost</value></data>
+  <data name="«{0} — {1}»: {2} بدل {3} ({4})" xml:space="preserve"><value>&quot;{0} — {1}&quot;: {2} instead of {3} ({4})</value></data>
+  <data name="«{0}»: أكمل بيانات الوحدة للصنف الأول (وحدة الوصفة وعددها في وحدة المخزن)." xml:space="preserve"><value>&quot;{0}&quot;: complete the item&apos;s unit data first (recipe unit and how many per stock unit).</value></data>
+  <data name="آخر تغيير للتكلفة:" xml:space="preserve"><value>Cost last changed:</value></data>
+  <data name="أساس الحساب" xml:space="preserve"><value>Basis</value></data>
+  <data name="أساسي" xml:space="preserve"><value>Base</value></data>
+  <data name="أسعار الشركة" xml:space="preserve"><value>Company prices</value></data>
+  <data name="أسعار مختلفة" xml:space="preserve"><value>Different prices</value></data>
+  <data name="أسعار مختلفة عن الرئيس" xml:space="preserve"><value>Prices that differ from HQ</value></data>
+  <data name="أسعار وإتاحة {0}" xml:space="preserve"><value>Prices and availability at {0}</value></data>
+  <data name="أضف وصفة" xml:space="preserve"><value>Add a recipe</value></data>
+  <data name="أعمدة اختيارية في الصف الأول: «Recipe Unit» و«Recipe Units per UOM» و«Cost» — بتملأ جسر الوحدات والتكلفة (لمن يعدّل التكلفة بس)، والخانة الفاضية مش بتمسح قيمة موجودة." xml:space="preserve"><value>Optional row-1 columns &quot;Recipe Unit&quot;, &quot;Recipe Units per UOM&quot; and &quot;Cost&quot; fill the unit bridge and cost (only for users who edit costs); an empty cell never clears an existing value.</value></data>
+  <data name="أقصى عدد أحجام {0}." xml:space="preserve"><value>At most {0} sizes.</value></data>
+  <data name="أقصى عدد مكونات {0}." xml:space="preserve"><value>At most {0} ingredients.</value></data>
+  <data name="أكمل بيانات الوحدة للصنف" xml:space="preserve"><value>Complete the item&apos;s unit data</value></data>
+  <data name="أو عدّل الأسعار تحت ودوس «حفظ التغييرات» تاني." xml:space="preserve"><value>Or change the prices below and press &quot;Save changes&quot; again.</value></data>
+  <data name="أين يُستخدم الصنف" xml:space="preserve"><value>Where the item is used</value></data>
+  <data name="أين يُستخدم الصنف ({0} منتج) وسجل التكلفة" xml:space="preserve"><value>Where the item is used ({0} products) and cost history</value></data>
+  <data name="أيوه، رجّع لمنيو الشركة" xml:space="preserve"><value>Yes, reset to the company menu</value></data>
+  <data name="إضافة مكوّن" xml:space="preserve"><value>Add ingredient</value></data>
+  <data name="إعادة الضبط لمنيو الشركة" xml:space="preserve"><value>Reset to the company menu</value></data>
+  <data name="إيقاف المنتج" xml:space="preserve"><value>Deactivate product</value></data>
+  <data name="إيقاف تصنيف بيخفي منتجاته من منيو كل الفروع (مفيش حذف)." xml:space="preserve"><value>Deactivating a category hides its products from every branch menu (nothing is deleted).</value></data>
+  <data name="ابحث باسم الصنف أو كود ERP" xml:space="preserve"><value>Search by item name or ERP code</value></data>
+  <data name="ابحث في المنيو..." xml:space="preserve"><value>Search the menu...</value></data>
+  <data name="اتعملت نسخة «{0}» — موقوفة لحد ما تراجعها وتفعّلها." xml:space="preserve"><value>Copy &quot;{0}&quot; created — inactive until you review and activate it.</value></data>
+  <data name="اختار التصنيف." xml:space="preserve"><value>Choose the category.</value></data>
+  <data name="اختار التصنيف…" xml:space="preserve"><value>Choose a category…</value></data>
+  <data name="اختر ما يُباع عندك وعدّل سعره لو لزم" xml:space="preserve"><value>Choose what you sell and adjust its price if needed</value></data>
+  <data name="استخدم المقترح" xml:space="preserve"><value>Use the suggestion</value></data>
+  <data name="اسم التصنيف أطول من 100 حرف." xml:space="preserve"><value>The category name is longer than 100 characters.</value></data>
+  <data name="اسم الحجم أطول من 50 حرف." xml:space="preserve"><value>The size name is longer than 50 characters.</value></data>
+  <data name="اسم الحجم مطلوب." xml:space="preserve"><value>The size name is required.</value></data>
+  <data name="اسم المنتج" xml:space="preserve"><value>Product name</value></data>
+  <data name="اسم المنتج أطول من {0} حرف." xml:space="preserve"><value>The product name is longer than {0} characters.</value></data>
+  <data name="اسم المنتج مطلوب." xml:space="preserve"><value>The product name is required.</value></data>
+  <data name="الأحجام والأسعار" xml:space="preserve"><value>Sizes and prices</value></data>
+  <data name="الأسعار" xml:space="preserve"><value>Prices</value></data>
+  <data name="الأسعار دي بعيدة عن سعر الشركة بأكتر من ±{0}% — تأكد قبل الحفظ:" xml:space="preserve"><value>These prices are more than ±{0}% away from the company price — confirm before saving:</value></data>
+  <data name="الأسعار شاملة الضريبة ({0}%) — الهامش على السعر الصافي." xml:space="preserve"><value>Prices include VAT ({0}%) — the margin uses the net price.</value></data>
+  <data name="الأسعار شاملة الضريبة ({0}%) — الهامش محسوب على السعر بعد خصم الضريبة." xml:space="preserve"><value>Prices include VAT ({0}%) — the margin is calculated on the price without VAT.</value></data>
+  <data name="الأسعار من غير الضريبة ({0}%) — الضريبة بتتضاف على العميل." xml:space="preserve"><value>Prices exclude VAT ({0}%) — VAT is added for the customer.</value></data>
+  <data name="الأسعار من غير الضريبة ({0}%)." xml:space="preserve"><value>Prices exclude VAT ({0}%).</value></data>
+  <data name="الإجمالي (الحجم {0})" xml:space="preserve"><value>Total (size {0})</value></data>
+  <data name="الاسم الإنجليزي أطول من {0} حرف." xml:space="preserve"><value>The English name is longer than {0} characters.</value></data>
+  <data name="التصنيف «{0}» موجود بالفعل." xml:space="preserve"><value>The category &quot;{0}&quot; already exists.</value></data>
+  <data name="التصنيف موقوف" xml:space="preserve"><value>Category inactive</value></data>
+  <data name="التكلفة «{0}» مش رقم صحيح" xml:space="preserve"><value>The cost &quot;{0}&quot; is not a valid number</value></data>
+  <data name="التكلفة لازم تكون رقم موجب (لحد 4 أرقام عشرية)." xml:space="preserve"><value>The cost must be a positive number (up to 4 decimals).</value></data>
+  <data name="التكلفة ما اتغيرتش لسه." xml:space="preserve"><value>The cost has not changed yet.</value></data>
+  <data name="الحجم" xml:space="preserve"><value>Size</value></data>
+  <data name="الحجم «{0}» مكرر." xml:space="preserve"><value>The size &quot;{0}&quot; is repeated.</value></data>
+  <data name="السعر" xml:space="preserve"><value>Price</value></data>
+  <data name="السعر ({0})" xml:space="preserve"><value>Price ({0})</value></data>
+  <data name="السعر الصافي" xml:space="preserve"><value>Net price</value></data>
+  <data name="الصنف «{0}» متوقف — شيله من الوصفة." xml:space="preserve"><value>The item &quot;{0}&quot; is inactive — remove it from the recipe.</value></data>
+  <data name="الصنف مش مستخدم في أي وصفة." xml:space="preserve"><value>The item is not used in any recipe.</value></data>
+  <data name="الصورة (اختياري)" xml:space="preserve"><value>Image (optional)</value></data>
+  <data name="الفرع يتحكم في الإتاحة والسعر فقط. الوصفات والتكلفة بتفضل من الإدارة عشان الأرقام تفضل موحّدة بين الفروع. سعر بعيد عن سعر الشركة بأكتر من ±{0}% بيطلب تأكيد." xml:space="preserve"><value>The branch controls availability and price only. Recipes and costs stay with HQ so the numbers stay the same across branches. A price more than ±{0}% from the company price asks for confirmation.</value></data>
+  <data name="الفروع اللي سعرها مختلف عن سعر الشركة، والمنتجات المخفية في كل فرع." xml:space="preserve"><value>Branches whose price differs from the company price, and the products hidden in each branch.</value></data>
+  <data name="الكميات المعلّمة «يتأثر بالحجم» تُضرب في المعامل، والباقي ثابت" xml:space="preserve"><value>Quantities marked &quot;Scales with size&quot; are multiplied by the factor; the rest stay fixed</value></data>
+  <data name="الكمية المخصصة لحجم لازم تكون رقم أكبر من صفر (لحد 4 أرقام عشرية)." xml:space="preserve"><value>A per-size quantity must be a number above zero (up to 4 decimals).</value></data>
+  <data name="الكود «{0}» مستخدم لمنتج تاني." xml:space="preserve"><value>The code &quot;{0}&quot; is used by another product.</value></data>
+  <data name="الكود أطول من {0} حرف." xml:space="preserve"><value>The code is longer than {0} characters.</value></data>
+  <data name="المتاحة" xml:space="preserve"><value>Available</value></data>
+  <data name="المخفية" xml:space="preserve"><value>Hidden</value></data>
+  <data name="المعامل" xml:space="preserve"><value>Factor</value></data>
+  <data name="المكونات" xml:space="preserve"><value>Ingredients</value></data>
+  <data name="المكونات دي مالهاش تكلفة:" xml:space="preserve"><value>These ingredients have no cost:</value></data>
+  <data name="المكوّن" xml:space="preserve"><value>Ingredient</value></data>
+  <data name="المكوّن (من أصناف المخزن)" xml:space="preserve"><value>Ingredient (from inventory items)</value></data>
+  <data name="المكوّن «{0}» متكرر — اكتبه مرة واحدة." xml:space="preserve"><value>The ingredient &quot;{0}&quot; is repeated — list it once.</value></data>
+  <data name="الملف فيه أعمدة التكلفة / الوحدة، بس حسابك مش بيعدّل التكلفة — اتسابت." xml:space="preserve"><value>The file has cost / unit columns, but your account does not edit costs — they were ignored.</value></data>
+  <data name="المنتج" xml:space="preserve"><value>Product</value></data>
+  <data name="المنتج موقوف — مش ظاهر في منيو أي فرع لحد ما تفعّله." xml:space="preserve"><value>The product is inactive — it is not on any branch menu until you activate it.</value></data>
+  <data name="المنتجات" xml:space="preserve"><value>Products</value></data>
+  <data name="المنتجات والأحجام" xml:space="preserve"><value>Products and sizes</value></data>
+  <data name="المنتجات والوصفات" xml:space="preserve"><value>Products and recipes</value></data>
+  <data name="المنيو" xml:space="preserve"><value>Menu</value></data>
+  <data name="المنيو الرئيسي واحد للشركة كلها — مالهاش نطاق" xml:space="preserve"><value>One company menu — no scope</value></data>
+  <data name="المنيو والوصفات" xml:space="preserve"><value>Menu and recipes</value></data>
+  <data name="النطاق = يتحكم في منيو أنهي فروع" xml:space="preserve"><value>Scope = which branches&apos; menus they control</value></data>
+  <data name="النطاق = أسعار وإتاحة أنهي فروع يشوفها (المنيو الرئيسي للكل)" xml:space="preserve"><value>Scope = which branches&apos; prices and availability they see (the company menu for everyone)</value></data>
+  <data name="مفتاح — التكلفة واحدة للشركة كلها" xml:space="preserve"><value>Switch — costs are company-wide</value></data>
+  <data name="الهامش" xml:space="preserve"><value>Margin</value></data>
+  <data name="الهدف أقل من {0}%" xml:space="preserve"><value>Target under {0}%</value></data>
+  <data name="الوصف أطول من {0} حرف." xml:space="preserve"><value>The description is longer than {0} characters.</value></data>
+  <data name="الوصفات والتكلفة" xml:space="preserve"><value>Recipes and cost</value></data>
+  <data name="الوصفة الأساسية للحجم {0}" xml:space="preserve"><value>Base recipe for size {0}</value></data>
+  <data name="الوصفة مكتملة" xml:space="preserve"><value>Recipe complete</value></data>
+  <data name="بأسعار مخصصة" xml:space="preserve"><value>With custom prices</value></data>
+  <data name="باكيت" xml:space="preserve"><value>pkt</value></data>
+  <data name="بالإنجليزي" xml:space="preserve"><value>English</value></data>
+  <data name="بدون وصفة" xml:space="preserve"><value>No recipe</value></data>
+  <data name="بسعر مخصص" xml:space="preserve"><value>Custom price</value></data>
+  <data name="بعيدة بأكتر من ±{0}%" xml:space="preserve"><value>More than ±{0}% away</value></data>
+  <data name="بيانات المنتج (الاسم، التصنيف، الكود، الصورة)" xml:space="preserve"><value>Product details (name, category, code, image)</value></data>
+  <data name="تأكيد الحفظ" xml:space="preserve"><value>Confirm and save</value></data>
+  <data name="تحت هامش %" xml:space="preserve"><value>Under margin %</value></data>
+  <data name="تختلف عن سعر الشركة" xml:space="preserve"><value>Differ from the company price</value></data>
+  <data name="تصنيفات المنيو" xml:space="preserve"><value>Menu categories</value></data>
+  <data name="تعديل الصنف والتكلفة" xml:space="preserve"><value>Edit the item and cost</value></data>
+  <data name="تعذّر الحفظ — الكود مستخدم أو المنتج اتعدّل من حساب تاني. حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>Could not save — the code is in use or the product was changed from another account. Refresh and try again.</value></data>
+  <data name="تفعيل المنتج" xml:space="preserve"><value>Activate product</value></data>
+  <data name="تكلفة اتحدّثت" xml:space="preserve"><value>Costs updated</value></data>
+  <data name="تكلفة الأساسي" xml:space="preserve"><value>Base cost</value></data>
+  <data name="تكلفة الحجم" xml:space="preserve"><value>Size cost</value></data>
+  <data name="تكلفة الحجم {0} (الأساسي)" xml:space="preserve"><value>Cost of size {0} (base)</value></data>
+  <data name="تكلفة الصنف فيه" xml:space="preserve"><value>Item cost in it</value></data>
+  <data name="تكلفة المنتجات" xml:space="preserve"><value>Product costs</value></data>
+  <data name="تكلفة الوحدة" xml:space="preserve"><value>Unit cost</value></data>
+  <data name="تكلفة غير مكتملة" xml:space="preserve"><value>Incomplete cost</value></data>
+  <data name="تكلفة مرتفعة (فوق {0}%)" xml:space="preserve"><value>High cost (over {0}%)</value></data>
+  <data name="تكلفة وحدة المخزن" xml:space="preserve"><value>Cost per stock unit</value></data>
+  <data name="تكلفة وحدة الوصفة" xml:space="preserve"><value>Cost per recipe unit</value></data>
+  <data name="تم إيقاف التصنيف — منتجاته اختفت من منيو كل الفروع." xml:space="preserve"><value>Category deactivated — its products left every branch menu.</value></data>
+  <data name="تم إيقاف المنتج — اختفى من منيو كل الفروع." xml:space="preserve"><value>Product deactivated — it left every branch menu.</value></data>
+  <data name="تم تفعيل المنتج — رجع في منيو كل الفروع." xml:space="preserve"><value>Product activated — it is back on every branch menu.</value></data>
+  <data name="تم حفظ «{0}»." xml:space="preserve"><value>&quot;{0}&quot; saved.</value></data>
+  <data name="تم حفظ التصنيف «{0}»." xml:space="preserve"><value>Category &quot;{0}&quot; saved.</value></data>
+  <data name="تم حفظ منيو {0}." xml:space="preserve"><value>Menu of {0} saved.</value></data>
+  <data name="جسر وحدات اتحدّث" xml:space="preserve"><value>Unit bridges updated</value></data>
+  <data name="حجم" xml:space="preserve"><value>Size</value></data>
+  <data name="حفظ الوصفة" xml:space="preserve"><value>Save recipe</value></data>
+  <data name="راجع السعر أو الوصفة" xml:space="preserve"><value>review the price or the recipe</value></data>
+  <data name="رجع منيو الفرع لمنيو الشركة (كل المنتجات متاحة بسعر الشركة)." xml:space="preserve"><value>The branch menu is back to the company menu (every product available at the company price).</value></data>
+  <data name="رول" xml:space="preserve"><value>roll</value></data>
+  <data name="سجل التعديلات" xml:space="preserve"><value>Change history</value></data>
+  <data name="سجل تغيير التكلفة" xml:space="preserve"><value>Cost change history</value></data>
+  <data name="سعر «{0} — {1}» لازم يكون رقم موجب (لحد رقمين عشريين)." xml:space="preserve"><value>The price of &quot;{0} — {1}&quot; must be a positive number (up to 2 decimals).</value></data>
+  <data name="سعر البيع" xml:space="preserve"><value>Selling price</value></data>
+  <data name="سعر الحجم «{0}» لازم يكون رقم موجب (لحد رقمين عشريين)." xml:space="preserve"><value>The price of size &quot;{0}&quot; must be a positive number (up to 2 decimals).</value></data>
+  <data name="سعر الشركة" xml:space="preserve"><value>Company price</value></data>
+  <data name="سعر الفرع" xml:space="preserve"><value>Branch price</value></data>
+  <data name="سعر الفرع ({0})" xml:space="preserve"><value>Branch price ({0})</value></data>
+  <data name="سعر مخصص" xml:space="preserve"><value>Custom price</value></data>
+  <data name="شيل الصورة الحالية" xml:space="preserve"><value>Remove the current image</value></data>
+  <data name="صفحة الصنف" xml:space="preserve"><value>item page</value></data>
+  <data name="صور بس (JPG / PNG / WEBP)" xml:space="preserve"><value>images only (JPG / PNG / WEBP)</value></data>
+  <data name="عدد المنتجات" xml:space="preserve"><value>Products</value></data>
+  <data name="عدد المنتجات المخفية" xml:space="preserve"><value>Hidden products</value></data>
+  <data name="عدد وحدات الوصفة «{0}» مش رقم صحيح" xml:space="preserve"><value>The recipe-units count &quot;{0}&quot; is not a valid number</value></data>
+  <data name="عدد وحدات الوصفة لازم يكون رقم أكبر من صفر (لحد 4 أرقام عشرية)." xml:space="preserve"><value>The recipe-units count must be a number above zero (up to 4 decimals).</value></data>
+  <data name="غير مكتمل" xml:space="preserve"><value>Incomplete</value></data>
+  <data name="في {0} تصنيفات" xml:space="preserve"><value>in {0} categories</value></data>
+  <data name="في {0} فروع" xml:space="preserve"><value>in {0} branches</value></data>
+  <data name="في المنيو" xml:space="preserve"><value>On the menu</value></data>
+  <data name="فيه تعديلات مش محفوظة — هتضيع لو خرجت." xml:space="preserve"><value>There are unsaved changes — they will be lost if you leave.</value></data>
+  <data name="فيه حد عدّل منيو الفرع في نفس الوقت — حدّث الصفحة وجرّب تاني." xml:space="preserve"><value>Someone changed the branch menu at the same time — refresh and try again.</value></data>
+  <data name="فيه مكوّن مش موجود في الأصناف." xml:space="preserve"><value>An ingredient is not in the item catalog.</value></data>
+  <data name="قطعة" xml:space="preserve"><value>pcs</value></data>
+  <data name="كام وحدة وصفة في وحدة المخزن" xml:space="preserve"><value>Recipe units per stock unit</value></data>
+  <data name="كل الفروع بتبيع بسعر الشركة." xml:space="preserve"><value>Every branch sells at the company price.</value></data>
+  <data name="كل المنتجات هترجع متاحة بسعر الشركة في {0}. متأكد؟" xml:space="preserve"><value>Every product will be available at the company price in {0} again. Are you sure?</value></data>
+  <data name="كل منتجات الشركة · الأسعار والوصفات في مكان واحد" xml:space="preserve"><value>All company products · prices and recipes in one place</value></data>
+  <data name="كمية «{0}» لازم تكون رقم أكبر من صفر (لحد 4 أرقام عشرية)." xml:space="preserve"><value>The quantity of &quot;{0}&quot; must be a number above zero (up to 4 decimals).</value></data>
+  <data name="كمية مختلفة لحجم معيّن (اختياري)" xml:space="preserve"><value>A different quantity for a size (optional)</value></data>
+  <data name="كود" xml:space="preserve"><value>Code</value></data>
+  <data name="لا يمكن حساب تكلفتها" xml:space="preserve"><value>their cost cannot be calculated</value></data>
+  <data name="لسه مفيش مكونات — دوس «إضافة مكوّن»." xml:space="preserve"><value>No ingredients yet — press &quot;Add ingredient&quot;.</value></data>
+  <data name="لكل {0} ({1} في وحدة المخزن)" xml:space="preserve"><value>per {0} ({1} per stock unit)</value></data>
+  <data name="لكل منتج × حجم: التكلفة من الوصفة وتكلفة الأصناف الحالية، السعر، والهامش." xml:space="preserve"><value>For each product × size: the cost from the recipe and current item costs, the price and the margin.</value></data>
+  <data name="لو سعر مكوّن في المخزن اتغيّر أو كمية في الوصفة اتعدلت، تكلفة المنتج والهامش بيتحدثوا فورًا. والأحجام التانية بتتحسب أوتوماتيك من الوصفة الأساسية × المعامل." xml:space="preserve"><value>If an ingredient&apos;s cost or a recipe quantity changes, the product cost and margin update at once. The other sizes are calculated automatically from the base recipe × the factor.</value></data>
+  <data name="لو غيّرت تكلفة الصنف، كل الأرقام دي بتتغير معاها." xml:space="preserve"><value>If you change the item&apos;s cost, all of these numbers change with it.</value></data>
+  <data name="متوسط التكلفة من السعر" xml:space="preserve"><value>Average cost of price</value></data>
+  <data name="مثال: كيس بن 1 كجم = 1000 جم — والصنف مش هيتستخدم في وصفة غير لما الوحدة وعددها يتكتبوا." xml:space="preserve"><value>Example: a 1 kg coffee bag = 1000 g — the item can&apos;t be used in a recipe until the unit and the count are filled.</value></data>
+  <data name="مخفي في الفرع" xml:space="preserve"><value>Hidden in the branch</value></data>
+  <data name="مش بنحسب رقم ناقص — كمّل تكلفة الأصناف دي من صفحة الصنف." xml:space="preserve"><value>We never show a partial number — complete these items&apos; costs on the item page.</value></data>
+  <data name="مع الموقوفة" xml:space="preserve"><value>Include inactive</value></data>
+  <data name="معامل الحجم «{0}» لازم يكون رقم أكبر من صفر (لحد 3 أرقام عشرية)." xml:space="preserve"><value>The factor of size &quot;{0}&quot; must be a number above zero (up to 3 decimals).</value></data>
+  <data name="مفيش" xml:space="preserve"><value>None</value></data>
+  <data name="مفيش أحجام بالفلتر ده." xml:space="preserve"><value>No sizes match this filter.</value></data>
+  <data name="مفيش تصنيفات لسه." xml:space="preserve"><value>No categories yet.</value></data>
+  <data name="مفيش تعديلات مسجلة." xml:space="preserve"><value>No recorded changes.</value></data>
+  <data name="مفيش جسر وحدات" xml:space="preserve"><value>No unit bridge</value></data>
+  <data name="مفيش صنف بالاسم ده" xml:space="preserve"><value>No item with that name</value></data>
+  <data name="مفيش منتجات بالفلتر ده." xml:space="preserve"><value>No products match this filter.</value></data>
+  <data name="مفيش منتجات في منيو الشركة لسه." xml:space="preserve"><value>The company menu has no products yet.</value></data>
+  <data name="مفيش منتجات لسه — دوس «منتج جديد»." xml:space="preserve"><value>No products yet — press &quot;New product&quot;.</value></data>
+  <data name="مقترح من وحدة القياس:" xml:space="preserve"><value>Suggested from the UOM:</value></data>
+  <data name="مكونات من غير تكلفة" xml:space="preserve"><value>Ingredients without a cost</value></data>
+  <data name="مل" xml:space="preserve"><value>ml</value></data>
+  <data name="ملاحظات التكلفة" xml:space="preserve"><value>Cost notes</value></data>
+  <data name="ملاحظات التكلفة ({0})" xml:space="preserve"><value>Cost notes ({0})</value></data>
+  <data name="ملاحظة «{0}» أطول من {1} حرف." xml:space="preserve"><value>The note on &quot;{0}&quot; is longer than {1} characters.</value></data>
+  <data name="منتج جديد" xml:space="preserve"><value>New product</value></data>
+  <data name="منتجات بتستخدمه" xml:space="preserve"><value>Products using it</value></data>
+  <data name="منتجات بدون وصفة" xml:space="preserve"><value>Products without a recipe</value></data>
+  <data name="منتجات متاحة في الفرع" xml:space="preserve"><value>Products available in the branch</value></data>
+  <data name="منتجات مخفية" xml:space="preserve"><value>Hidden products</value></data>
+  <data name="منتجات مخفية في الفروع" xml:space="preserve"><value>Products hidden in branches</value></data>
+  <data name="منيو الفرع" xml:space="preserve"><value>Branch menu</value></data>
+  <data name="نسبة التكلفة" xml:space="preserve"><value>Cost %</value></data>
+  <data name="نسبة التكلفة %" xml:space="preserve"><value>Cost %</value></data>
+  <data name="نسخ المنتج" xml:space="preserve"><value>Copy product</value></data>
+  <data name="هامش الربح" xml:space="preserve"><value>Profit margin</value></data>
+  <data name="هامش الربح %" xml:space="preserve"><value>Profit margin %</value></data>
+  <data name="و {0} تكلفتها غير مكتملة" xml:space="preserve"><value>and {0} with an incomplete cost</value></data>
+  <data name="وحدة الوصفة" xml:space="preserve"><value>Recipe unit</value></data>
+  <data name="وحدة الوصفة «{0}» مش من القائمة" xml:space="preserve"><value>The recipe unit &quot;{0}&quot; is not in the list</value></data>
+  <data name="وحدة الوصفة مش من القائمة." xml:space="preserve"><value>The recipe unit is not in the list.</value></data>
+  <data name="وحدة الوصفة وعددها في وحدة المخزن لازم يتكتبوا مع بعض، أو يتسابوا فاضيين." xml:space="preserve"><value>The recipe unit and its count per stock unit must be filled together, or both left empty.</value></data>
+  <data name="وحدة الوصفة وعددها لازم يتكتبوا مع بعض" xml:space="preserve"><value>The recipe unit and its count must be filled together</value></data>
+  <data name="ورقة" xml:space="preserve"><value>sheet</value></data>
+  <data name="وصفة المنتج" xml:space="preserve"><value>Product recipe</value></data>
+  <data name="وصفة واحدة أساسية لكل منتج × معامل الحجم — التكلفة بتتحسب لحظيًا من تكلفة الأصناف." xml:space="preserve"><value>One base recipe per product × the size factor — the cost is calculated live from the item costs.</value></data>
+  <data name="يتأثر بالحجم" xml:space="preserve"><value>Scales with size</value></data>
+  <data name="يُباع في الفرع" xml:space="preserve"><value>Sold in the branch</value></data>
+  <data name="(يُضاف لاحقًا)" xml:space="preserve"><value>(added later)</value></data>
+  <data name="* بعض المبيعات حصلت قبل ما يتسجل أي نسخة للوصفة — اتحسبت بالوصفة الحالية." xml:space="preserve"><value>* Some sales happened before any recipe version was saved — they were calculated with the current recipe.</value></data>
+  <data name="{0} · إقفال" xml:space="preserve"><value>{0} · close</value></data>
+  <data name="{0} · راجع من مدير الفرع" xml:space="preserve"><value>{0} · returned by the branch manager</value></data>
+  <data name="{0} · مفتوح منذ {1}" xml:space="preserve"><value>{0} · open since {1}</value></data>
+  <data name="{0} طلب معلّق" xml:space="preserve"><value>{0} held order(s)</value></data>
+  <data name="{0} — اليوم التجاري {1}. اختار شيفت فاضي يتسجّل باسمك (كاشير واحد لكل شيفت)." xml:space="preserve"><value>{0} — business day {1}. Pick a free shift to open it in your name (one cashier per shift).</value></data>
+  <data name="«{0}» مش متاح دلوقتي — شيله من الطلب." xml:space="preserve"><value>"{0}" is not available right now — remove it from the order.</value></data>
+  <data name="«{0}»: الباقي للمرتجع {1} بس." xml:space="preserve"><value>"{0}": only {1} left to refund.</value></data>
+  <data name="أرقام الشيفت مش متطابقة (القنوات / طرق الدفع / التطبيقات) — بلّغ مدير الفرع." xml:space="preserve"><value>The shift numbers don't match (channels / payment methods / apps) — tell the branch manager.</value></data>
+  <data name="أضف إلى الطلب" xml:space="preserve"><value>Add to order</value></data>
+  <data name="إضافة دفعة جزئية" xml:space="preserve"><value>Add a partial payment</value></data>
+  <data name="إعادة طباعة الإيصال" xml:space="preserve"><value>Reprint receipt</value></data>
+  <data name="إعدادات نقطة البيع" xml:space="preserve"><value>POS settings</value></data>
+  <data name="إقفال الشيفت" xml:space="preserve"><value>Close shift</value></data>
+  <data name="إلغاء الطلب #{0}" xml:space="preserve"><value>Void order #{0}</value></data>
+  <data name="إيصال" xml:space="preserve"><value>Receipt</value></data>
+  <data name="ابحث عن منتج..." xml:space="preserve"><value>Search for a product...</value></data>
+  <data name="اتشال" xml:space="preserve"><value>Dropped</value></data>
+  <data name="اتعلّق الطلب #{0}." xml:space="preserve"><value>Order #{0} is on hold.</value></data>
+  <data name="اتلغى {0} بواسطة {1} — السبب: {2}" xml:space="preserve"><value>Voided {0} by {1} — reason: {2}</value></data>
+  <data name="اختار الأصناف والكميات اللي هترجع." xml:space="preserve"><value>Choose the items and quantities to refund.</value></data>
+  <data name="اختار تطبيق التوصيل." xml:space="preserve"><value>Choose the delivery app.</value></data>
+  <data name="اختار طريقة الدفع." xml:space="preserve"><value>Choose the payment method.</value></data>
+  <data name="اختار طريقة رد المبلغ." xml:space="preserve"><value>Choose how the money is paid back.</value></data>
+  <data name="اختار نوع الطلب." xml:space="preserve"><value>Choose the order type.</value></data>
+  <data name="اختر الحجم" xml:space="preserve"><value>Choose the size</value></data>
+  <data name="ادفع أو شيل الطلبات المعلّقة الأول." xml:space="preserve"><value>Pay or drop the held orders first.</value></data>
+  <data name="استكمال" xml:space="preserve"><value>Resume</value></data>
+  <data name="استكمال من نقطة البيع" xml:space="preserve"><value>Resume on the POS</value></data>
+  <data name="اسم الشركة واللوجو بيتاخدوا من إعدادات الشركة. العملة والضريبة من «إعدادات الصيانة»." xml:space="preserve"><value>The company name and logo come from the company settings. Currency and VAT come from "Maintenance settings".</value></data>
+  <data name="افتح الشيفت أولًا" xml:space="preserve"><value>Open your shift first</value></data>
+  <data name="افتح الشيفت أولًا." xml:space="preserve"><value>Open your shift first.</value></data>
+  <data name="افتح نقطة البيع" xml:space="preserve"><value>Open the POS</value></data>
+  <data name="اكتب النقد الفعلي اللي في الدرج (رقم موجب، لحد رقمين عشريين)." xml:space="preserve"><value>Enter the actual cash in the drawer (a positive number, up to two decimals).</value></data>
+  <data name="الأرقام اللي بالقفل جاية من طلباتك في نقطة البيع ولا تتعدّل. بعد الإقفال يعتمد مدير الفرع اليوم من «المبيعات اليومية»." xml:space="preserve"><value>The locked numbers come from your POS orders and can't be edited. After closing, the branch manager approves the day from "Daily sales".</value></data>
+  <data name="الأسعار اتغيّرت من شوية — راجع الإجمالي الجديد وادفع تاني." xml:space="preserve"><value>Prices changed a moment ago — check the new total and pay again.</value></data>
+  <data name="الأسعار اتغيّرت — راجع الإجمالي الجديد." xml:space="preserve"><value>Prices changed — check the new total.</value></data>
+  <data name="الأصناف اللي بتتباع زي ما هي من غير وصفة" xml:space="preserve"><value>Items sold as they are, without a recipe</value></data>
+  <data name="الإلغاء بيشيل الطلب من مبيعات الشيفت ومن خصم المكونات. مسموح بس في نفس الشيفت قبل ما يتقفل." xml:space="preserve"><value>A void removes the order from the shift's sales and from the ingredient deduction. Allowed only on the same shift before it is closed.</value></data>
+  <data name="الإلغاء بيكون في نفس الشيفت قبل ما يتقفل بس — بعد كده اعمل مرتجع." xml:space="preserve"><value>A void is only possible on the same shift before it is closed — after that, make a refund.</value></data>
+  <data name="الإيصال" xml:space="preserve"><value>Receipt</value></data>
+  <data name="الباقي" xml:space="preserve"><value>Change</value></data>
+  <data name="الباقي على العميل" xml:space="preserve"><value>Still due</value></data>
+  <data name="الباقي للعميل" xml:space="preserve"><value>Change</value></data>
+  <data name="الباقي للمرتجع" xml:space="preserve"><value>Left to refund</value></data>
+  <data name="التفصيل" xml:space="preserve"><value>Breakdown</value></data>
+  <data name="الجلسة انتهت — سجّل الدخول في تبويب جديد وارجع هنا، الطلب لسه في الشاشة." xml:space="preserve"><value>Your session expired — sign in in a new tab and come back; the order is still on screen.</value></data>
+  <data name="الدفع" xml:space="preserve"><value>Payment</value></data>
+  <data name="الرقم الضريبي (اختياري)" xml:space="preserve"><value>VAT number (optional)</value></data>
+  <data name="الرقم الضريبي أطول من 30 حرف." xml:space="preserve"><value>The VAT number is longer than 30 characters.</value></data>
+  <data name="الرقم الضريبي: {0}" xml:space="preserve"><value>VAT no.: {0}</value></data>
+  <data name="السبب: {0}" xml:space="preserve"><value>Reason: {0}</value></data>
+  <data name="الشيفت / الكاشير" xml:space="preserve"><value>Shift / cashier</value></data>
+  <data name="الشيفت اتقفل من شوية — جرّب تاني." xml:space="preserve"><value>The shift was closed a moment ago — try again.</value></data>
+  <data name="الشيفت اتقفل — افتح شيفت جديد." xml:space="preserve"><value>The shift is closed — open a new shift.</value></data>
+  <data name="الشيفت اتقفل." xml:space="preserve"><value>The shift is closed.</value></data>
+  <data name="الشيفت ده متسجّل باسم حد تاني أو اتقفل — اختار شيفت فاضي." xml:space="preserve"><value>This shift belongs to someone else or is closed — pick a free shift.</value></data>
+  <data name="الشيفت ده مش مفتوح باسمك." xml:space="preserve"><value>This shift is not open in your name.</value></data>
+  <data name="الشيفت راجع من مدير الفرع — مفيش بيع جديد عليه، راجعه وقفّله تاني." xml:space="preserve"><value>The branch manager returned this shift — no new sales on it; review it and close it again.</value></data>
+  <data name="الشيفت مش موجود." xml:space="preserve"><value>The shift does not exist.</value></data>
+  <data name="الصنف متوقف" xml:space="preserve"><value>The item is inactive</value></data>
+  <data name="الصنف مش موجود" xml:space="preserve"><value>The item does not exist</value></data>
+  <data name="الضريبة {0}%" xml:space="preserve"><value>VAT {0}%</value></data>
+  <data name="الضريبة المحصّلة" xml:space="preserve"><value>VAT collected</value></data>
+  <data name="الطلب #{0}" xml:space="preserve"><value>Order #{0}</value></data>
+  <data name="الطلب #{0} · الإجمالي {1}" xml:space="preserve"><value>Order #{0} · total {1}</value></data>
+  <data name="الطلب أكبر من {0} سطر." xml:space="preserve"><value>The order has more than {0} lines.</value></data>
+  <data name="الطلب اتغيّر من شوية — حدّث الصفحة." xml:space="preserve"><value>The order changed a moment ago — refresh the page.</value></data>
+  <data name="الطلب ده اترجع بالكامل." xml:space="preserve"><value>This order was fully refunded.</value></data>
+  <data name="الطلب ده اتقفل خلاص." xml:space="preserve"><value>This order is already final.</value></data>
+  <data name="الطلب ده مش على شيفتك." xml:space="preserve"><value>This order is not on your shift.</value></data>
+  <data name="الطلب ده مش مدفوع (أو هو نفسه مرتجع)." xml:space="preserve"><value>This order is not paid (or is itself a refund).</value></data>
+  <data name="الطلب ده مش معلّق." xml:space="preserve"><value>This order is not on hold.</value></data>
+  <data name="الطلب فاضي — اختار منتج من القايمة." xml:space="preserve"><value>The order is empty — pick a product from the list.</value></data>
+  <data name="الطلب فاضي." xml:space="preserve"><value>The order is empty.</value></data>
+  <data name="الطلب مش موجود." xml:space="preserve"><value>The order does not exist.</value></data>
+  <data name="الطلبات المعلّقة" xml:space="preserve"><value>Held orders</value></data>
+  <data name="الفرع المفعّل: الكاشير بيفتح ويقفل الشيفت من نقطة البيع وأرقام «المبيعات» بتتحسب من الطلبات. الفرع غير المفعّل بيكمّل بالتسجيل اليدوي زي ما هو." xml:space="preserve"><value>Switched on: the cashier opens and closes the shift on the POS and the "Sales" numbers are calculated from the orders. Switched off: the branch keeps the manual entry as it is.</value></data>
+  <data name="الفرع ده بيستخدم نقطة البيع — الشيفت بيتفتح ويتقفل من هناك، وأرقامه جاية من الطلبات (للعرض بس هنا)." xml:space="preserve"><value>This branch uses the POS — shifts are opened and closed there and their numbers come from the orders (read-only here).</value></data>
+  <data name="الفرع ده مش مفعّل عليه نقطة البيع." xml:space="preserve"><value>The POS is not switched on for this branch.</value></data>
+  <data name="الفروع اللي بتستخدم نقطة البيع" xml:space="preserve"><value>Branches that use the POS</value></data>
+  <data name="الكمية لازم تكون من 1 لـ {0}." xml:space="preserve"><value>The quantity must be between 1 and {0}.</value></data>
+  <data name="المباع" xml:space="preserve"><value>Sold</value></data>
+  <data name="المبلغ ({0})" xml:space="preserve"><value>Amount ({0})</value></data>
+  <data name="المبلغ المستلم" xml:space="preserve"><value>Amount received</value></data>
+  <data name="المبلغ المستلم أقل من المطلوب." xml:space="preserve"><value>The amount received is less than the amount due.</value></data>
+  <data name="المبيعات حسب طريقة الدفع" xml:space="preserve"><value>Sales by payment method</value></data>
+  <data name="المجموع" xml:space="preserve"><value>Subtotal</value></data>
+  <data name="المجموع قبل الضريبة" xml:space="preserve"><value>Subtotal before VAT</value></data>
+  <data name="المدفوع" xml:space="preserve"><value>Paid</value></data>
+  <data name="المدفوع ({0}) مش مساوي للإجمالي ({1})." xml:space="preserve"><value>The paid amount ({0}) is not equal to the total ({1}).</value></data>
+  <data name="المرتجع بيكون لطلب مدفوع بس." xml:space="preserve"><value>Only a paid order can be refunded.</value></data>
+  <data name="المرتجع طلب جديد بكميات بالسالب على شيفت نقطة بيع مفتوح في الفرع، وبيقلّل المكونات المحسوبة لليوم (الأكل المرتجع مش بيرجع المخزن لوحده — سجّله هالك لو اترمى)." xml:space="preserve"><value>A refund is a new order with negative quantities on an open POS shift of the branch; it reduces the day's calculated ingredients (refunded food is not restocked by itself — record it as wastage if it was thrown away).</value></data>
+  <data name="المرتجعات" xml:space="preserve"><value>Refunds</value></data>
+  <data name="المستلم {0} · الباقي {1}" xml:space="preserve"><value>Received {0} · change {1}</value></data>
+  <data name="المعلّقة" xml:space="preserve"><value>Held</value></data>
+  <data name="النطاق = طلبات أنهي فروع يشوفها (الكاشير بيشوف طلبات شيفته بس من غيرها)" xml:space="preserve"><value>Scope = which branches' orders they see (without it a cashier sees only their own shift)</value></data>
+  <data name="النطاق = يبيع في أنهي فروع (والفرع لازم يكون مفعّل عليه نقطة البيع)" xml:space="preserve"><value>Scope = which branches they sell in (the branch must have the POS switched on)</value></data>
+  <data name="النطاق = يعمل مرتجع لطلبات أنهي فروع" xml:space="preserve"><value>Scope = which branches' orders they can refund</value></data>
+  <data name="النطاق = يلغي طلبات أنهي فروع" xml:space="preserve"><value>Scope = which branches' orders they can void</value></data>
+  <data name="النقد الفعلي بعد العدّ" xml:space="preserve"><value>Actual cash after counting</value></data>
+  <data name="النقد المتوقع في الدرج" xml:space="preserve"><value>Expected cash in the drawer</value></data>
+  <data name="اليوم التجاري" xml:space="preserve"><value>Business day</value></data>
+  <data name="بتاعك (متقفل)" xml:space="preserve"><value>Yours (closed)</value></data>
+  <data name="بطاقة" xml:space="preserve"><value>Card</value></data>
+  <data name="تأكيد الدفع وطباعة الإيصال" xml:space="preserve"><value>Confirm payment and print the receipt</value></data>
+  <data name="تأكيد الطلب (الدفع عبر التطبيق)" xml:space="preserve"><value>Confirm the order (paid through the app)</value></data>
+  <data name="تأكيد المكونات غير المحسوبة" xml:space="preserve"><value>Confirm the uncalculated ingredients</value></data>
+  <data name="تسجيل المرتجع" xml:space="preserve"><value>Record the refund</value></data>
+  <data name="تشيل الطلب المعلّق #{0}؟" xml:space="preserve"><value>Drop held order #{0}?</value></data>
+  <data name="تعذّر إقفال الشيفت." xml:space="preserve"><value>Could not close the shift.</value></data>
+  <data name="تعذّر الحفظ — الطلب لسه في الشاشة، جرّب تاني." xml:space="preserve"><value>Could not save — the order is still on screen, try again.</value></data>
+  <data name="تعذّر فتح الشيفت." xml:space="preserve"><value>Could not open the shift.</value></data>
+  <data name="تعليق" xml:space="preserve"><value>Hold</value></data>
+  <data name="تم إقفال الشيفت — مدير الفرع هيراجع ويعتمد اليوم من «المبيعات اليومية»." xml:space="preserve"><value>Shift closed — the branch manager will review and approve the day from "Daily sales".</value></data>
+  <data name="تم إلغاء الطلب #{0}." xml:space="preserve"><value>Order #{0} voided.</value></data>
+  <data name="تم الدفع" xml:space="preserve"><value>Paid</value></data>
+  <data name="تم تسجيل المرتجع #{0} بقيمة {1}." xml:space="preserve"><value>Refund #{0} recorded for {1}.</value></data>
+  <data name="تم تقفيل جرد يوم {0} — تنبيه: فيه مبيعات من نقطة البيع بس مفيش مكونات اتخصمت (مفيش وصفات أو وحدات وصفة مؤكدة)." xml:space="preserve"><value>Inventory day {0} closed — note: there are POS sales but no ingredients were deducted (no recipes or confirmed recipe units).</value></data>
+  <data name="تم حفظ إعدادات نقطة البيع." xml:space="preserve"><value>POS settings saved.</value></data>
+  <data name="تم فتح الشيفت {0} — بالتوفيق." xml:space="preserve"><value>Shift {0} opened — good luck.</value></data>
+  <data name="تمسح الطلب الحالي؟" xml:space="preserve"><value>Clear the current order?</value></data>
+  <data name="توصيل" xml:space="preserve"><value>Delivery</value></data>
+  <data name="توصيل مباشر" xml:space="preserve"><value>Direct delivery</value></data>
+  <data name="حصل تعارض في الحفظ — الطلب لسه في الشاشة، جرّب تاني." xml:space="preserve"><value>Save conflict — the order is still on screen, try again.</value></data>
+  <data name="حصل تعارض — جرّب تقفل تاني." xml:space="preserve"><value>Conflict — try closing again.</value></data>
+  <data name="داخل الفرع" xml:space="preserve"><value>Dine in</value></data>
+  <data name="دفع مقسّم؟ اختر طريقة أخرى لباقي المبلغ." xml:space="preserve"><value>Split payment? Choose another method for the rest.</value></data>
+  <data name="ده شيفت يوم فات — المبيعات بتتسجل على اليوم التجاري الحالي بس." xml:space="preserve"><value>This is a past day's shift — sales are recorded on the current business day only.</value></data>
+  <data name="راجعه وقفّله تاني — مفيش بيع جديد عليه." xml:space="preserve"><value>Review it and close it again — no new sales on it.</value></data>
+  <data name="رجوع للمنتجات" xml:space="preserve"><value>Back to products</value></data>
+  <data name="رجوع لنقطة البيع" xml:space="preserve"><value>Back to the POS</value></data>
+  <data name="زيادة" xml:space="preserve"><value>over</value></data>
+  <data name="سبب الإلغاء (مطلوب)" xml:space="preserve"><value>Void reason (required)</value></data>
+  <data name="سبب الإلغاء مطلوب." xml:space="preserve"><value>A void reason is required.</value></data>
+  <data name="سبب المرتجع (مطلوب)" xml:space="preserve"><value>Refund reason (required)</value></data>
+  <data name="سبب المرتجع مطلوب." xml:space="preserve"><value>A refund reason is required.</value></data>
+  <data name="سطر آخر الإيصال (افتراضي: شكرًا لزيارتكم)" xml:space="preserve"><value>Receipt footer (default: Thank you for your visit)</value></data>
+  <data name="سطر أعلى الإيصال (اختياري)" xml:space="preserve"><value>Receipt header line (optional)</value></data>
+  <data name="سطر مش في الطلب ده." xml:space="preserve"><value>A line that is not in this order.</value></data>
+  <data name="سعر الوحدة" xml:space="preserve"><value>Unit price</value></data>
+  <data name="سفري" xml:space="preserve"><value>Takeaway</value></data>
+  <data name="شامل الضريبة" xml:space="preserve"><value>VAT included</value></data>
+  <data name="شامل الضريبة المضافة" xml:space="preserve"><value>incl. VAT</value></data>
+  <data name="شكرًا لزيارتكم" xml:space="preserve"><value>Thank you for your visit</value></data>
+  <data name="صافي المدفوع ({0})" xml:space="preserve"><value>Net paid ({0})</value></data>
+  <data name="صنف مش موجود في المنيو — حدّث الصفحة." xml:space="preserve"><value>An item is no longer on the menu — refresh the page.</value></data>
+  <data name="ضريبة القيمة المضافة {0}%" xml:space="preserve"><value>VAT {0}%</value></data>
+  <data name="طباعة" xml:space="preserve"><value>Print</value></data>
+  <data name="طباعة الإيصال" xml:space="preserve"><value>Print receipt</value></data>
+  <data name="طريقة الدفع مش متاحة." xml:space="preserve"><value>This payment method is not available.</value></data>
+  <data name="طريقة رد المبلغ" xml:space="preserve"><value>Refund method</value></data>
+  <data name="طلب جديد" xml:space="preserve"><value>New order</value></data>
+  <data name="طلب غير معروف." xml:space="preserve"><value>Unknown request.</value></data>
+  <data name="طلبات الشيفت" xml:space="preserve"><value>Shift orders</value></data>
+  <data name="طلبات شيفتك المفتوح بس — إعادة طباعة الإيصال واستكمال المعلّق." xml:space="preserve"><value>Only the orders of your open shift — reprint a receipt or resume a held order.</value></data>
+  <data name="طلبات مدفوعة" xml:space="preserve"><value>Paid orders</value></data>
+  <data name="طلبات ملغية: {0}" xml:space="preserve"><value>Voided orders: {0}</value></data>
+  <data name="طلبات نقطة البيع" xml:space="preserve"><value>POS orders</value></data>
+  <data name="طلباتك" xml:space="preserve"><value>Your orders</value></data>
+  <data name="عجز" xml:space="preserve"><value>short</value></data>
+  <data name="عدّ النقد في الدرج" xml:space="preserve"><value>Count the cash in the drawer</value></data>
+  <data name="عندك شيفت مفتوح النهارده — قفّله الأول." xml:space="preserve"><value>You already have an open shift today — close it first.</value></data>
+  <data name="غير متاح" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="غير متصل" xml:space="preserve"><value>Offline</value></data>
+  <data name="فاضي — افتحه" xml:space="preserve"><value>Free — open it</value></data>
+  <data name="فرع مش موجود." xml:space="preserve"><value>Unknown branch.</value></data>
+  <data name="فيه {0} سطر مبيعات من نقطة البيع النهارده بس مفيش مكونات محسوبة — المنتجات مالهاش وصفات أو وحدات وصفة مؤكدة." xml:space="preserve"><value>There are {0} POS sales lines today but no calculated ingredients — the products have no recipes or confirmed recipe units.</value></data>
+  <data name="فيه {0} طلب معلّق — ادفعه أو شيله قبل إقفال الشيفت." xml:space="preserve"><value>There are {0} held orders — pay or drop them before closing the shift.</value></data>
+  <data name="فيه {0} مكوّن «غير محسوب» من مبيعات نقطة البيع ومش هيتخصم." xml:space="preserve"><value>{0} POS ingredient(s) are "not calculated" and will not be deducted.</value></data>
+  <data name="فيه {0} مكوّن من مبيعات نقطة البيع «غير محسوب» (مالوش وحدة وصفة مؤكدة) ومش هيتخصم — علّم «تأكيد المكونات غير المحسوبة» وقفّل تاني." xml:space="preserve"><value>{0} POS ingredient(s) are "not calculated" (no confirmed recipe unit) and will not be deducted — tick "Confirm the uncalculated ingredients" and close again.</value></data>
+  <data name="فيه مرتجع اتسجل على الطلب ده من شوية — حدّث الصفحة." xml:space="preserve"><value>A refund was recorded on this order a moment ago — refresh the page.</value></data>
+  <data name="كاشير" xml:space="preserve"><value>Cashier</value></data>
+  <data name="كل المنتجات" xml:space="preserve"><value>All products</value></data>
+  <data name="كل شيفتات اليوم في فروعك — الإلغاء والمرتجع من صفحة الطلب." xml:space="preserve"><value>Every shift of the day in your branches — void and refund from the order page.</value></data>
+  <data name="كمية المرتجع" xml:space="preserve"><value>Refund quantity</value></data>
+  <data name="لا طلبات معلّقة" xml:space="preserve"><value>No held orders</value></data>
+  <data name="مباشر" xml:space="preserve"><value>Direct</value></data>
+  <data name="مبلغ الدفع مش صحيح." xml:space="preserve"><value>The payment amount is not valid.</value></data>
+  <data name="مبيعات الوصفات" xml:space="preserve"><value>Recipe sales</value></data>
+  <data name="مبيعات شيفتك" xml:space="preserve"><value>Your shift sales</value></data>
+  <data name="مبيعات شيفتك بس" xml:space="preserve"><value>Your shift's sales only</value></data>
+  <data name="مبيعات مباشرة (بدون وصفة)" xml:space="preserve"><value>Direct sales (no recipe)</value></data>
+  <data name="مبيعات نقطة البيع محتاجاها بس مش هتتخصم لحد ما تتظبط على صفحة الصنف." xml:space="preserve"><value>POS sales need them but they will not be deducted until they are set up on the item page.</value></data>
+  <data name="متصل" xml:space="preserve"><value>Online</value></data>
+  <data name="محتاجه: {0}" xml:space="preserve"><value>Needed by: {0}</value></data>
+  <data name="محسوبة من طلبات نقطة البيع × الوصفات — للقراءة بس" xml:space="preserve"><value>Calculated from the POS orders × recipes — read-only</value></data>
+  <data name="مدفوع" xml:space="preserve"><value>Paid</value></data>
+  <data name="مدير الفرع رجّع الشيفت ده" xml:space="preserve"><value>The branch manager returned this shift</value></data>
+  <data name="مرتجع" xml:space="preserve"><value>Refund</value></data>
+  <data name="مرتجع للطلب" xml:space="preserve"><value>Refund of order</value></data>
+  <data name="مرتجع للطلب #{0}" xml:space="preserve"><value>Refund of order #{0}</value></data>
+  <data name="مرتجعات: {0}" xml:space="preserve"><value>Refunds: {0}</value></data>
+  <data name="مسح رقم" xml:space="preserve"><value>Delete digit</value></data>
+  <data name="مش مسموح لحسابك يعمل ده دلوقتي." xml:space="preserve"><value>Your account is not allowed to do this right now.</value></data>
+  <data name="مش مسموح لك تعمل مرتجع لطلبات الفرع ده." xml:space="preserve"><value>You are not allowed to refund this branch's orders.</value></data>
+  <data name="مش مسموح لك تلغي طلبات الفرع ده." xml:space="preserve"><value>You are not allowed to void this branch's orders.</value></data>
+  <data name="مظبوط" xml:space="preserve"><value>exact</value></data>
+  <data name="مع {0}" xml:space="preserve"><value>With {0}</value></data>
+  <data name="معلّق" xml:space="preserve"><value>Held</value></data>
+  <data name="مفتاح — للشركة كلها" xml:space="preserve"><value>On/off — company-wide</value></data>
+  <data name="مفعّل" xml:space="preserve"><value>On</value></data>
+  <data name="مفيش اتصال بالسيرفر — الطلب لسه في الشاشة." xml:space="preserve"><value>No connection to the server — the order is still on screen.</value></data>
+  <data name="مفيش اتصال — الدفع محتاج اتصال، الطلب لسه في الشاشة." xml:space="preserve"><value>No connection — payment needs a connection; the order is still on screen.</value></data>
+  <data name="مفيش باقي" xml:space="preserve"><value>No change</value></data>
+  <data name="مفيش شيفت مفتوح باسمك دلوقتي." xml:space="preserve"><value>You have no open shift right now.</value></data>
+  <data name="مفيش شيفت نقطة بيع مفتوح في الفرع النهارده — المرتجع بيتسجل على شيفت مفتوح." xml:space="preserve"><value>There is no open POS shift in the branch today — a refund is recorded on an open shift.</value></data>
+  <data name="مفيش طلبات معلّقة." xml:space="preserve"><value>No held orders.</value></data>
+  <data name="مفيش فرع في نطاقك مفعّل عليه نقطة البيع. مدير الجودة بيفعّلها من «إعدادات نقطة البيع»." xml:space="preserve"><value>No branch in your scope has the POS switched on. The quality manager switches it on in "POS settings".</value></data>
+  <data name="مفيش مبيعات على الشيفت لسه." xml:space="preserve"><value>No sales on the shift yet.</value></data>
+  <data name="مفيش نسخة وصفة وقت البيع — اتحسبت بالوصفة الحالية" xml:space="preserve"><value>No recipe version at the time of sale — calculated with the current recipe</value></data>
+  <data name="مفيش وحدة وصفة مؤكدة للصنف" xml:space="preserve"><value>The item has no confirmed recipe unit</value></data>
+  <data name="مكان رمز الفاتورة الإلكترونية" xml:space="preserve"><value>E-invoice QR code area</value></data>
+  <data name="مكونات «غير محسوب»" xml:space="preserve"><value>"Not calculated" ingredients</value></data>
+  <data name="مكوّنات الطلب ده اتخصمت في جرد يوم متقفل — اعمل مرتجع بدل الإلغاء." xml:space="preserve"><value>This order's ingredients were deducted in a closed inventory day — make a refund instead of a void.</value></data>
+  <data name="ملاحظة التحضير أطول من {0} حرف." xml:space="preserve"><value>The preparation note is longer than {0} characters.</value></data>
+  <data name="ملاحظة للتحضير (اختياري)" xml:space="preserve"><value>Preparation note (optional)</value></data>
+  <data name="ملاحظة مدير الفرع: {0}" xml:space="preserve"><value>Branch manager's note: {0}</value></data>
+  <data name="ملغي / اتشال" xml:space="preserve"><value>Voided / dropped</value></data>
+  <data name="من مبيعات النقد" xml:space="preserve"><value>from cash sales</value></data>
+  <data name="من نقطة البيع" xml:space="preserve"><value>From the POS</value></data>
+  <data name="نسخة" xml:space="preserve"><value>COPY</value></data>
+  <data name="نص الإيصال أطول من 300 حرف." xml:space="preserve"><value>The receipt text is longer than 300 characters.</value></data>
+  <data name="نقطة البيع" xml:space="preserve"><value>Point of sale</value></data>
+  <data name="نقطة البيع مش مفعّلة" xml:space="preserve"><value>The POS is not switched on</value></data>
+  <data name="يستخدم نقطة البيع" xml:space="preserve"><value>Uses the POS</value></data>
+  <data name="يوم المبيعات ده اتعتمد — مينفعش تفتح شيفت عليه." xml:space="preserve"><value>This sales day is approved — you can't open a shift on it.</value></data>
+  <data name="يوم المبيعات ده اتعتمد." xml:space="preserve"><value>This sales day is approved.</value></data>
 </root>

@@ -1,0 +1,20 @@
+@model List<SalesShareRow>
+@* 2026-10-21: Sales — label · track bar · amount · share (by channel / by payment method). Shares from ISalesMetricsService. *@
+@if (Model.All(r => r.Amount == 0))
+{
+    <div class="sl-empty">@L["مفيش مبيعات"]</div>
+}
+else
+{
+    <ul class="sl-bars">
+        @foreach (var r in Model)
+        {
+            <li class="@(r.Selected ? "is-selected" : null)">
+                <span class="sl-bars-name"><span class="sl-dot" style="--tone: var(@r.Tone)"></span> @r.Label</span>
+                <span class="sl-track"><span class="sl-fill" style="--tone: var(@r.Tone); width: @r.SharePercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></span></span>
+                <span class="sl-bars-amount" dir="ltr">@SalesText.Amount(r.Amount)</span>
+                <span class="sl-bars-share" dir="ltr">@SalesText.Share(r.SharePercent)</span>
+            </li>
+        }
+    </ul>
+}

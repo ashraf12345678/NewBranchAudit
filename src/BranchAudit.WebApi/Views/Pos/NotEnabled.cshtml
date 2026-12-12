@@ -1,0 +1,11 @@
+@{
+    Layout = "_PosLayout";
+    ViewData["Title"] = L["نقطة البيع"].Value;
+}
+<main class="pos-center">
+    <div class="pos-panel">
+        <h1>@L["نقطة البيع مش مفعّلة"]</h1>
+        <p class="mt-2" style="color: rgb(var(--rgb-text-muted))">@L["مفيش فرع في نطاقك مفعّل عليه نقطة البيع. مدير الجودة بيفعّلها من «إعدادات نقطة البيع»."]</p>
+        <a class="pos-btn mt-5" asp-controller="Home" asp-action="Start"><i data-lucide="house" class="w-4 h-4"></i> @L["الرئيسية"]</a>
+    </div>
+</main>

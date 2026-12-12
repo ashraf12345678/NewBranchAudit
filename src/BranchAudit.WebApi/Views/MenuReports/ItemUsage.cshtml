@@ -1,0 +1,88 @@
+@model ItemUsageViewModel
+@{
+    ViewData["Title"] = L["أين يُستخدم الصنف"].Value;
+    var currency = MoneyText.Currency(Model.Settings.Money);
+    var canEdit = ViewData["CanEditItem"] is true;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["أين يُستخدم الصنف"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["أين يُستخدم الصنف"]</h1>
+            <p class="inv-subtitle">@Model.Name @if (Model.ErpCode is not null) { <span>· <span dir="ltr" class="inline-block">@Model.ErpCode</span></span> }</p>
+        </div>
+        @if (canEdit) { <a class="inv-btn" asp-controller="InventoryItems" asp-action="Edit" asp-route-id="@Model.ItemId"><i data-lucide="pencil" class="w-4 h-4"></i>@L["تعديل الصنف والتكلفة"]</a> }
+    </div>
+
+    <section class="inv-kpis">
+        <div class="inv-kpi"><div class="label">@L["تكلفة وحدة المخزن"]</div><div class="value" data-item-cost>@(Model.CostPerStockUnit is decimal c ? MenuText.UnitCost(c) : "—")</div><div class="hint"><span dir="ltr" class="inline-block">@Model.UomText</span> · @currency</div></div>
+        <div class="inv-kpi"><div class="label">@L["تكلفة وحدة الوصفة"]</div><div class="value">@MenuText.UnitCost(Model.CostPerRecipeUnit)</div><div class="hint">@(Model.RecipeUnit is null ? L["مفيش جسر وحدات"].Value : L["لكل {0} ({1} في وحدة المخزن)", MenuText.Unit(Model.RecipeUnit), MenuText.Qty(Model.UnitsPerStockUnit)].Value)</div></div>
+        <div class="inv-kpi"><div class="label">@L["منتجات بتستخدمه"]</div><div class="value">@Model.ProductCount</div></div>
+    </section>
+
+    <section class="inv-card is-flush">
+        <div class="inv-card-head">
+            <h2 class="inv-card-title">@L["المنتجات والأحجام"]</h2>
+            <p class="inv-card-sub">@L["لو غيّرت تكلفة الصنف، كل الأرقام دي بتتغير معاها."]</p>
+        </div>
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="inv-empty">@L["الصنف مش مستخدم في أي وصفة."]</div>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead><tr><th>@L["المنتج"]</th><th>@L["التصنيف"]</th><th>@L["الحجم"]</th><th>@L["الكمية"]</th><th>@L["تكلفة الصنف فيه"]</th><th>@L["تكلفة الحجم"]</th><th>@L["السعر"]</th><th>@L["نسبة التكلفة"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows)
+                        {
+                            <tr class="@(r.IsActive ? "" : "is-off")">
+                                <td class="strong"><a asp-controller="Products" asp-action="Edit" asp-route-id="@r.ProductId">@r.Product</a></td>
+                                <td>@r.Category</td>
+                                <td>@r.Size</td>
+                                <td class="num">@MenuText.Qty(r.Quantity) @MenuText.Unit(Model.RecipeUnit) @if (r.Overridden) { <span class="inv-pill inv-tone-info">@L["مخصص"]</span> }</td>
+                                <td class="num">@(r.ItemCost is decimal ic ? MenuText.Amount(ic) : L["غير مكتمل"].Value)</td>
+                                <td class="num strong">@(r.SizeCost is decimal sc ? MenuText.Amount(sc) : L["غير مكتمل"].Value)</td>
+                                <td class="num">@MenuText.Amount(r.Price)</td>
+                                <td><span class="inv-pill inv-tone-@(r.Tone switch { "good" => "success", "warn" => "warning", "bad" => "danger", _ => "muted" })">@MenuText.Percent(r.CostPercent)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="inv-card is-flush">
+        <div class="inv-card-head"><h2 class="inv-card-title"><i data-lucide="history" class="w-4 h-4"></i>@L["سجل تغيير التكلفة"]</h2></div>
+        @if (Model.History.Count == 0)
+        {
+            <div class="inv-empty">@L["التكلفة ما اتغيرتش لسه."]</div>
+        }
+        else
+        {
+            <table class="inv-table">
+                <thead><tr><th>@L["التاريخ"]</th><th>@L["من"]</th><th>@L["إلى"]</th><th>@L["بواسطة"]</th></tr></thead>
+                <tbody>
+                    @foreach (var h in Model.History)
+                    {
+                        <tr data-cost-history>
+                            <td class="num"><span dir="ltr" class="inline-block">@AppClock.ToBusinessTime(h.ChangedAt).ToString("dd/MM/yyyy HH:mm")</span></td>
+                            <td class="num">@MenuText.UnitCost(h.OldCost)</td>
+                            <td class="num strong">@MenuText.UnitCost(h.NewCost)</td>
+                            <td>@h.UserName</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>

@@ -1,0 +1,143 @@
+@model StockRequestDetailsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    // 2026-11-22: the side panel of «طلبات الفروع». Submitted → «المعتمد» steppers (≤ requested, ≤ available; partial
+    // allowed). Approved → «المشحون» steppers (default = approved, ≤ approved) + «تم الشحن». Otherwise read-only.
+    var a = Model.Access;
+    var approving = a.CanApprove;
+    var shipping = a.CanShip;
+    var submittedAt = Model.Timeline.FirstOrDefault();
+}
+<div class="inv-card is-flush flex flex-col" data-inv-panel="@Model.Id">
+    <div class="inv-card-head">
+        <div class="min-w-0">
+            <h2 class="inv-card-title"><span class="inv-ltr">@Model.Number</span> · @Model.BranchName</h2>
+            <p class="inv-card-sub">
+                @if (submittedAt is not null) { @L["أرسله {0} {1}", submittedAt.Who ?? "", submittedAt.When ?? ""] }
+                · @L["مطلوب قبل"] @InventoryText.RelativeDay(Model.NeededBy)
+                · @InventoryText.Kind(Model.Kind)
+                @if (Model.AfterExtraCutoff) { <text> · </text><span class="inv-warning-text">@L["أُرسل بعد موعد الطلب الإضافي"]</span> }
+            </p>
+        </div>
+        <span class="inv-pill @InventoryText.StatusTone(Model.Status)">@InventoryText.Status(Model.Status)</span>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors m-4" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    @{
+        var formAction = approving ? "Approve" : shipping ? "Ship" : null;
+        var field = approving ? "approved" : "sent";
+    }
+    <form method="post" asp-controller="StockInbox" asp-action="@(formAction ?? "Index")" asp-route-id="@Model.Id" id="inv-panel-form-@Model.Id" novalidate>
+        @Html.AntiForgeryToken()
+        <div class="inv-scroll">
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>@L["الصنف"]</th>
+                        <th>@L["المطلوب"]</th>
+                        <th>@L["المتاح"]</th>
+                        <th>@(approving ? L["المعتمد"] : shipping ? L["المشحون"] : L["المعتمد"])</th>
+                        @if (!approving && !shipping) { <th>@L["المشحون"]</th><th>@L["المستلم"]</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Model.Lines)
+                    {
+                        var editValue = approving ? (l.Approved ?? Math.Min(l.Requested, Math.Max(l.Available, 0))) : (l.Sent ?? l.Approved ?? 0);
+                        var max = approving ? Math.Min(l.Requested, Math.Max(l.Available, 0)) : (l.Approved ?? 0);
+                        var shortStock = l.Available < (approving ? l.Requested : (l.Approved ?? 0));
+                        <tr>
+                            <td>
+                                <div class="strong">@l.Name</div>
+                                <div class="text-xs inv-faint"><span class="inv-ltr">@l.UomText</span></div>
+                                @if ((approving || shipping) && shortStock) { <div class="text-xs inv-danger-text">@L["المتاح أقل من المطلوب"]</div> }
+                                @if (!approving && l.Pending > 0 && Model.Status != StockRequestStatus.Rejected && Model.Status != StockRequestStatus.Cancelled)
+                                {
+                                    <div class="text-xs inv-warning-text">@L["اعتماد جزئي — الباقي {0} معلّق", InventoryText.Qty(l.Pending)]</div>
+                                }
+                            </td>
+                            <td class="num">@InventoryText.Qty(l.Requested)</td>
+                            <td class="num font-bold @(shortStock ? "inv-danger-text" : "inv-success-text")">@InventoryText.Qty(l.Available)</td>
+                            @if (approving || shipping)
+                            {
+                                <td>
+                                    <span class="inv-stepper @(editValue > 0 ? "is-on" : "")" data-inv-stepper data-max="@InventoryText.QtyInput(max)">
+                                        <button type="button" data-step="-1" aria-label="@L["أقل"]">−</button>
+                                        <input type="number" name="@(field)[@l.LineId]" value="@InventoryText.QtyInput(editValue)" min="0" max="@InventoryText.QtyInput(max)" step="any" inputmode="decimal" aria-label="@l.Name" />
+                                        <button type="button" data-step="1" aria-label="@L["أكتر"]">+</button>
+                                    </span>
+                                </td>
+                            }
+                            else
+                            {
+                                <td class="num">@(l.Approved is decimal ap ? InventoryText.Qty(ap) : "—")</td>
+                                <td class="num">@(l.Sent is decimal s && Model.Status is StockRequestStatus.Shipped or StockRequestStatus.Received or StockRequestStatus.ReceivedWithDifferences ? InventoryText.Qty(s) : "—")</td>
+                                <td class="num">
+                                    @(l.Received is decimal r ? InventoryText.Qty(r) : "—")
+                                    @if (l.IsDamaged) { <span class="inv-pill inv-tone-danger ms-1">@L["تالف"]</span> }
+                                    @if (!string.IsNullOrEmpty(l.Note)) { <div class="text-xs inv-muted">@l.Note</div> }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    <div class="p-4 flex flex-col gap-3">
+        @if (!string.IsNullOrEmpty(Model.Notes))
+        {
+            <div><div class="inv-label">@L["ملاحظة الفرع"]</div><p class="inv-quote">@Model.Notes</p></div>
+        }
+        @if (!string.IsNullOrEmpty(Model.ReceiptNote))
+        {
+            <div><div class="inv-label">@L["ملاحظة الاستلام"]</div><p class="inv-quote">@Model.ReceiptNote</p></div>
+        }
+        @if (Model.RejectReason is not null)
+        {
+            <div class="inv-errors"><strong>@L["سبب الرفض"]:</strong> @Model.RejectReason</div>
+        }
+        @if (Model.Attachments.Count > 0)
+        {
+            <div class="inv-files">@await Html.PartialAsync("_StockFiles", Model.Attachments)</div>
+        }
+        @if (shipping)
+        {
+            <p class="inv-field-hint">@L["«المشحون» = المعتمد افتراضيًا — عدّله قبل الشحن لو هتبعت أقل. «تم الشحن» بيخصم من رصيد المخزن."]</p>
+        }
+    </div>
+
+    @if (approving || shipping || a.CanReject)
+    {
+        <div class="p-4 border-t border-[rgb(var(--rgb-border))] flex flex-col gap-3 mt-auto">
+            <div class="flex gap-2">
+                @if (approving)
+                {
+                    <button type="submit" form="inv-panel-form-@Model.Id" class="inv-btn inv-btn-primary inv-btn-lg flex-1"><i data-lucide="square-check" class="w-4 h-4"></i> @L["اعتماد وتجهيز"]</button>
+                }
+                @if (shipping)
+                {
+                    <button type="submit" form="inv-panel-form-@Model.Id" class="inv-btn inv-btn-primary inv-btn-lg flex-1"><i data-lucide="truck" class="w-4 h-4"></i> @L["تم الشحن"]</button>
+                }
+            </div>
+            @if (a.CanReject)
+            {
+                <details>
+                    <summary class="inv-btn inv-btn-danger inv-btn-sm w-fit cursor-pointer">@L["رفض"]</summary>
+                    <form method="post" asp-controller="StockInbox" asp-action="Reject" asp-route-id="@Model.Id" class="flex flex-col gap-2 mt-2">
+                        @Html.AntiForgeryToken()
+                        <label class="inv-label" for="inv-reject-@Model.Id">@L["سبب الرفض (مطلوب)"]</label>
+                        <textarea id="inv-reject-@Model.Id" name="reason" class="inv-textarea" maxlength="500" required></textarea>
+                        <button type="submit" class="inv-btn inv-btn-danger">@L["تأكيد الرفض"]</button>
+                    </form>
+                </details>
+            }
+        </div>
+    }
+    <div class="px-4 pb-4"><a asp-controller="StockRequests" asp-action="Details" asp-route-id="@Model.Id" class="inv-link">@L["كل تفاصيل الطلب"]</a></div>
+</div>

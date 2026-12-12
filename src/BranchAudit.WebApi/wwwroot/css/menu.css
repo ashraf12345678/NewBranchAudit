@@ -1,0 +1,102 @@
+/* 2026-11-28: Menu & recipes («المنيو والوصفات») — on top of inventory.css (inv-*). Raqib Espresso tokens only (--rgb-*),
+   no raw colours, no dark: utilities. Mockups: docs/design/menu-recipes/3-recipe-editor.png, 4-menu.png, 5-branch-menu.png. */
+
+/* ── product cards (HQ menu) ── */
+.mn-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); }
+.mn-card {
+    display: flex; flex-direction: column; gap: .7rem; padding: .9rem; border-radius: 1.1rem;
+    background: rgb(var(--rgb-surface)); border: 1px solid rgb(var(--rgb-border)); box-shadow: var(--card-shadow);
+}
+.dark .mn-card { background: rgb(var(--rgb-surface) / 70%); box-shadow: none; }
+.mn-card.is-off { opacity: .6; }
+a.mn-card:hover { border-color: rgb(var(--rgb-border-strong)); }
+.mn-thumb {
+    position: relative; aspect-ratio: 16 / 8; border-radius: .85rem; overflow: hidden; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgb(var(--rgb-accent-900)) 0%, rgb(var(--rgb-accent-800)) 100%);
+    color: rgb(var(--rgb-hero-text));
+}
+.mn-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.mn-thumb svg, .mn-thumb i { width: 2.6rem; height: 2.6rem; opacity: .85; }
+.mn-thumb .mn-off-tag { position: absolute; top: .5rem; inset-inline-start: .5rem; }
+.mn-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+.mn-card-name { font-weight: 800; font-size: 1.05rem; color: rgb(var(--rgb-text-heading)); line-height: 1.35; }
+.mn-card-cat { font-size: .8rem; color: rgb(var(--rgb-text-muted)); }
+.mn-card-price { font-weight: 800; font-size: 1.05rem; color: rgb(var(--rgb-text-heading)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mn-card-price small { font-weight: 500; font-size: .72rem; color: rgb(var(--rgb-text-muted)); }
+.mn-card-sizes { font-size: .76rem; color: rgb(var(--rgb-text-muted)); font-variant-numeric: tabular-nums; }
+.mn-card-sizes .is-custom { color: rgb(var(--rgb-accent-text)); font-weight: 700; }
+.mn-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; padding-top: .65rem; border-top: 1px solid rgb(var(--rgb-border)); font-size: .78rem; color: rgb(var(--rgb-text-muted)); }
+.mn-add-recipe { color: rgb(var(--rgb-accent-text)); font-weight: 700; }
+
+.inv-kpi.is-warn .value { color: rgb(var(--rgb-warning-text)); }
+.inv-kpi .value small { font-size: .95rem; font-weight: 600; color: rgb(var(--rgb-text-muted)); }
+
+/* ── recipe editor ── */
+.mn-product-head { display: flex; align-items: center; gap: 1rem; }
+.mn-product-head .mn-thumb { width: 5.5rem; height: 5.5rem; aspect-ratio: auto; flex: none; }
+.mn-product-name { font-family: Amiri, "IBM Plex Sans Arabic", serif; font-weight: 700; font-size: 1.7rem; color: rgb(var(--rgb-text-heading)); line-height: 1.25; }
+.mn-basis { display: inline-flex; padding: .4rem .9rem; border-radius: 999px; font-size: .8rem; font-weight: 700; background: rgb(var(--rgb-initials-bg)); color: rgb(var(--rgb-initials-text)); }
+
+.mn-hero { border-radius: 1.2rem; padding: 1.2rem 1.3rem; background: rgb(var(--rgb-navy)); color: rgb(var(--rgb-seg-on-text)); }
+.dark .mn-hero { background: rgb(var(--rgb-surface-3)); color: rgb(var(--rgb-text-heading)); }
+.mn-hero .label { font-size: .85rem; opacity: .85; }
+.mn-hero .big { font-size: 2.6rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.mn-hero .big small { font-size: 1rem; font-weight: 600; opacity: .85; }
+.mn-hero-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: 1rem; }
+.mn-hero-tile { border-radius: .9rem; padding: .7rem .9rem; background: rgb(var(--rgb-seg-on-text) / 9%); }
+.dark .mn-hero-tile { background: rgb(var(--rgb-surface-2)); }
+.mn-hero-tile .t { font-size: .78rem; opacity: .8; }
+.mn-hero-tile .v { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mn-hero-tile .v.is-good { color: rgb(var(--rgb-heat-good)); }
+.mn-hero-tile .v.is-bad { color: rgb(var(--rgb-hero-accent)); }
+
+.mn-table td, .mn-table th { white-space: nowrap; }
+.mn-table td.mn-item-cell { white-space: normal; min-width: 13rem; }
+.mn-table tr.is-base td { background: rgb(var(--rgb-accent-950)); }
+.mn-table tfoot td { padding: .8rem .9rem; font-weight: 800; color: rgb(var(--rgb-text-heading)); background: rgb(var(--rgb-surface-2)); }
+.mn-num-input { width: 5.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.mn-num-input.is-wide { width: 7rem; }
+.mn-num-input[readonly] { background: rgb(var(--rgb-surface-2)); }
+.mn-icon-btn { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem; color: rgb(var(--rgb-text-muted)); }
+.mn-icon-btn:hover { background: rgb(var(--rgb-danger-bg)); color: rgb(var(--rgb-danger-text)); }
+.mn-icon-btn.is-plain:hover { background: rgb(var(--rgb-surface-2)); color: rgb(var(--rgb-text-heading)); }
+.mn-unbridged { display: block; margin-top: .3rem; font-size: .74rem; color: rgb(var(--rgb-warning-text)); }
+.mn-unbridged a { text-decoration: underline; }
+.mn-overrides { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .45rem; }
+.mn-overrides label { display: inline-flex; align-items: center; gap: .35rem; font-size: .74rem; color: rgb(var(--rgb-text-muted)); }
+.mn-overrides .mn-num-input { width: 4.6rem; padding-block: .25rem; }
+.mn-missing { color: rgb(var(--rgb-warning-text)); font-weight: 700; }
+
+/* item picker */
+.mn-picker { position: relative; }
+.mn-picker-list {
+    position: absolute; z-index: 30; inset-inline: 0; top: calc(100% + .25rem); max-height: 18rem; overflow-y: auto; border-radius: .8rem;
+    background: rgb(var(--rgb-surface)); border: 1px solid rgb(var(--rgb-border-strong)); box-shadow: var(--card-shadow);
+}
+.mn-picker-list button { display: flex; width: 100%; justify-content: space-between; gap: .5rem; padding: .5rem .75rem; font-size: .84rem; text-align: start; color: rgb(var(--rgb-text-secondary)); }
+.mn-picker-list button:hover, .mn-picker-list button.is-active { background: rgb(var(--rgb-surface-2)); }
+.mn-picker-list button .meta { font-size: .74rem; color: rgb(var(--rgb-text-muted)); white-space: nowrap; }
+.mn-picker-list button.is-unbridged .meta { color: rgb(var(--rgb-warning-text)); }
+
+/* ── switch (branch menu «يُباع في الفرع») ── */
+.mn-switch { position: relative; display: inline-block; width: 2.9rem; height: 1.6rem; flex: none; }
+.mn-switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; z-index: 1; }
+.mn-switch span { position: absolute; inset: 0; border-radius: 999px; background: rgb(var(--rgb-border-strong)); transition: background .15s; }
+.mn-switch span::after {
+    content: ""; position: absolute; top: .2rem; inset-inline-start: .2rem; width: 1.2rem; height: 1.2rem; border-radius: 999px;
+    background: rgb(var(--rgb-surface)); box-shadow: 0 1px 2px rgb(var(--rgb-overlay) / 30%); transition: inset-inline-start .15s;
+}
+.mn-switch input:checked + span { background: rgb(var(--rgb-success)); }
+.mn-switch input:checked + span::after { inset-inline-start: 1.5rem; }
+.mn-switch input:focus-visible + span { box-shadow: 0 0 0 3px rgb(var(--rgb-navy-chart) / 25%); }
+
+.mn-price-cell { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mn-price-cell label { display: flex; flex-direction: column; align-items: center; gap: .2rem; font-size: .72rem; color: rgb(var(--rgb-text-muted)); }
+.mn-price-cell .inv-input.is-custom { background: rgb(var(--rgb-warning-bg)); border-color: rgb(var(--rgb-accent-600)); }
+.mn-price-cell .inv-input.is-outside { border-color: rgb(var(--rgb-danger-border)); box-shadow: 0 0 0 2px rgb(var(--rgb-danger-border) / 40%); }
+.mn-custom-tag { display: inline-flex; padding: 0 .5rem; border-radius: 999px; font-size: .68rem; font-weight: 700; border: 1px solid rgb(var(--rgb-accent-600)); color: rgb(var(--rgb-accent-text)); }
+.mn-hq-prices { font-size: .8rem; color: rgb(var(--rgb-text-muted)); font-variant-numeric: tabular-nums; }
+.mn-confirm { border-radius: 1rem; padding: 1rem 1.2rem; background: rgb(var(--rgb-warning-bg)); border: 1px solid rgb(var(--rgb-warning-border)); color: rgb(var(--rgb-warning-text)); }
+.mn-confirm ul { margin: .5rem 0 .75rem; padding-inline-start: 1.2rem; list-style: disc; font-size: .85rem; }
+.mn-check { width: 1.15rem; height: 1.15rem; accent-color: rgb(var(--rgb-navy)); cursor: pointer; }
+.dark .mn-check { accent-color: rgb(var(--rgb-accent-600)); }

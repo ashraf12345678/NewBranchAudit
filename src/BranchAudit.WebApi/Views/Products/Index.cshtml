@@ -1,0 +1,78 @@
+@model ProductsIndexViewModel
+@{
+    ViewData["Title"] = L["المنتجات والوصفات"].Value;
+    var o = Model.Settings.Options;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["المنتجات والوصفات"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["المنتجات والوصفات"]</h1>
+            <p class="inv-subtitle">@L["وصفة واحدة أساسية لكل منتج × معامل الحجم — التكلفة بتتحسب لحظيًا من تكلفة الأصناف."]</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a class="inv-btn" asp-controller="ProductCategories" asp-action="Index"><i data-lucide="tags" class="w-4 h-4"></i>@L["تصنيفات المنيو"]</a>
+            <a class="inv-btn inv-btn-primary" asp-action="Create"><i data-lucide="plus" class="w-4 h-4"></i>@L["منتج جديد"]</a>
+        </div>
+    </div>
+
+    <div class="inv-chips">
+        <a class="inv-chip @(Model.Status == "active" ? "is-on" : "")" asp-action="Index">@L["في المنيو"]</a>
+        <a class="inv-chip @(Model.Status == "inactive" ? "is-on" : "")" asp-action="Index" asp-route-status="inactive">@L["موقوفة"]</a>
+        <a class="inv-chip @(Model.Status == "all" ? "is-on" : "")" asp-action="Index" asp-route-status="all">@L["الكل"]</a>
+    </div>
+
+    <section class="inv-card is-flush">
+        @if (Model.Products.Count == 0)
+        {
+            <div class="inv-empty">@L["مفيش منتجات لسه — دوس «منتج جديد»."]</div>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["المنتج"]</th>
+                            <th>@L["التصنيف"]</th>
+                            <th>@L["الأحجام والأسعار"]</th>
+                            <th>@L["المكونات"]</th>
+                            @if (Model.CanSeeCosts) { <th>@L["تكلفة الأساسي"]</th><th>@L["نسبة التكلفة"]</th> }
+                            <th>@L["الحالة"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Products)
+                        {
+                            <tr class="is-link @(p.IsOnMenu ? "" : "is-off")" onclick="location.href='@Url.Action("Edit", new { id = p.Id })'">
+                                <td class="strong"><a asp-action="Edit" asp-route-id="@p.Id">@p.Name</a>@if (p.Code is not null) { <div class="inv-faint text-xs" dir="ltr">@p.Code</div> }</td>
+                                <td>@p.CategoryName</td>
+                                <td class="num">@string.Join(" · ", p.Sizes.Select(s => s.Name + " " + MenuText.Amount(s.Price)))</td>
+                                <td class="num">@p.LineCount</td>
+                                @if (Model.CanSeeCosts)
+                                {
+                                    <td class="num">@(!p.HasRecipe ? "—" : p.Base?.Cost.Total is decimal t ? MenuText.Amount(t) : L["غير مكتمل"].Value)</td>
+                                    <td><span class="inv-pill inv-tone-@(MenuText.CostTone(p.IsComplete ? p.Base?.CostPercent : null, o) switch { "good" => "success", "warn" => "warning", "bad" => "danger", _ => "muted" })">@(p.IsComplete ? MenuText.Percent(p.Base?.CostPercent) : "—")</span></td>
+                                }
+                                <td>
+                                    @if (!p.IsActive) { <span class="inv-pill inv-tone-muted">@L["موقوف"]</span> }
+                                    else if (!p.CategoryActive) { <span class="inv-pill inv-tone-muted">@L["التصنيف موقوف"]</span> }
+                                    else if (!p.HasRecipe) { <span class="inv-pill inv-tone-warning">@L["بدون وصفة"]</span> }
+                                    else if (!p.IsComplete) { <span class="inv-pill inv-tone-warning">@L["تكلفة غير مكتملة"]</span> }
+                                    else { <span class="inv-pill inv-tone-success">@L["الوصفة مكتملة"]</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

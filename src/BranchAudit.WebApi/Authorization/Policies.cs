@@ -261,4 +261,103 @@ public static class Policies
 
     /// <summary>2026-10-13: «الوصفات القياسية» (CoffeeRecipesController). QualityManager only.</summary>
     public const string ManageCoffeeRecipes = nameof(ManageCoffeeRecipes);
+
+    /// <summary>2026-10-21: Sales («المبيعات») — «المبيعات اليومية» + «ملخص المبيعات» (SalesDailyController, SalesSummaryController).
+    /// BranchManager (its branches), QualityManager, OperationsManager, CEO (read-only). Rows always scoped through
+    /// IBranchAccessService; ?branchId= outside the scope → 403.</summary>
+    public const string ViewSales = nameof(ViewSales);
+
+    /// <summary>2026-10-21 (2026-10-24: per shift): «تسجيل الشيفت» (SalesEntryController) — the cashier of the shift (a «كاشير»
+    /// position created by the SystemAdmin, scope «فروعه») and the BranchManager (its branches; picks a free shift). Business day
+    /// only, own shift only.</summary>
+    public const string EnterSales = nameof(EnterSales);
+
+    /// <summary>2026-10-24: approve a branch day / return a closed shift to its cashier (SalesDailyController.ApproveDay,
+    /// ReturnShift). BranchManager (its branches).</summary>
+    public const string ApproveSalesDay = nameof(ApproveSalesDay);
+
+    /// <summary>2026-10-21: «إعدادات المبيعات» — delivery apps, commission rates, payment-method toggles (SalesSettingsController).
+    /// QualityManager + OperationsManager.</summary>
+    public const string ManageSalesSettings = nameof(ManageSalesSettings);
+
+    /// <summary>2026-10-21: unlock an approved sales day for editing (SalesEntryController.Unlock). QualityManager; the
+    /// branch must also be in the caller's scope.</summary>
+    public const string UnlockSalesDay = nameof(UnlockSalesDay);
+
+    // 2026-11-22: Inventory («المخزن»), phase 1 — catalog group «المخزن». SystemAdmin holds none of them.
+    /// <summary>«رصيد المخزن» read-only (WarehouseController.Index / Movements). مدير المخزن + مدير الجودة + الرئيس التنفيذي.</summary>
+    public const string ViewWarehouse = nameof(ViewWarehouse);
+
+    /// <summary>Supplier receipt / count adjustment / wastage in the main warehouse (WarehouseController POSTs). مدير المخزن.</summary>
+    public const string ManageWarehouseStock = nameof(ManageWarehouseStock);
+
+    /// <summary>«الأصناف» — create / edit / deactivate, sections, the .xlsx import (InventoryItemsController). مدير الجودة + مدير المخزن.</summary>
+    public const string ManageInventoryItems = nameof(ManageInventoryItems);
+
+    /// <summary>«طلبات الفروع» — approve (partial) / reject / ship (StockInboxController). مدير المخزن; sees every branch.</summary>
+    public const string FulfillStockRequests = nameof(FulfillStockRequests);
+
+    /// <summary>«طلب بضاعة» — draft / submit / cancel a branch order (StockRequestsController). مدير فرع, scope «فروعه»
+    /// (IOrgScopeService.ScopeAsync per action).</summary>
+    public const string CreateStockRequests = nameof(CreateStockRequests);
+
+    /// <summary>«استلام الطلب» — confirm what arrived (StockRequestsController.Receive). مدير فرع, scope «فروعه».</summary>
+    public const string ConfirmStockReceipt = nameof(ConfirmStockReceipt);
+
+    /// <summary>Read-only list + details of branch orders. مدير الجودة + الرئيس التنفيذي (scope الكل).</summary>
+    public const string ViewAllStockRequests = nameof(ViewAllStockRequests);
+
+    // 2026-11-28: Inventory phase 2 — catalog group «المخزن». SystemAdmin holds none of them.
+    /// <summary>«جرد اليوم» read-only, «سجل الجرد», «ملخص الشهر», «تقرير الطلبات والاستلام» (BranchInventory / InventoryReports).
+    /// مدير فرع = «فروعه»; مدير الجودة, الرئيس التنفيذي, مدير التشغيل = الكل.</summary>
+    public const string ViewBranchInventory = nameof(ViewBranchInventory);
+
+    /// <summary>Type on and close «جرد اليوم» (BranchInventoryController.SaveEntry / Close). مدير فرع, scope «فروعه».</summary>
+    public const string EnterBranchInventory = nameof(EnterBranchInventory);
+
+    /// <summary>Reopen a closed inventory day with a reason (BranchInventoryController.Reopen). مدير الجودة; the branch must
+    /// also be in the caller's ViewBranchInventory scope.</summary>
+    public const string UnlockBranchInventoryDay = nameof(UnlockBranchInventoryDay);
+
+    /// <summary>«تحويلات واردة» — confirm what arrived from another branch (StockTransfersController.Receive). مدير فرع, «فروعه».</summary>
+    public const string ConfirmStockTransfer = nameof(ConfirmStockTransfer);
+
+    /// <summary>«الرصيد الافتتاحي» — the .xlsx upload for a branch (before its first closed day) or the main warehouse
+    /// (OpeningBalancesController). مدير الجودة + «مدير المخزن».</summary>
+    public const string ManageOpeningBalances = nameof(ManageOpeningBalances);
+
+    // 2026-11-28: Menu & recipes (inventory phase 3) — catalog group «المنيو والوصفات». SystemAdmin holds none of them.
+    /// <summary>«المنيو» (MenuController) — the HQ menu; the scope = which branches' effective prices it may view.
+    /// مدير فرع = «فروعه»; مدير الجودة, الرئيس التنفيذي, مدير التشغيل, «مدير المخزن» = الكل.</summary>
+    public const string ViewMenu = nameof(ViewMenu);
+
+    /// <summary>Costs, margins, «تكلفة المنتجات», «أين يُستخدم الصنف»; with ManageInventoryItems also the unit bridge + cost
+    /// fields of the item page. مدير الجودة, الرئيس التنفيذي, مدير التشغيل, «مدير المخزن» — NOT مدير الفرع by default.</summary>
+    public const string ViewMenuCosts = nameof(ViewMenuCosts);
+
+    /// <summary>Products, sizes, recipes, menu categories (ProductsController, ProductCategoriesController); also the unit
+    /// bridge + cost fields of the item page. مدير الجودة.</summary>
+    public const string ManageProducts = nameof(ManageProducts);
+
+    /// <summary>«منيو الفرع» (BranchMenuController) — availability + price per size for the branches in scope. مدير فرع =
+    /// «فروعه»; مدير الجودة = الكل.</summary>
+    public const string ManageBranchMenu = nameof(ManageBranchMenu);
+
+    // 2026-12-01: built-in POS («نقطة البيع», inventory phase 4) — catalog group «نقطة البيع». SystemAdmin holds none of them.
+    /// <summary>The cashier screen (PosController): open his own shift, sell, hold, close the shift. Scope «فروعه» = the
+    /// branches he sells in (the branch must also be switched ON). مدير فرع + every position holding EnterSales «فروعه» (كاشير).</summary>
+    public const string UsePos = nameof(UsePos);
+
+    /// <summary>«طلبات نقطة البيع» — every shift / day of the branches in scope (PosOrdersController). مدير فرع «فروعه»;
+    /// مدير الجودة, الرئيس التنفيذي, مدير التشغيل = الكل. (A cashier without it sees only his own shift.)</summary>
+    public const string ViewPosOrders = nameof(ViewPosOrders);
+
+    /// <summary>Void a paid order on a still-open shift (reason required). مدير فرع «فروعه»; مدير الجودة الكل. Not the cashier.</summary>
+    public const string VoidPosOrders = nameof(VoidPosOrders);
+
+    /// <summary>A refund order (reason required) on an open POS shift of the branch. مدير فرع «فروعه»; مدير الجودة الكل.</summary>
+    public const string RefundPosOrders = nameof(RefundPosOrders);
+
+    /// <summary>«إعدادات نقطة البيع»: receipt texts + the per-branch switch (PosSettingsController). مدير الجودة.</summary>
+    public const string ManagePosSettings = nameof(ManagePosSettings);
 }

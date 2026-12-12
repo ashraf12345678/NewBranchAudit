@@ -48,6 +48,8 @@ public class NotificationBellViewComponent : ViewComponent
                     NotificationEntityType.MaintenanceReport => "chart-column",
                     NotificationEntityType.VisitGroup => "layers",
                     NotificationEntityType.VisitInfo => "calendar-x",
+                    NotificationEntityType.StockRequest => "package",
+                    NotificationEntityType.StockTransfer => "arrow-left-right",
                     _ => "calendar-clock"
                 }
             }).ToList()

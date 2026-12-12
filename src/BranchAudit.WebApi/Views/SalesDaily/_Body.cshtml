@@ -1,0 +1,330 @@
+@model SalesDailyViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@* 2026-10-21: «المبيعات اليومية» body — rendered by Index and returned alone by Results (sales-filters.js swaps it).
+   Tabs / chips / shift segments / prev-next are real Index links (data-sl-nav); selects + date are the GET form. *@
+@{
+    var f = Model.Filter;
+    var d = Model.Data;
+    var inv = CultureInfo.InvariantCulture;
+    var today = AppClock.Today;
+    var currency = MoneyText.Currency(Model.Money);
+    string IndexUrl(SalesFilter x) => Url.Action("Index") + x.ToQueryString();
+    var compareLabel = L["مقارنة بأمس"].Value;
+    var indexBase = Url.Action("Index")!;
+}
+<div id="sl-body" class="sl-page">
+    <form id="sl-filter" method="get" action="@Url.Action("Index")" class="contents">
+        <input type="hidden" name="channel" value="@(f.App is null ? f.Channel : null)" />
+        <input type="hidden" name="app" value="@f.App" />
+
+        <div class="sl-head">
+            <div>
+                <h1 class="sl-title">@L["المبيعات اليومية"]</h1>
+                @if (d is not null)
+                {
+                    <p class="sl-subtitle">
+                        @d.Branch.Name @if (!string.IsNullOrEmpty(d.Branch.Code)) { <text>· <span dir="ltr" class="inline-block">@d.Branch.Code</span></text> } — @SalesText.LongDate(d.Day)
+                    </p>
+                }
+            </div>
+            @if (d is not null)
+            {
+                <div class="flex flex-wrap items-center gap-2">
+                    @{ var prevDay = f.With(x => x.Date = d.Day.AddDays(-1).ToString("yyyy-MM-dd", inv)); }
+                    <a href="@IndexUrl(prevDay)" data-sl-nav class="sl-btn sl-btn-sm" aria-label="@L["اليوم السابق"]" title="@L["اليوم السابق"]"><i data-lucide="chevron-right" class="flip-ltr w-4 h-4"></i></a>
+                    <label class="sl-field sl-date">
+                        <i data-lucide="calendar" class="w-4 h-4 ms-3 sl-faint"></i>
+                        <input type="date" name="date" value="@d.Day.ToString("yyyy-MM-dd", inv)" max="@today.ToString("yyyy-MM-dd", inv)" aria-label="@L["اليوم"]" />
+                    </label>
+                    @if (d.Day < today)
+                    {
+                        var nextDay = f.With(x => x.Date = d.Day.AddDays(1).ToString("yyyy-MM-dd", inv));
+                        <a href="@IndexUrl(nextDay)" data-sl-nav class="sl-btn sl-btn-sm" aria-label="@L["اليوم التالي"]" title="@L["اليوم التالي"]"><i data-lucide="chevron-left" class="flip-ltr w-4 h-4"></i></a>
+                    }
+                    else
+                    {
+                        <span class="sl-btn sl-btn-sm is-disabled" aria-hidden="true"><i data-lucide="chevron-left" class="flip-ltr w-4 h-4"></i></span>
+                    }
+                    <a href="@(Url.Action("Export") + f.ToQueryString())" class="sl-btn sl-btn-sm"><i data-lucide="download" class="w-4 h-4"></i> @L["تصدير"]</a>
+                </div>
+            }
+        </div>
+
+        @if (d is null)
+        {
+            <div class="sl-card sl-empty">@L["مفيش فروع في نطاقك."]</div>
+        }
+        else
+        {
+            <div class="sl-filters">
+                @if (Model.Branches.Count > 1)
+                {
+                    <label class="sl-field sl-select"><span class="unit">@L["الفرع:"]</span>
+                        <select name="branch">
+                            @foreach (var b in Model.Branches)
+                            {
+                                <option value="@b.Id" selected="@(b.Id == d.Branch.Id)">@(b.Code is null ? b.Name : $"{b.Name} · {b.Code}")</option>
+                            }
+                        </select>
+                    </label>
+                }
+                else
+                {
+                    <input type="hidden" name="branch" value="@d.Branch.Id" />
+                }
+                <label class="sl-field sl-select"><span class="unit">@L["الشيفت:"]</span>
+                    <select name="shift">
+                        <option value="">@L["الكل"]</option>
+                        @foreach (var s in SalesText.Shifts)
+                        {
+                            <option value="@SalesText.ShiftKey(s)" selected="@(f.ShiftValue == s)">@SalesText.Shift(s)</option>
+                        }
+                    </select>
+                </label>
+                <label class="sl-field sl-select"><span class="unit">@L["الكاشير:"]</span>
+                    <select name="cashier">
+                        <option value="">@L["الكل"]</option>
+                        @foreach (var (id, name) in d.CashierOptions)
+                        {
+                            <option value="@id" selected="@(f.Cashier == id)">@name</option>
+                        }
+                    </select>
+                </label>
+                <label class="sl-field sl-select"><span class="unit">@L["طريقة الدفع:"]</span>
+                    <select name="pay">
+                        <option value="">@L["الكل"]</option>
+                        @foreach (var m in SalesText.PaymentMethods)
+                        {
+                            <option value="@SalesText.PaymentKey(m)" selected="@(f.PayValue == m)">@SalesText.Payment(m)</option>
+                        }
+                    </select>
+                </label>
+            </div>
+        }
+    </form>
+
+    @if (d is not null)
+    {
+        @* status of the day + its three shifts (2026-10-24: each shift is logged and closed by its cashier) *@
+        <div class="sl-status">
+            @if (d.Entry is null)
+            {
+                <span class="sl-pill sl-tone-muted">@L["مفيش شيفتات متسجلة لليوم ده"]</span>
+            }
+            else if (d.Entry.Status == SalesEntryStatus.Approved)
+            {
+                <span class="sl-pill sl-tone-success"><i data-lucide="lock" class="w-3.5 h-3.5"></i> @SalesText.Status(SalesEntryStatus.Approved)</span>
+                @if (d.ApprovedByName is not null && d.Entry.ApprovedAt is DateTime at)
+                {
+                    <span class="text-xs sl-muted">@L["اعتمده {0} الساعة {1}", d.ApprovedByName, AppClock.ToBusinessTime(at).ToString("HH:mm", inv)]</span>
+                }
+                @if (Model.CanUnlock)
+                {
+                    <form asp-controller="SalesEntry" asp-action="Unlock" method="post" class="inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@d.Entry.Id" />
+                        <input type="hidden" name="returnUrl" value="@IndexUrl(f)" />
+                        <button type="submit" class="sl-btn sl-btn-sm"><i data-lucide="lock-open" class="w-3.5 h-3.5"></i> @L["فتح اليوم للتعديل"]</button>
+                    </form>
+                }
+            }
+            else
+            {
+                <span class="sl-pill sl-tone-warning">@SalesText.Status(SalesEntryStatus.Draft)</span>
+                <span class="text-xs sl-muted">@L["الأرقام دي مش داخلة في «ملخص المبيعات» لحد ما مدير الفرع يعتمد اليوم."]</span>
+            }
+            @if (Model.CanEnter)
+            {
+                <a asp-controller="SalesEntry" asp-action="Index" asp-route-branchId="@d.Branch.Id" class="sl-link">@L["سجّل شيفتك ←"]</a>
+            }
+            @if (d.Entry?.UnlockedAt is DateTime un)
+            {
+                <span class="text-xs sl-faint">@L["آخر فتح للتعديل: {0} — {1}", d.UnlockedByName ?? "—", AppClock.ToBusinessTime(un).ToString("yyyy-MM-dd HH:mm", inv)]</span>
+            }
+        </div>
+
+        <div class="sl-shift-cards">
+            @foreach (var c in d.ShiftCards)
+            {
+                <div class="sl-card sl-shift-card @(c.Status == SalesShiftStatus.Closed ? "is-closed" : c.Status == SalesShiftStatus.Open ? "is-open" : "is-empty")">
+                    <div class="flex items-center justify-between gap-2">
+                        <strong class="text-[rgb(var(--rgb-text-heading))]">@SalesText.Shift(c.Shift)</strong>
+                        @if (c.Status is { } st)
+                        {
+                            <span class="sl-pill @(st == SalesShiftStatus.Closed ? "sl-tone-success" : "sl-tone-warning")">@SalesText.ShiftStatus(st)</span>
+                        }
+                        else
+                        {
+                            <span class="sl-pill sl-tone-muted">@L["مش متسجل"]</span>
+                        }
+                    </div>
+                    @if (c.Status is not null)
+                    {
+                        <div class="text-sm sl-muted">@c.CashierName</div>
+                        <div class="text-lg font-bold text-[rgb(var(--rgb-text-heading))]" dir="ltr">@SalesText.Amount(c.Gross) <small class="text-xs sl-muted">@currency · @L["{0} طلب", SalesText.Int(c.Orders)]</small></div>
+                        @if (c.ReturnNote is not null)
+                        {
+                            <div class="text-xs sl-danger-text">@L["مرجوع للكاشير: {0}", c.ReturnNote]</div>
+                        }
+                        @if (Model.CanApprove && Model.IsBusinessDay && c.Status == SalesShiftStatus.Closed && c.ShiftEntryId is int sid)
+                        {
+                            <details class="sl-return">
+                                <summary class="sl-link sl-link-danger">@L["إرجاع للكاشير"]</summary>
+                                <form asp-action="ReturnShift" method="post" class="flex flex-col gap-2 mt-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@sid" />
+                                    <input type="hidden" name="returnUrl" value="@IndexUrl(f)" />
+                                    <input name="note" class="sl-input" maxlength="500" required placeholder="@L["السبب (هيوصل للكاشير)"]" aria-label="@L["سبب الإرجاع"]" />
+                                    <button type="submit" class="sl-btn sl-btn-sm">@L["إرجاع"]</button>
+                                </form>
+                            </details>
+                        }
+                    }
+                </div>
+            }
+        </div>
+
+        @if (Model.CanApprove && d.Entry is not null)
+        {
+            <form asp-action="ApproveDay" method="post" class="sl-approve">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@d.Entry.Id" />
+                <input type="hidden" name="returnUrl" value="@IndexUrl(f)" />
+                <input name="notes" class="sl-input" maxlength="1000" placeholder="@L["ملاحظة على اليوم (اختياري)"]" aria-label="@L["ملاحظة على اليوم (اختياري)"]" />
+                <button type="submit" class="sl-btn sl-btn-primary" @(d.CanBeApproved ? null : "disabled")><i data-lucide="lock" class="w-4 h-4"></i> @L["اعتماد اليوم"]</button>
+                @if (!d.CanBeApproved)
+                {
+                    <span class="text-xs sl-muted">@L["لازم كل الشيفتات اللي اتفتحت تتقفل الأول."]</span>
+                }
+            </form>
+        }
+
+        <partial name="_SalesTabs" model="new SalesTabsPartial { Filter = f, Tabs = d.ChannelTabs, Chips = d.AppChips, IndexBase = indexBase }" />
+
+        <partial name="_SalesKpis" model="new SalesKpisPartial { Current = d.Current, Previous = d.Previous, Money = Model.Money, CompareLabel = compareLabel, Crossed = f.IsCrossed }" />
+
+        <div class="grid gap-5 lg:grid-cols-2">
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["حسب القناة"]</h2>
+                <p class="sl-card-sub">@L["كل قناة بلونها، ونفس اللون في كل الصفحات"]</p>
+                <partial name="_SalesBars" model="d.Channels" />
+                @if (f.HasPaymentGroup)
+                {
+                    <p class="sl-filter-note">@L["الأرقام هنا مش متقسّمة حسب طريقة الدفع."]</p>
+                }
+            </section>
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["حسب طريقة الدفع"]</h2>
+                <p class="sl-card-sub">@string.Join(" · ", SalesText.PaymentMethods.Select(SalesText.Payment))</p>
+                <partial name="_SalesBars" model="d.Payments" />
+                @if (f.HasChannelGroup)
+                {
+                    <p class="sl-filter-note">@L["الأرقام هنا مش متقسّمة حسب القناة."]</p>
+                }
+            </section>
+        </div>
+
+        <section class="sl-card">
+            <h2 class="sl-card-title">@L["تطبيقات التوصيل — العمولة والصافي"]</h2>
+            <p class="sl-card-sub">@L["نسبة العمولة من «إعدادات المبيعات» وقت البيع"]</p>
+            <partial name="_SalesAppsTable" model="(d.Apps, d.AppsTotal)" />
+        </section>
+
+        <section class="sl-card">
+            <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+                <div>
+                    <h2 class="sl-card-title">@L["حسب الشيفت والكاشير"]</h2>
+                    <p class="sl-card-sub">@L["اليوم المحدد فقط"]</p>
+                </div>
+                <nav class="sl-seg" aria-label="@L["الشيفت"]">
+                    <a href="@IndexUrl(f.With(x => x.Shift = null))" data-sl-nav class="@(f.ShiftValue is null ? "on" : null)">@L["كل الشيفتات"]</a>
+                    @foreach (var s in SalesText.Shifts)
+                    {
+                        <a href="@IndexUrl(f.With(x => x.Shift = SalesText.ShiftKey(s)))" data-sl-nav class="@(f.ShiftValue == s ? "on" : null)">@SalesText.Shift(s)</a>
+                    }
+                </nav>
+            </div>
+            @if (d.Cashiers.Count == 0)
+            {
+                <div class="sl-empty">@L["مفيش سطور كاشير لليوم ده بالفلاتر دي."]</div>
+            }
+            else
+            {
+                <div class="overflow-x-auto">
+                    <table class="sl-table">
+                        <thead>
+                            <tr>
+                                <th>@L["الكاشير"]</th><th>@L["الشيفت"]</th><th>@L["الطلبات"]</th><th>@L["المبيعات"]</th>
+                                <th>@L["متوسط الطلب"]</th><th>@L["نقدي"]</th><th>@L["ملغي (عدد · قيمة)"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in d.Cashiers)
+                            {
+                                <tr>
+                                    <td><span class="flex items-center gap-2"><span class="sl-avatar">@SalesText.Initials(r.Name)</span><span class="strong">@r.Name</span></span></td>
+                                    <td>@if (r.Shift is { } s) { <span class="sl-pill sl-tone-warning">@SalesText.Shift(s)</span> }</td>
+                                    <td class="num">@SalesText.Int(r.Orders)</td>
+                                    <td class="num strong">@SalesText.Amount(r.Sales)</td>
+                                    <td class="num">@SalesText.Amount(r.AverageOrder)</td>
+                                    <td class="num">@SalesText.Amount(r.Cash)</td>
+                                    <td class="num sl-danger-text" dir="ltr">@SalesText.Amount(r.VoidAmount) · @r.VoidCount</td>
+                                </tr>
+                            }
+                        </tbody>
+                        @if (d.CashiersTotal is { } t)
+                        {
+                            <tfoot>
+                                <tr>
+                                    <td>@t.Name</td><td></td>
+                                    <td class="num">@SalesText.Int(t.Orders)</td>
+                                    <td class="num">@SalesText.Amount(t.Sales)</td>
+                                    <td class="num">@SalesText.Amount(t.AverageOrder)</td>
+                                    <td class="num">@SalesText.Amount(t.Cash)</td>
+                                    <td class="num" dir="ltr">@SalesText.Amount(t.VoidAmount) · @t.VoidCount</td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+            }
+        </section>
+
+        @if (d.Attachments.Count > 0)
+        {
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["إثبات الفاتورة"]</h2>
+                <div class="flex flex-wrap gap-3 mt-3">
+                    @foreach (var (id, name, isImage, shift) in d.Attachments)
+                    {
+                        var url = Url.Action("Attachment", "SalesEntry", new { id });
+                        @if (isImage)
+                        {
+                            <a href="@url" target="_blank" class="sl-att-thumb" data-lightbox data-lightbox-type="image" data-lightbox-group="sales-day-proof" data-lightbox-caption="@SalesText.Shift(shift) · @name"><img src="@url" alt="@name" loading="lazy" /></a>
+                        }
+                        else
+                        {
+                            <a href="@url" target="_blank" class="sl-att-thumb is-file" aria-label="@name"><i data-lucide="file-text" class="w-6 h-6"></i><span>PDF</span></a>
+                        }
+                    }
+                </div>
+            </section>
+        }
+
+        @if (!string.IsNullOrEmpty(d.Entry?.Notes) || d.ShiftNotes.Count > 0)
+        {
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["ملاحظات"]</h2>
+                @foreach (var (shift, note) in d.ShiftNotes)
+                {
+                    <p class="text-sm mt-2 whitespace-pre-line"><strong>@SalesText.Shift(shift):</strong> @note</p>
+                }
+                @if (!string.IsNullOrEmpty(d.Entry?.Notes))
+                {
+                    <p class="text-sm mt-2 whitespace-pre-line"><strong>@L["مدير الفرع:"]</strong> @d.Entry.Notes</p>
+                }
+            </section>
+        }
+    }
+</div>

@@ -1,0 +1,29 @@
+@model List<SalesAttachmentView>
+@* 2026-10-21: «إثبات الفاتورة» — the day's proof files (also swapped in by sales-entry.js after an upload / delete). *@
+@foreach (var a in Model)
+{
+    <div class="sl-att" data-sl-att="@a.Id">
+        @if (a.IsImage)
+        {
+            <a href="@a.Url" target="_blank" class="sl-att-thumb" data-lightbox data-lightbox-type="image" data-lightbox-group="sales-proof" data-lightbox-caption="@a.FileName">
+                <img src="@a.Url" alt="@a.FileName" loading="lazy" />
+            </a>
+        }
+        else
+        {
+            <a href="@a.Url" target="_blank" class="sl-att-thumb is-file" data-lightbox data-lightbox-group="sales-proof" aria-label="@a.FileName">
+                <i data-lucide="file-text" class="w-6 h-6"></i><span>PDF</span>
+            </a>
+        }
+        <div class="min-w-0">
+            <div class="sl-att-name" dir="ltr">@a.FileName</div>
+            <div class="sl-att-meta">@a.Size · @L["اترفعت {0}", a.UploadedAt]</div>
+            @if (a.CanDelete)
+            {
+                <button type="button" class="sl-link sl-link-danger inline-flex items-center gap-1 mt-1" data-sl-att-delete="@a.Id">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> @L["حذف"]
+                </button>
+            }
+        </div>
+    </div>
+}

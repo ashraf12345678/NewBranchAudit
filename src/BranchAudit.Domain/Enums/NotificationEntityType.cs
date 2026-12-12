@@ -30,5 +30,13 @@ public enum NotificationEntityType
 
     /// <summary>2026-10-10 (positions plan, phase 4): an escalated missed visit, for a manager — opens the admin
     /// «تفاصيل الزيارة» (Visits/Info) instead of the supervisor's own Visits/Details. RelatedEntityId = Visit.Id.</summary>
-    VisitInfo = 7
+    VisitInfo = 7,
+
+    /// <summary>2026-11-22: Inventory — a branch order («طلب بضاعة»). RelatedEntityId = StockRequest.Id
+    /// (StockRequests/Open picks the inbox / receipt / details page the reader may open).</summary>
+    StockRequest = 8,
+
+    /// <summary>2026-11-28: Inventory phase 2 — a transfer between branches («تحويل»). RelatedEntityId = StockTransfer.Id
+    /// (StockTransfers/Open picks the receipt page or the details page the reader may open).</summary>
+    StockTransfer = 9
 }

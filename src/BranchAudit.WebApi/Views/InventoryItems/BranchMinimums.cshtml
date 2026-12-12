@@ -1,0 +1,56 @@
+@model BranchMinimumsViewModel
+@{
+    ViewData["Title"] = L["حدود الفروع"].Value;
+    // 2026-11-28: «حدود الفروع» — the minimum of each item at one branch (empty = the item's default). Feeds «طلب بضاعة»
+    // (رصيد الفرع / الحد الأدنى / الحالة, «أضف كل الأصناف تحت الحد») and the BranchHome card.
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["حدود الفروع"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["حدود الفروع"]</h1>
+            <p class="inv-subtitle">@L["سيب الخانة فاضية عشان الفرع ياخد الحد الافتراضي للصنف."]</p>
+        </div>
+    </div>
+    @if (Model.ErrorMessages.Count > 0) { <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul> }
+
+    @if (Model.Branches.Count == 0)
+    {
+        <div class="inv-card inv-empty">@L["مفيش فروع."]</div>
+        return;
+    }
+    <nav class="inv-chips" aria-label="@L["الفرع"]">
+        @foreach (var b in Model.Branches) { <a class="inv-chip @(b.Id == Model.BranchId ? "is-on" : "")" asp-action="BranchMinimums" asp-route-branchId="@b.Id">@b.Label</a> }
+    </nav>
+
+    <form asp-action="SaveBranchMinimums" method="post" class="flex flex-col gap-3">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="branchId" value="@Model.BranchId" />
+        <div class="inv-card is-flush">
+            <div class="inv-scroll bi-scroll">
+                <table class="inv-table bi-table">
+                    <thead><tr><th class="bi-sticky">@L["الصنف"]</th><th>@L["الوحدة"]</th><th class="num">@L["رصيد الفرع"]</th><th class="num">@L["الافتراضي"]</th><th>@L["حد الفرع"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in Model.Rows.GroupBy(r => r.SectionName))
+                        {
+                            <tr class="inv-section-row"><td colspan="5">@g.Key</td></tr>
+                            @foreach (var r in g)
+                            {
+                                <tr>
+                                    <td class="bi-sticky"><div class="strong">@r.Name</div>@if (r.ErpCode is not null) { <div class="text-xs inv-faint"><span class="inv-ltr">@r.ErpCode</span></div> }</td>
+                                    <td class="inv-muted"><span class="inv-ltr">@r.UomText</span></td>
+                                    <td class="num">@InventoryText.Qty(r.Balance)</td>
+                                    <td class="num inv-muted">@(r.DefaultMin == 0 ? "—" : InventoryText.Qty(r.DefaultMin))</td>
+                                    <td><input type="number" min="0" step="any" inputmode="decimal" name="min[@r.ItemId]" value="@InventoryText.QtyInput(r.Override)" class="inv-input bi-num" aria-label="@L["حد الفرع"] — @r.Name" /></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <button type="submit" class="inv-btn inv-btn-primary self-start"><i data-lucide="save" class="w-4 h-4"></i> @L["حفظ"]</button>
+    </form>
+</div>

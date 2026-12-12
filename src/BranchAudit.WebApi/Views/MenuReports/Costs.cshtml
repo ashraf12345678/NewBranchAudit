@@ -1,0 +1,110 @@
+@model CostReportViewModel
+@{
+    ViewData["Title"] = L["تكلفة المنتجات"].Value;
+    var f = Model.Filter;
+    var currency = MoneyText.Currency(Model.Settings.Money);
+    var o = Model.Settings.Options;
+    var vat = Model.Settings.Money.VatRatePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var route = new Dictionary<string, string?>
+    {
+        ["CategoryId"] = f.CategoryId?.ToString(), ["UnderMargin"] = f.UnderMargin?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["IncludeInactive"] = f.IncludeInactive ? "true" : null
+    }.Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key, kv => kv.Value!);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["تكلفة المنتجات"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["تكلفة المنتجات"]</h1>
+            <p class="inv-subtitle">
+                @L["لكل منتج × حجم: التكلفة من الوصفة وتكلفة الأصناف الحالية، السعر، والهامش."]
+                @(o.PricesIncludeVat ? L["الأسعار شاملة الضريبة ({0}%) — الهامش على السعر الصافي.", vat] : L["الأسعار من غير الضريبة ({0}%).", vat])
+            </p>
+        </div>
+        <a class="inv-btn" asp-action="CostsExcel" asp-all-route-data="@route"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i>@L["تصدير Excel"]</a>
+    </div>
+
+    <form method="get" asp-action="Costs" class="inv-card flex flex-wrap gap-3 items-end">
+        <div>
+            <label class="inv-label" for="f-cat">@L["التصنيف"]</label>
+            <select id="f-cat" name="CategoryId" class="inv-select">
+                <option value="">@L["الكل"]</option>
+                @foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(f.CategoryId == c.Id)">@c.Label</option> }
+            </select>
+        </div>
+        <div>
+            <label class="inv-label" for="f-margin">@L["تحت هامش %"]</label>
+            <input id="f-margin" name="UnderMargin" type="number" min="0" max="100" step="any" value="@f.UnderMargin?.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="inv-input mn-num-input is-wide" placeholder="60" />
+        </div>
+        <label class="inv-check"><input type="checkbox" name="IncludeInactive" value="true" checked="@f.IncludeInactive" /> @L["مع الموقوفة"]</label>
+        <button type="submit" class="inv-btn inv-btn-navy">@L["عرض"]</button>
+    </form>
+
+    <section class="inv-card is-flush">
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="inv-empty">@L["مفيش أحجام بالفلتر ده."]</div>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table" data-cost-report>
+                    <thead>
+                        <tr>
+                            <th>@L["التصنيف"]</th><th>@L["المنتج"]</th><th>@L["الحجم"]</th><th>@L["المعامل"]</th>
+                            <th>@L["السعر ({0})", currency]</th><th>@L["السعر الصافي"]</th><th>@L["التكلفة"]</th><th>@L["الهامش"]</th>
+                            <th>@L["هامش الربح %"]</th><th>@L["نسبة التكلفة %"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows)
+                        {
+                            <tr class="@(r.IsActive ? "" : "is-off")" data-row="@r.ProductId|@r.Size">
+                                <td>@r.Category</td>
+                                <td class="strong"><a asp-controller="Products" asp-action="Edit" asp-route-id="@r.ProductId">@r.Product</a></td>
+                                <td>@r.Size</td>
+                                <td class="num">@MenuText.Factor(r.Factor)</td>
+                                <td class="num">@MenuText.Amount(r.Price)</td>
+                                <td class="num">@MenuText.Amount(r.NetPrice)</td>
+                                <td class="num strong" data-cost>@(r.Cost is decimal c ? MenuText.Amount(c) : L["غير مكتمل"].Value)</td>
+                                <td class="num">@MenuText.Amount(r.Margin)</td>
+                                <td class="num">@MenuText.Percent(r.MarginPercent)</td>
+                                <td><span class="inv-pill inv-tone-@(r.Tone switch { "good" => "success", "warn" => "warning", "bad" => "danger", _ => "muted" })">@MenuText.Percent(r.CostPercent)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (Model.Incomplete.Count > 0 || Model.WithoutRecipe.Count > 0)
+    {
+        <section class="inv-card is-flush">
+            <div class="inv-card-head">
+                <h2 class="inv-card-title"><i data-lucide="triangle-alert" class="w-4 h-4"></i>@L["تكلفة غير مكتملة"]</h2>
+                <p class="inv-card-sub">@L["مش بنحسب رقم ناقص — كمّل تكلفة الأصناف دي من صفحة الصنف."]</p>
+            </div>
+            <table class="inv-table">
+                <thead><tr><th>@L["المنتج"]</th><th>@L["التصنيف"]</th><th>@L["مكونات من غير تكلفة"]</th></tr></thead>
+                <tbody>
+                    @foreach (var p in Model.Incomplete)
+                    {
+                        <tr data-incomplete="@p.ProductId"><td class="strong"><a asp-controller="Products" asp-action="Edit" asp-route-id="@p.ProductId">@p.Name</a></td><td>@p.Category</td><td>@string.Join("، ", p.MissingItems)</td></tr>
+                    }
+                    @foreach (var p in Model.WithoutRecipe)
+                    {
+                        <tr><td class="strong"><a asp-controller="Products" asp-action="Edit" asp-route-id="@p.ProductId">@p.Name</a></td><td>@p.Category</td><td class="inv-warning-text">@L["بدون وصفة"]</td></tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</div>

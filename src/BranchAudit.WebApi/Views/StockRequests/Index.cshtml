@@ -1,0 +1,104 @@
+@model StockRequestListViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["طلبات البضاعة"].Value;
+    // 2026-11-22: the orders the user's inventory keys cover (branch = its own; QM / CEO = read-only; the warehouse = all).
+    var tabs = new (string Key, string Label)[]
+    {
+        ("open", L["مفتوحة"].Value), ("shipped", L["في الطريق"].Value), ("done", L["منتهية"].Value), ("draft", L["مسودات"].Value), ("all", L["الكل"].Value)
+    };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["طلبات البضاعة"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["طلبات البضاعة"]</h1>
+            <p class="inv-subtitle">@L["طلبات الفروع من المخزن الرئيسي وحالتها"]</p>
+        </div>
+        @if (Model.CanCreate)
+        {
+            <a asp-action="Create" class="inv-btn inv-btn-primary"><i data-lucide="package-plus" class="w-4 h-4"></i> @L["طلب بضاعة"]</a>
+        }
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <nav class="inv-chips" aria-label="@L["الحالة"]">
+            @foreach (var (key, label) in tabs)
+            {
+                <a class="inv-chip @(Model.Tab == key ? "is-on" : "")" asp-action="Index" asp-route-tab="@key" asp-route-branchId="@Model.BranchId">
+                    @label
+                    @if (Model.TabCounts.TryGetValue(key, out var c) && c > 0) { <span class="count">@c</span> }
+                </a>
+            }
+        </nav>
+        @if (Model.Branches.Count > 1)
+        {
+            <form method="get" asp-action="Index" class="flex items-center gap-2">
+                <input type="hidden" name="tab" value="@Model.Tab" />
+                <select name="branchId" class="inv-select !w-auto" onchange="this.form.submit()" aria-label="@L["الفرع"]">
+                    <option value="">@L["كل الفروع"]</option>
+                    @foreach (var b in Model.Branches)
+                    {
+                        <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Label</option>
+                    }
+                </select>
+                <noscript><button class="inv-btn inv-btn-sm">@L["عرض"]</button></noscript>
+            </form>
+        }
+    </div>
+
+    <div class="inv-card is-flush">
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="inv-empty">@L["مفيش طلبات هنا."]</p>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["رقم الطلب"]</th>
+                            <th>@L["الفرع"]</th>
+                            <th>@L["النوع"]</th>
+                            <th>@L["الأصناف"]</th>
+                            <th>@L["مطلوب قبل"]</th>
+                            <th>@L["أُرسل"]</th>
+                            <th>@L["الحالة"]</th>
+                            <th><span class="sr-only">@L["إجراء"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows)
+                        {
+                            <tr>
+                                <td class="strong"><a asp-action="Details" asp-route-id="@r.Id" class="inv-ltr">@r.Number</a></td>
+                                <td>@r.BranchName</td>
+                                <td>
+                                    @InventoryText.Kind(r.Kind)
+                                    @if (r.Priority == StockRequestPriority.Urgent) { <span class="inv-pill inv-tone-danger ms-1">@L["عاجل"]</span> }
+                                    @if (r.AfterExtraCutoff) { <span class="inv-pill inv-tone-warning ms-1" title="@L["أُرسل بعد موعد الطلب الإضافي"]">@L["متأخر"]</span> }
+                                </td>
+                                <td class="num">@r.Lines</td>
+                                <td>@InventoryText.RelativeDay(r.NeededBy)</td>
+                                <td class="inv-muted">@(r.SubmittedAt is null ? "—" : InventoryText.When(r.SubmittedAt))</td>
+                                <td><span class="inv-pill @InventoryText.StatusTone(r.Status)">@InventoryText.Status(r.Status)</span></td>
+                                <td class="text-end">
+                                    @if (r.CanReceive) { <a asp-action="Receive" asp-route-id="@r.Id" class="inv-btn inv-btn-primary inv-btn-sm">@L["تأكيد الاستلام"]</a> }
+                                    else if (r.CanEdit) { <a asp-action="Edit" asp-route-id="@r.Id" class="inv-btn inv-btn-sm">@L["تكملة"]</a> }
+                                    else { <a asp-action="Details" asp-route-id="@r.Id" class="inv-link">@L["التفاصيل"]</a> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,135 @@
+@model StockTransferDetailsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["تحويل"].Value + " " + Model.Number;
+    // 2026-11-28: a transfer between branches; with the receipt form when the user confirms for the receiving branch —
+    // same rules and same script (inventory.js «receipt») as the order receipt: a difference or damage needs a photo.
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["تحويلات واردة"]</span> }
+
+<script type="application/json" id="inv-text">
+    @Json.Serialize(new
+    {
+        match = L["مطابق"].Value,
+        diff = L["فرق {0}"].Value,
+        damaged = L["تالف"].Value,
+        partial = L["جزئي"].Value,
+        confirm = L["تأكيد الاستلام"].Value,
+        confirmDiff = L["تأكيد الاستلام مع بلاغ عن الفرق"].Value,
+        photoNeeded = L["مطلوبة عند وجود فرق أو تالف"].Value
+    })
+</script>
+
+<form asp-action="Receive" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" novalidate class="inv-page" data-inv-receive="@(Model.CanReceive ? "1" : null)">
+    @Html.AntiForgeryToken()
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["تحويل"] <span class="inv-ltr">@Model.Number</span></h1>
+            <p class="inv-subtitle">@L["من {0} إلى {1}", Model.FromBranch, Model.ToBranch] · @L["يوم الجرد {0}", InventoryText.Date(Model.BusinessDate)]</p>
+        </div>
+        <span class="inv-pill @InventoryText.TransferStatusTone(Model.Status)">@InventoryText.TransferStatus(Model.Status)</span>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <div class="inv-card text-sm flex flex-wrap gap-x-6 gap-y-1">
+        <span>@L["اتبعت"]: <strong>@(Model.SentBy ?? "—")</strong> · @InventoryText.When(Model.SentAt)</span>
+        @if (Model.ReceivedAt is not null) { <span>@L["اتستلم"]: <strong>@(Model.ReceivedBy ?? "—")</strong> · @InventoryText.When(Model.ReceivedAt)</span> }
+        @if (Model.Status == StockTransferStatus.Cancelled) { <span class="inv-warning-text">@L["مسحوب: يوم الجرد بتاع الفرع المرسل اتفتح للتعديل."]</span> }
+    </div>
+
+    <div class="inv-split">
+        <div class="inv-card is-flush">
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["الصنف"]</th>
+                            <th class="num">@L["المبعوت"]</th>
+                            <th>@L["المستلم فعليًا"]</th>
+                            @if (Model.CanReceive) { <th>@L["الحالة"]</th> }
+                            <th>@L["ملاحظة / تالف"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in Model.Lines)
+                        {
+                            var got = l.Received ?? l.Sent;
+                            <tr data-inv-recv data-sent="@InventoryText.QtyInput(l.Sent)" data-requested="@InventoryText.QtyInput(l.Sent)">
+                                <td><div class="strong">@l.Name</div><div class="text-xs inv-faint"><span class="inv-ltr">@l.UomText</span></div></td>
+                                <td class="num strong">@InventoryText.Qty(l.Sent)</td>
+                                @if (Model.CanReceive)
+                                {
+                                    <td>
+                                        <span class="inv-stepper" data-inv-stepper data-max="@InventoryText.QtyInput(l.Sent)">
+                                            <button type="button" data-step="-1" aria-label="@L["أقل"]">−</button>
+                                            <input type="number" name="Received[@l.LineId]" value="@InventoryText.QtyInput(got)" min="0" max="@InventoryText.QtyInput(l.Sent)" step="any" inputmode="decimal" aria-label="@L["المستلم فعليًا"] — @l.Name" />
+                                            <button type="button" data-step="1" aria-label="@L["أكتر"]">+</button>
+                                        </span>
+                                    </td>
+                                    <td><span class="inv-pill inv-tone-success" data-inv-recv-status>@L["مطابق"]</span></td>
+                                    <td class="inv-recv-note">
+                                        <input type="text" name="Note[@l.LineId]" value="@l.Note" maxlength="500" class="inv-input" placeholder="—" aria-label="@L["ملاحظة"] — @l.Name" />
+                                        <label class="inv-check mt-1"><input type="checkbox" name="Damaged[@l.LineId]" value="true" checked="@l.IsDamaged" data-inv-damaged /> @L["تالف"]</label>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td class="num @(l.Received is decimal rv && rv != l.Sent ? "inv-danger-text strong" : "")">@(l.Received is decimal r ? InventoryText.Qty(r) : "—")</td>
+                                    <td>@l.Note @if (l.IsDamaged) { <span class="inv-pill inv-tone-danger">@L["تالف"]</span> }</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.CanReceive || Model.Attachments.Count > 0)
+            {
+                <div class="flex flex-wrap items-center gap-3 p-4 border-t border-[rgb(var(--rgb-border))]">
+                    @if (Model.CanReceive)
+                    {
+                        <label class="inv-btn inv-btn-sm cursor-pointer">
+                            <i data-lucide="plus" class="w-4 h-4"></i> @L["إرفاق صورة"]
+                            <input type="file" name="photos" multiple accept=".jpg,.jpeg,.png,.webp" class="sr-only" data-inv-photos />
+                        </label>
+                        <span class="text-sm inv-muted" data-inv-photo-hint>@L["مطلوبة عند وجود فرق أو تالف"]</span>
+                        <span class="text-sm strong" data-inv-photo-count></span>
+                    }
+                    @if (Model.Attachments.Count > 0) { <div class="inv-files">@await Html.PartialAsync("_StockFiles", Model.Attachments)</div> }
+                </div>
+            }
+        </div>
+
+        <aside class="flex flex-col gap-4 inv-side-sticky">
+            @if (Model.CanReceive)
+            {
+                <div class="inv-card">
+                    <h2 class="inv-card-title mb-3">@L["ملخص الاستلام"]</h2>
+                    <dl class="inv-sum">
+                        <div><dt>@L["أصناف مطابقة"]</dt><dd><span data-inv-sum-match>@Model.Lines.Count</span> @L["من"] @Model.Lines.Count</dd></div>
+                        <div><dt>@L["أصناف بها فرق"]</dt><dd class="inv-danger-text" data-inv-sum-diff>0</dd></div>
+                    </dl>
+                    <p class="inv-field-hint mt-3">@L["عند التأكيد يزيد رصيد فرعك بالكميات المستلمة فقط، والفرع المرسل بيوصله إشعار لو فيه فرق."]</p>
+                </div>
+                <div>
+                    <label class="inv-label" for="inv-receipt-note">@L["ملاحظات الاستلام (اختياري)"]</label>
+                    <textarea id="inv-receipt-note" name="ReceiptNote" class="inv-textarea" maxlength="1000">@Model.ReceiptNote</textarea>
+                </div>
+                <button type="submit" class="inv-btn inv-btn-primary inv-btn-lg inv-btn-block" data-inv-recv-submit>
+                    <i data-lucide="square-check" class="w-4 h-4"></i> <span>@L["تأكيد الاستلام"]</span>
+                </button>
+            }
+            else if (Model.ReceiptNote is not null)
+            {
+                <div class="inv-card"><h2 class="inv-card-title mb-2">@L["ملاحظات الاستلام"]</h2><p class="text-sm">@Model.ReceiptNote</p></div>
+            }
+            <a class="inv-link" asp-action="Index">@L["← كل التحويلات"]</a>
+        </aside>
+    </div>
+</form>
+
+@section Scripts { <script src="~/js/inventory.js" asp-append-version="true"></script> }

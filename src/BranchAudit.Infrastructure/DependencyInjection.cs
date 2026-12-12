@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
+        // 2026-11-22: Inventory — THE only writer of StockBalance (Serializable + UPDLOCK; see IStockLedgerService).
+        services.AddScoped<BranchAudit.Application.Inventory.IStockLedgerService, StockLedgerService>();
 
         return services;
     }

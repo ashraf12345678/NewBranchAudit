@@ -1,0 +1,69 @@
+@model SalesKpisPartial
+@* 2026-10-21: Sales — the six KPI cards of «المبيعات اليومية» / «ملخص المبيعات» (mockups). Values come from
+   ISalesMetricsService (null = «—»: that number does not exist under the current filters); deltas = ISalesMetricsService.Change. *@
+@{
+    var cur = Model.Current;
+    var prev = Model.Previous;
+    var currency = MoneyText.Currency(Model.Money);
+    (string Text, bool Up)? D(decimal? c, decimal? p) => SalesText.Delta(ISalesMetricsService.Change(c, p));
+}
+@functions {
+    // up = good for sales / orders / average; down = good for voids
+    private static string Tone((string Text, bool Up)? d, bool upIsGood) =>
+        d is null ? "sl-tone-muted" : d.Value.Up == upIsGood ? "sl-tone-success" : "sl-tone-danger";
+}
+<div class="sl-kpis">
+    @{ var dGross = D(cur.Gross, prev.Gross); }
+    <div class="sl-kpi">
+        <div class="sl-kpi-head"><span class="sl-kpi-label">@L["إجمالي المبيعات"]</span>@if (Model.GrossSpark is not null) { <canvas class="sl-spark" data-sl-spark="@Model.GrossSpark" aria-hidden="true"></canvas> }</div>
+        <div class="sl-kpi-value"><span dir="ltr">@SalesText.AmountOrDash(cur.Gross)</span> <small>@currency</small></div>
+        <div class="sl-kpi-foot">@if (dGross is { } g) { <span class="sl-pill @Tone(dGross, true)" dir="ltr">@g.Text</span> } <span>@Model.CompareLabel</span></div>
+    </div>
+
+    <div class="sl-kpi is-commission">
+        <div class="sl-kpi-head"><span class="sl-kpi-label">@L["عمولات التطبيقات"]</span></div>
+        <div class="sl-kpi-value"><span dir="ltr">@SalesText.AmountOrDash(cur.Commission)</span> <small>@currency</small></div>
+        <div class="sl-kpi-foot">
+            @if (cur.Commission is decimal c && cur.AppsSales is decimal apps && apps > 0)
+            {
+                <span>@L["{0} من مبيعات التطبيقات", SalesText.Pct(c, apps)]</span>
+            }
+            else
+            {
+                <span>@L["مفيش مبيعات تطبيقات"]</span>
+            }
+        </div>
+    </div>
+
+    @{ var dNet = D(cur.Net, prev.Net); }
+    <div class="sl-kpi is-hero">
+        <div class="sl-kpi-head"><span class="sl-kpi-label">@L["الصافي بعد العمولة"]</span></div>
+        <div class="sl-kpi-value"><span dir="ltr">@SalesText.AmountOrDash(cur.Net)</span> <small>@currency</small></div>
+        <div class="sl-kpi-foot">@if (dNet is { } n) { <span class="sl-pill sl-hero-delta @(n.Up ? "is-up" : "is-down")" dir="ltr">@n.Text</span> } <span>@L["داخل حسابك فعلًا"]</span></div>
+    </div>
+
+    @{ var dOrders = D(cur.Orders, prev.Orders); }
+    <div class="sl-kpi">
+        <div class="sl-kpi-head"><span class="sl-kpi-label">@L["عدد الطلبات"]</span>@if (Model.OrdersSpark is not null) { <canvas class="sl-spark" data-sl-spark="@Model.OrdersSpark" aria-hidden="true"></canvas> }</div>
+        <div class="sl-kpi-value"><span dir="ltr">@SalesText.IntOrDash(cur.Orders)</span></div>
+        <div class="sl-kpi-foot">@if (dOrders is { } o) { <span class="sl-pill @Tone(dOrders, true)" dir="ltr">@o.Text</span> } <span>@Model.CompareLabel</span></div>
+    </div>
+
+    @{ var dAvg = D(cur.AverageOrder, prev.AverageOrder); }
+    <div class="sl-kpi">
+        <div class="sl-kpi-head"><span class="sl-kpi-label">@L["متوسط الطلب"]</span></div>
+        <div class="sl-kpi-value"><span dir="ltr">@SalesText.AmountOrDash(cur.AverageOrder)</span> <small>@currency</small></div>
+        <div class="sl-kpi-foot">@if (dAvg is { } a) { <span class="sl-pill @Tone(dAvg, true)" dir="ltr">@a.Text</span> } <span>@Model.CompareLabel</span></div>
+    </div>
+
+    @{ var dVoid = D(cur.VoidCount, prev.VoidCount); }
+    <div class="sl-kpi">
+        <div class="sl-kpi-head"><span class="sl-kpi-label">@L["طلبات ملغية"]</span></div>
+        <div class="sl-kpi-value"><span dir="ltr">@SalesText.IntOrDash(cur.VoidCount)</span> <small dir="ltr">@(cur.VoidAmount is decimal va ? $"{SalesText.Amount(va)} {currency}" : null)</small></div>
+        <div class="sl-kpi-foot">@if (dVoid is { } v) { <span class="sl-pill @Tone(dVoid, false)" dir="ltr">@v.Text</span> } <span>@Model.CompareLabel</span></div>
+    </div>
+</div>
+@if (Model.Crossed)
+{
+    <p class="sl-filter-note"><i data-lucide="info" class="w-3.5 h-3.5"></i> @L["الفلاتر دي من أنواع مختلفة (قناة/تطبيق، طريقة دفع، شيفت/كاشير) والأرقام مش متسجلة متقاطعة — فالمؤشرات بتظهر «—»."]</p>
+}

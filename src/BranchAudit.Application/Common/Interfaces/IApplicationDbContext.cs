@@ -89,6 +89,54 @@ public interface IApplicationDbContext
     DbSet<CalibrationSession> CalibrationSessions { get; }
     DbSet<CalibrationEntry> CalibrationEntries { get; }
 
+    // 2026-10-21: Sales («المبيعات»), phase 1
+    DbSet<DailySalesEntry> DailySalesEntries { get; }
+    DbSet<SalesShiftEntry> SalesShiftEntries { get; }
+    DbSet<DailySalesChannelLine> DailySalesChannelLines { get; }
+    DbSet<DailySalesAppLine> DailySalesAppLines { get; }
+    DbSet<DailySalesPaymentLine> DailySalesPaymentLines { get; }
+    DbSet<SalesAttachment> SalesAttachments { get; }
+    DbSet<SalesApp> SalesApps { get; }
+    DbSet<SalesAppCommissionRate> SalesAppCommissionRates { get; }
+    DbSet<SalesPaymentMethodSetting> SalesPaymentMethodSettings { get; }
+
+    // 2026-11-22: Inventory («المخزن»), phase 1
+    DbSet<ItemSection> ItemSections { get; }
+    DbSet<InventoryItem> InventoryItems { get; }
+    DbSet<StockLocation> StockLocations { get; }
+    DbSet<StockBalance> StockBalances { get; }
+    DbSet<StockMovement> StockMovements { get; }
+    DbSet<StockRequest> StockRequests { get; }
+    DbSet<StockRequestLine> StockRequestLines { get; }
+    DbSet<StockRequestAttachment> StockRequestAttachments { get; }
+    // 2026-11-28: Inventory phase 2 — branch daily inventory, branch minimums, transfers between branches.
+    DbSet<BranchInventoryDay> BranchInventoryDays { get; }
+    DbSet<BranchInventoryDayReopen> BranchInventoryDayReopens { get; }
+    DbSet<BranchInventoryEntry> BranchInventoryEntries { get; }
+    DbSet<BranchItemMinimum> BranchItemMinimums { get; }
+    DbSet<StockTransfer> StockTransfers { get; }
+    DbSet<StockTransferLine> StockTransferLines { get; }
+    DbSet<StockTransferAttachment> StockTransferAttachments { get; }
+    // 2026-11-28: menu & recipes (inventory phase 3)
+    DbSet<ProductCategory> ProductCategories { get; }
+    DbSet<Product> Products { get; }
+    DbSet<ProductSize> ProductSizes { get; }
+    DbSet<RecipeLine> RecipeLines { get; }
+    DbSet<ProductSizeRecipeOverride> ProductSizeRecipeOverrides { get; }
+    DbSet<RecipeVersion> RecipeVersions { get; }
+    DbSet<MenuBranchProduct> MenuBranchProducts { get; }
+    DbSet<MenuBranchProductSize> MenuBranchProductSizes { get; }
+    DbSet<ItemCostHistory> ItemCostHistories { get; }
+
+    // 2026-12-01: POS «نقطة البيع» (inventory phase 4) — queried ONLY by the POS module (WebApi/Services/Pos, Controllers/Pos*).
+    DbSet<BranchAudit.Domain.Pos.PosOrder> PosOrders { get; }
+    DbSet<BranchAudit.Domain.Pos.PosOrderLine> PosOrderLines { get; }
+    DbSet<BranchAudit.Domain.Pos.PosPayment> PosPayments { get; }
+    DbSet<BranchAudit.Domain.Pos.PosSequence> PosSequences { get; }
+    DbSet<BranchAudit.Domain.Pos.PosSettings> PosSettings { get; }
+    DbSet<BranchAudit.Domain.Pos.PosBranchSetting> PosBranchSettings { get; }
+    DbSet<BranchAudit.Domain.Pos.PosShiftClose> PosShiftCloses { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>2026-10-09 — TEMPORARY «إعادة الزيارة» (ResubmitAuditCommand): one explicit transaction

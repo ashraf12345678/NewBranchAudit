@@ -1,0 +1,161 @@
+@model BranchMenuViewModel
+@{
+    ViewData["Title"] = L["منيو الفرع"].Value;
+    var currency = MoneyText.Currency(Model.Settings.Money);
+    var warn = Model.Settings.Options.BranchPriceWarnPercent;
+    var warnText = warn.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    bool Shown(BranchMenuRow r) => Model.Filter switch { "available" => r.Available, "hidden" => !r.Available, "custom" => r.HasCustomPrice, _ => true };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["منيو الفرع"]</span>
+}
+
+<div class="inv-page" data-bm-page data-warn="@warnText">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["منيو الفرع"]</h1>
+            <p class="inv-subtitle">@Model.BranchName · @L["اختر ما يُباع عندك وعدّل سعره لو لزم"]</p>
+        </div>
+        <div class="flex flex-wrap gap-2 items-start">
+            @if (Model.Branches.Count > 1)
+            {
+                <form method="get" asp-action="Index">
+                    <select name="branchId" class="inv-select" onchange="this.form.submit()" aria-label="@L["الفرع"]">
+                        @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Label</option> }
+                    </select>
+                </form>
+            }
+            @if (Model.CanSeeDeviations)
+            {
+                <a class="inv-btn" asp-action="Deviations"><i data-lucide="git-compare" class="w-4 h-4"></i>@L["أسعار مختلفة عن الرئيس"]</a>
+            }
+            <details class="relative">
+                <summary class="inv-btn list-none cursor-pointer">@L["إعادة الضبط لمنيو الشركة"]</summary>
+                <div class="inv-card absolute end-0 z-20 mt-2 w-72 flex flex-col gap-3">
+                    <p class="text-sm">@L["كل المنتجات هترجع متاحة بسعر الشركة في {0}. متأكد؟", Model.BranchName]</p>
+                    <form asp-action="Reset" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="branchId" value="@Model.BranchId" />
+                        <button type="submit" class="inv-btn inv-btn-danger inv-btn-block">@L["أيوه، رجّع لمنيو الشركة"]</button>
+                    </form>
+                </div>
+            </details>
+            <button type="submit" form="bm-form" class="inv-btn inv-btn-primary"><i data-lucide="save" class="w-4 h-4"></i>@L["حفظ التغييرات"]</button>
+        </div>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+    @if (Model.PendingConfirm.Count > 0)
+    {
+        <div class="mn-confirm" role="alert" data-bm-confirm>
+            <strong>@L["الأسعار دي بعيدة عن سعر الشركة بأكتر من ±{0}% — تأكد قبل الحفظ:", warnText]</strong>
+            <ul>@foreach (var w in Model.PendingConfirm) { <li>@w</li> }</ul>
+            <button type="submit" form="bm-form" name="ConfirmDeviation" value="true" class="inv-btn inv-btn-primary">@L["تأكيد الحفظ"]</button>
+            <span class="inv-muted text-sm ms-2">@L["أو عدّل الأسعار تحت ودوس «حفظ التغييرات» تاني."]</span>
+        </div>
+    }
+
+    <section class="inv-kpis">
+        <div class="inv-kpi">
+            <div class="label">@L["منتجات متاحة في الفرع"]</div>
+            <div class="value">@Model.Available <small>@L["من {0}", Model.Total]</small></div>
+            <div class="hint">@L["{0} مخفية", Model.Hidden]</div>
+        </div>
+        <div class="inv-kpi">
+            <div class="label">@L["بأسعار مخصصة"]</div>
+            <div class="value">@Model.CustomPriced</div>
+            <div class="hint">@L["تختلف عن سعر الشركة"]</div>
+        </div>
+    </section>
+
+    <div class="inv-chips" data-bm-chips>
+        <a class="inv-chip @(Model.Filter == "all" ? "is-on" : "")" asp-action="Index" asp-route-branchId="@Model.BranchId" data-bm-filter="all">@L["الكل"] <span class="count">@Model.Total</span></a>
+        <a class="inv-chip @(Model.Filter == "available" ? "is-on" : "")" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-filter="available" data-bm-filter="available">@L["المتاحة"] <span class="count">@Model.Available</span></a>
+        <a class="inv-chip @(Model.Filter == "hidden" ? "is-on" : "")" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-filter="hidden" data-bm-filter="hidden">@L["المخفية"] <span class="count">@Model.Hidden</span></a>
+        <a class="inv-chip @(Model.Filter == "custom" ? "is-on" : "")" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-filter="custom" data-bm-filter="custom">@L["بسعر مخصص"] <span class="count">@Model.CustomPriced</span></a>
+    </div>
+
+    <form id="bm-form" asp-action="Save" method="post" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="BranchId" value="@Model.BranchId" />
+        <section class="inv-card is-flush">
+            @if (Model.Rows.Count == 0)
+            {
+                <div class="inv-empty">@L["مفيش منتجات في منيو الشركة لسه."]</div>
+            }
+            else
+            {
+                <div class="inv-scroll">
+                    <table class="inv-table mn-table">
+                        <thead>
+                            <tr>
+                                <th>@L["المنتج"]</th>
+                                <th>@L["التصنيف"]</th>
+                                <th>@L["سعر الشركة"]</th>
+                                <th>@L["سعر الفرع ({0})", currency]</th>
+                                @if (Model.CanSeeCosts) { <th>@L["التكلفة"]</th> }
+                                <th>@L["يُباع في الفرع"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in Model.Rows)
+                            {
+                                <tr data-bm-row data-available="@(r.Available ? "1" : "0")" data-custom="@(r.HasCustomPrice ? "1" : "0")" class="@(r.Available ? "" : "is-off")" hidden="@(!Shown(r))">
+                                    <td class="strong">
+                                        <input type="hidden" name="Products" value="@r.ProductId" />
+                                        @r.Name
+                                    </td>
+                                    <td>@r.Category</td>
+                                    <td class="mn-hq-prices">
+                                        @foreach (var s in r.Sizes) { <div>@(r.Sizes.Count > 1 ? s.Name + " " : "")@MenuText.Amount(s.HqPrice)</div> }
+                                    </td>
+                                    <td>
+                                        <div class="mn-price-cell">
+                                            @foreach (var s in r.Sizes)
+                                            {
+                                                var custom = s.BranchPrice is decimal bp && bp != s.HqPrice;
+                                                <label>
+                                                    @if (r.Sizes.Count > 1) { <span>@s.Name</span> }
+                                                    <input type="text" inputmode="decimal" name="Price[@s.SizeId]" value="@s.InputText" dir="ltr"
+                                                           class="inv-input mn-num-input is-wide @(custom ? "is-custom" : "") @(s.OutsideBand ? "is-outside" : "")"
+                                                           data-bm-price data-hq="@MenuText.Amount(s.HqPrice).Replace(",", "")" aria-label="@L["سعر الفرع"] @r.Name @s.Name" />
+                                                    <span class="mn-custom-tag" data-bm-custom-tag @(custom ? "" : "hidden")>@L["سعر مخصص"]</span>
+                                                </label>
+                                            }
+                                        </div>
+                                    </td>
+                                    @if (Model.CanSeeCosts)
+                                    {
+                                        <td class="mn-hq-prices">@foreach (var s in r.Sizes) { <div>@MenuText.Amount(s.Cost)</div> }</td>
+                                    }
+                                    <td>
+                                        <label class="mn-switch" title="@L["يُباع في الفرع"]">
+                                            <input type="checkbox" name="Available" value="@r.ProductId" checked="@r.Available" data-bm-available aria-label="@L["يُباع في الفرع"] @r.Name" />
+                                            <span></span>
+                                        </label>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </form>
+
+    <div class="inv-note is-warning">
+        <i data-lucide="triangle-alert" class="w-4 h-4"></i>
+        <span>@L["الفرع يتحكم في الإتاحة والسعر فقط. الوصفات والتكلفة بتفضل من الإدارة عشان الأرقام تفضل موحّدة بين الفروع. سعر بعيد عن سعر الشركة بأكتر من ±{0}% بيطلب تأكيد.", warnText]</span>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/branch-menu.js" asp-append-version="true"></script>
+}

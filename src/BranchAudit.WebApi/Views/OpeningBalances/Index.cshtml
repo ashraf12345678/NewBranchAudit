@@ -1,0 +1,105 @@
+@model OpeningBalanceViewModel
+@{
+    ViewData["Title"] = L["الرصيد الافتتاحي"].Value;
+    // 2026-11-28: «الرصيد الافتتاحي» — upload the branch daily inventory workbook (sheet «01») → preview → apply
+    // (IOpeningBalanceService). Re-applying the same file never doubles the stock.
+    var p = Model.Preview;
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["الرصيد الافتتاحي"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["الرصيد الافتتاحي"]</h1>
+            <p class="inv-subtitle">@L["ارفع ملف الجرد اليومي بنفس الشكل (شيت «01»): الأصناف بتتطابق بكود ERP أو بالاسم."]</p>
+        </div>
+    </div>
+
+    @if (Model.Message is not null) { <div class="inv-note" role="status"><i data-lucide="check" class="w-4 h-4"></i><p>@Model.Message</p></div> }
+    @if (Model.ErrorMessages.Count > 0) { <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul> }
+
+    <form asp-action="Preview" method="post" enctype="multipart/form-data" class="inv-card flex flex-wrap items-end gap-4">
+        @Html.AntiForgeryToken()
+        <label class="flex flex-col gap-1">
+            <span class="inv-label">@L["لـ"]</span>
+            <select name="target" class="inv-select">
+                @foreach (var t in Model.Targets)
+                {
+                    var locked = t.Id != 0 && Model.LockedBranches.Contains(t.Id);
+                    <option value="@t.Id" selected="@(t.Id == Model.Target)" disabled="@locked">@t.Label@(locked ? " — " + L["قفل أول يوم جرد"].Value : "")</option>
+                }
+            </select>
+        </label>
+        <fieldset class="flex flex-col gap-1">
+            <legend class="inv-label">@L["العمود"]</legend>
+            <div class="inv-seg" role="radiogroup">
+                <label><input type="radio" name="column" value="opening" checked="@(Model.Column == "opening")" /><span>@L["Opening (G)"]</span></label>
+                <label><input type="radio" name="column" value="soh" checked="@(Model.Column == "soh")" /><span>@L["Stock On Hand (K)"]</span></label>
+            </div>
+        </fieldset>
+        <label class="flex flex-col gap-1">
+            <span class="inv-label">@L["ملف Excel (.xlsx)"]</span>
+            <input type="file" name="file" accept=".xlsx" required class="text-sm" />
+        </label>
+        <button type="submit" class="inv-btn inv-btn-primary"><i data-lucide="eye" class="w-4 h-4"></i> @L["معاينة"]</button>
+    </form>
+
+    <div class="inv-note">
+        <i data-lucide="info" class="w-4 h-4"></i>
+        <p>@L["للفرع: قبل أول يوم جرد متقفل بس. الصنف اللي ليه رصيد افتتاحي قبل كده بيتساب، إلا لو اخترت «استبدال» وكتبت السبب — ساعتها بيتسجل الفرق بس."]</p>
+    </div>
+
+    @if (p is not null)
+    {
+        <div class="inv-kpis">
+            <div class="inv-kpi"><div class="label">@L["مطابق"]</div><div class="value">@p.Matched.Count</div><div class="hint">@L["منهم {0} ليهم رصيد افتتاحي قبل كده", p.AlreadyOpened]</div></div>
+            <div class="inv-kpi @(p.Unmatched.Count > 0 ? "is-alert" : "")"><div class="label">@L["مش متطابق"]</div><div class="value">@p.Unmatched.Count</div></div>
+            <div class="inv-kpi @(p.Invalid.Count > 0 ? "is-alert" : "")"><div class="label">@L["غير صالح"]</div><div class="value">@p.Invalid.Count</div></div>
+            <div class="inv-kpi"><div class="label">@L["بصفر (اتسابوا)"]</div><div class="value">@p.ZeroRows</div></div>
+        </div>
+
+        @if (Model.Payload is not null)
+        {
+            <form asp-action="Apply" method="post" class="inv-card flex flex-wrap items-end gap-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="target" value="@Model.Target" />
+                <input type="hidden" name="payload" value="@Model.Payload" />
+                <div class="flex-1 min-w-[16rem]">
+                    <p class="strong">@L["تطبيق على: {0}", p.TargetName] · <span class="inv-ltr">@p.FileName</span></p>
+                    @if (p.AlreadyOpened > 0)
+                    {
+                        <label class="inv-label mt-2" for="ob-reason">@L["استبدال الرصيد الافتتاحي الموجود ({0} صنف) — السبب", p.AlreadyOpened]</label>
+                        <input id="ob-reason" name="replaceReason" maxlength="300" class="inv-input" placeholder="@L["سيبه فاضي عشان مايتغيّرش"]" />
+                    }
+                </div>
+                <button type="submit" class="inv-btn inv-btn-primary"><i data-lucide="check" class="w-4 h-4"></i> @L["تطبيق"]</button>
+            </form>
+        }
+
+        @foreach (var (title, list, tone) in new[] { (L["مطابق"].Value, p.Matched, ""), (L["مش متطابق"].Value, p.Unmatched, "inv-danger-text"), (L["غير صالح"].Value, p.Invalid, "inv-danger-text") })
+        {
+            if (list.Count == 0) { continue; }
+            <details class="inv-card" open="@(list != p.Matched)">
+                <summary class="inv-card-title @tone">@title (@list.Count)</summary>
+                <div class="inv-scroll mt-2">
+                    <table class="inv-table">
+                        <thead><tr><th class="num">@L["سطر"]</th><th>@L["كود ERP"]</th><th>@L["الصنف"]</th><th class="num">@L["الكمية"]</th><th>@L["ملاحظة"]</th></tr></thead>
+                        <tbody>
+                            @foreach (var r in list)
+                            {
+                                <tr>
+                                    <td class="num">@r.Row</td>
+                                    <td><span class="inv-ltr">@(r.ErpCode ?? "—")</span></td>
+                                    <td>@r.Name</td>
+                                    <td class="num">@(r.Issue is null ? InventoryText.Qty(r.Quantity) : r.RawValue)</td>
+                                    <td class="text-xs">@(r.Issue ?? (r.ExistingOpening is decimal e ? L["رصيد افتتاحي موجود: {0}", InventoryText.Qty(e)].Value : ""))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    }
+</div>

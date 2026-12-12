@@ -1,0 +1,59 @@
+@model StockTransferListViewModel
+@{
+    ViewData["Title"] = L["تحويلات واردة"].Value;
+    // 2026-11-28: «تحويلات واردة» — transfers between branches (incoming to confirm / done / sent by my branches).
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["تحويلات واردة"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["التحويلات بين الفروع"]</h1>
+            <p class="inv-subtitle">@L["التحويل بيتبعت لما الفرع المرسل يقفل جرد يومه، والفرع المستلم يأكد اللي وصله فعلًا."]</p>
+        </div>
+    </div>
+
+    <nav class="inv-chips" aria-label="@L["التبويبات"]">
+        <a class="inv-chip @(Model.Tab == "incoming" ? "is-on" : "")" asp-action="Index" asp-route-tab="incoming">@L["واردة لتأكيد الاستلام"] <span class="count">@Model.TabCounts.GetValueOrDefault("incoming")</span></a>
+        <a class="inv-chip @(Model.Tab == "done" ? "is-on" : "")" asp-action="Index" asp-route-tab="done">@L["اتقفلت"]</a>
+        <a class="inv-chip @(Model.Tab == "sent" ? "is-on" : "")" asp-action="Index" asp-route-tab="sent">@L["مبعوتة من فروعي"]</a>
+    </nav>
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll">
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>@L["رقم التحويل"]</th>
+                        <th>@L["من"]</th>
+                        <th>@L["إلى"]</th>
+                        <th>@L["يوم الجرد"]</th>
+                        <th class="num">@L["أصناف"]</th>
+                        <th>@L["الحالة"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Rows.Count == 0) { <tr><td colspan="7" class="inv-empty">@L["مفيش تحويلات هنا."]</td></tr> }
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="strong"><span class="inv-ltr">@r.Number</span></td>
+                            <td>@r.FromBranch</td>
+                            <td>@r.ToBranch</td>
+                            <td>@InventoryText.Date(r.BusinessDate)</td>
+                            <td class="num">@r.Lines</td>
+                            <td><span class="inv-pill @InventoryText.TransferStatusTone(r.Status)">@InventoryText.TransferStatus(r.Status)</span></td>
+                            <td>
+                                <a class="@(r.CanReceive ? "inv-btn inv-btn-primary inv-btn-sm" : "inv-link")" asp-action="Details" asp-route-id="@r.Id">
+                                    @(r.CanReceive ? L["تأكيد الاستلام"] : L["عرض"])
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

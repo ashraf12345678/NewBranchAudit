@@ -15,7 +15,20 @@ public static class DbSeeder
     {
         PermissionCatalog.ViewBranchHome, PermissionCatalog.ViewQualityDashboard, PermissionCatalog.ViewOperationsDashboard,
         // 2026-10-13: coffee calibration keys — topped up the same way (sql/AddCoffeeCalibration.sql does the same).
-        PermissionCatalog.ViewCalibrations, PermissionCatalog.SubmitCalibrations, PermissionCatalog.ManageCoffeeRecipes
+        PermissionCatalog.ViewCalibrations, PermissionCatalog.SubmitCalibrations, PermissionCatalog.ManageCoffeeRecipes,
+        // 2026-10-21: sales keys (sql/AddSales.sql does the same).
+        PermissionCatalog.ViewSales, PermissionCatalog.EnterSales, PermissionCatalog.ApproveSalesDay, PermissionCatalog.ManageSalesSettings, PermissionCatalog.UnlockSalesDay,
+        // 2026-11-22: inventory keys that have a default role (sql/AddInventoryWarehouse.sql does the same, and also creates
+        // the «مدير المخزن» position with FulfillStockRequests / ManageWarehouseStock / ManageInventoryItems / ViewWarehouse).
+        PermissionCatalog.ViewWarehouse, PermissionCatalog.ManageInventoryItems, PermissionCatalog.CreateStockRequests,
+        PermissionCatalog.ConfirmStockReceipt, PermissionCatalog.ViewAllStockRequests,
+        // 2026-11-28: inventory phase 2 (sql/AddBranchInventory.sql does the same, plus ManageOpeningBalances on «مدير المخزن»).
+        PermissionCatalog.ViewBranchInventory, PermissionCatalog.EnterBranchInventory, PermissionCatalog.UnlockBranchInventoryDay,
+        PermissionCatalog.ConfirmStockTransfer, PermissionCatalog.ManageOpeningBalances,
+        // 2026-11-28: menu & recipes (sql/AddMenuAndRecipes.sql does the same, plus ViewMenu + ViewMenuCosts on «مدير المخزن»).
+        PermissionCatalog.ViewMenu, PermissionCatalog.ViewMenuCosts, PermissionCatalog.ManageProducts, PermissionCatalog.ManageBranchMenu,
+        // 2026-12-01: POS (sql/AddPos.sql does the same, plus UsePos on every position holding EnterSales «فروعه» = «كاشير»).
+        PermissionCatalog.UsePos, PermissionCatalog.ViewPosOrders, PermissionCatalog.VoidPosOrders, PermissionCatalog.RefundPosOrders, PermissionCatalog.ManagePosSettings
     };
 
     public static async Task SeedAsync(IServiceProvider services)

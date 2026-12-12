@@ -24,6 +24,14 @@ public interface ITaskAttachmentService
     /// <summary>Stores the files (already validated) and adds their rows to the context — the caller saves.</summary>
     Task<List<TaskAttachment>> StoreAsync(IReadOnlyList<IFormFile> files, Guid batchId, int? commentId, string userId, CancellationToken ct);
 
+    /// <summary>2026-10-21 (sales invoice proof): the same checks, limited to some extensions (e.g. images + PDF);
+    /// <paramref name="typesHint"/> = the «allowed types» wording of the error.</summary>
+    Task<string?> ValidateAsync(IReadOnlyList<IFormFile> files, IReadOnlyCollection<string> allowedExtensions, string typesHint);
+
+    /// <summary>2026-10-21: the same re-encode + private save into another storage folder (no entity row) —
+    /// returns the storage key, the stored name, content type and size of each file, in order.</summary>
+    Task<List<StoredUpload>> StoreFilesAsync(IReadOnlyList<IFormFile> files, string folder, CancellationToken ct);
+
     static string KindOf(string fileName) => Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant() switch
     {
         "JPEG" => "JPG",
@@ -59,7 +67,10 @@ public class TaskAttachmentService : ITaskAttachmentService
 
     public TaskAttachmentService(IFileStorageService storage) => _storage = storage;
 
-    public async Task<string?> ValidateAsync(IReadOnlyList<IFormFile> files)
+    public Task<string?> ValidateAsync(IReadOnlyList<IFormFile> files) =>
+        ValidateAsync(files, AllowedTypes.Keys, UiText.T("صور، PDF، Word، Excel بس"));
+
+    public async Task<string?> ValidateAsync(IReadOnlyList<IFormFile> files, IReadOnlyCollection<string> allowedExtensions, string typesHint)
     {
         if (files.Count == 0)
             return UiText.T("اختار ملف الأول.");
@@ -70,9 +81,10 @@ public class TaskAttachmentService : ITaskAttachmentService
         foreach (var file in files)
         {
             var ext = Path.GetExtension(file.FileName);
-            if (!AllowedTypes.TryGetValue(ext, out var types)
+            if (!allowedExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)
+                || !AllowedTypes.TryGetValue(ext, out var types)
                 || !types.Contains(file.ContentType ?? string.Empty, StringComparer.OrdinalIgnoreCase))
-                errors.Add(UiText.T("«{0}»: نوع الملف مش مسموح (صور، PDF، Word، Excel بس).", file.FileName));
+                errors.Add(UiText.T("«{0}»: نوع الملف مش مسموح ({1}).", file.FileName, typesHint));
             else if (file.Length == 0)
                 errors.Add(UiText.T("«{0}»: الملف فاضي.", file.FileName));
             else if (file.Length > MaxBytes)
@@ -83,9 +95,22 @@ public class TaskAttachmentService : ITaskAttachmentService
         return errors.Count == 0 ? null : string.Join("\n", errors);
     }
 
-    public async Task<List<TaskAttachment>> StoreAsync(IReadOnlyList<IFormFile> files, Guid batchId, int? commentId, string userId, CancellationToken ct)
+    public async Task<List<TaskAttachment>> StoreAsync(IReadOnlyList<IFormFile> files, Guid batchId, int? commentId, string userId, CancellationToken ct) =>
+        (await StoreFilesAsync(files, Folder, ct)).Select(f => new TaskAttachment
+        {
+            BatchId = batchId,
+            CommentId = commentId,
+            FilePath = f.Key,
+            FileName = f.FileName,
+            ContentType = f.ContentType,
+            SizeBytes = f.SizeBytes,
+            UploadedByUserId = userId,
+            CreatedBy = userId
+        }).ToList();
+
+    public async Task<List<StoredUpload>> StoreFilesAsync(IReadOnlyList<IFormFile> files, string folder, CancellationToken ct)
     {
-        var rows = new List<TaskAttachment>();
+        var rows = new List<StoredUpload>();
         foreach (var file in files)
         {
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
@@ -117,7 +142,7 @@ public class TaskAttachmentService : ITaskAttachmentService
                 }
                 size = output.Length;
                 output.Position = 0;
-                key = await _storage.SavePrivateAsync(output, name, Folder, ct);
+                key = await _storage.SavePrivateAsync(output, name, folder, ct);
             }
             else
             {
@@ -130,20 +155,10 @@ public class TaskAttachmentService : ITaskAttachmentService
                 };
                 size = file.Length;
                 await using var input = file.OpenReadStream();
-                key = await _storage.SavePrivateAsync(input, name, Folder, ct);
+                key = await _storage.SavePrivateAsync(input, name, folder, ct);
             }
 
-            rows.Add(new TaskAttachment
-            {
-                BatchId = batchId,
-                CommentId = commentId,
-                FilePath = key,
-                FileName = name,
-                ContentType = contentType,
-                SizeBytes = size,
-                UploadedByUserId = userId,
-                CreatedBy = userId
-            });
+            rows.Add(new StoredUpload(key, name, contentType, size));
         }
         return rows;
     }
@@ -187,3 +202,6 @@ public class TaskAttachmentService : ITaskAttachmentService
         }
     }
 }
+
+/// <summary>2026-10-21: one file saved by ITaskAttachmentService.StoreFilesAsync.</summary>
+public sealed record StoredUpload(string Key, string FileName, string ContentType, long SizeBytes);

@@ -31,7 +31,12 @@ public class BranchAccessService : IBranchAccessService
         PermissionCatalog.ViewAnyVisit, PermissionCatalog.ManageVisits, PermissionCatalog.SubmitVisits, PermissionCatalog.ViewExecutiveDashboard,
         PermissionCatalog.ViewMaintenance, PermissionCatalog.ViewBranchHome, PermissionCatalog.ConfirmMaintenanceWork,
         PermissionCatalog.ApproveMaintenanceSpend,
-        PermissionCatalog.ViewCalibrations, PermissionCatalog.SubmitCalibrations // 2026-10-13: coffee calibration
+        PermissionCatalog.ViewCalibrations, PermissionCatalog.SubmitCalibrations, // 2026-10-13: coffee calibration
+        PermissionCatalog.ViewSales, PermissionCatalog.EnterSales, PermissionCatalog.ApproveSalesDay, // 2026-10-21: sales
+        PermissionCatalog.CreateStockRequests, PermissionCatalog.ConfirmStockReceipt, PermissionCatalog.ViewAllStockRequests, // 2026-11-22: inventory
+        PermissionCatalog.ViewBranchInventory, PermissionCatalog.EnterBranchInventory, PermissionCatalog.ConfirmStockTransfer, // 2026-11-28: inventory phase 2
+        PermissionCatalog.ViewMenu, PermissionCatalog.ManageBranchMenu, // 2026-11-28: menu & recipes
+        PermissionCatalog.UsePos, PermissionCatalog.ViewPosOrders, PermissionCatalog.VoidPosOrders, PermissionCatalog.RefundPosOrders // 2026-12-01: POS
     };
 
     private readonly IHttpContextAccessor _httpContextAccessor;

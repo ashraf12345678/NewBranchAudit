@@ -1,0 +1,29 @@
+@model SalesTabsPartial
+@* 2026-10-21: Sales — channel tabs (amount · orders) + delivery-app chips. Real links (data-sl-nav → loaded in place). *@
+@{
+    var f = Model.Filter;
+    string Url(SalesFilter x) => Model.IndexBase + x.ToQueryString();
+}
+<nav class="sl-tabs" aria-label="@L["القناة"]">
+    @foreach (var t in Model.Tabs)
+    {
+        var on = t.Key is null ? f.ChannelValue is null : SalesText.ParseChannel(t.Key) == f.ChannelValue;
+        <a href="@Url(f.With(x => { x.Channel = t.Key; x.App = null; }))" data-sl-nav class="sl-tab @(on ? "on" : null)" aria-current="@(on ? "true" : null)">
+            <span class="sl-tab-name">@if (t.Tone is not null) { <span class="sl-dot" style="--tone: var(@t.Tone)"></span> } @t.Label</span>
+            <span class="sl-tab-meta" dir="ltr">@SalesText.Amount(t.Amount) · @L["{0} طلب", SalesText.Int(t.Orders)]</span>
+        </a>
+    }
+</nav>
+<div class="sl-chips">
+    <span class="text-xs sl-muted">@L["التطبيق:"]</span>
+    @foreach (var c in Model.Chips)
+    {
+        var on = c.AppId == f.App;
+        <a href="@Url(f.With(x => { x.App = c.AppId; if (c.AppId is null && x.Channel == "apps") x.Channel = null; }))" data-sl-nav
+           class="sl-chip @(on ? "on" : null)" aria-current="@(on ? "true" : null)">
+            @if (c.Tone is not null) { <span class="sl-dot is-round" style="--tone: var(@c.Tone)"></span> }
+            @c.Label
+        </a>
+    }
+    <span class="text-xs sl-faint ms-auto">@L["فلتر التطبيق بيشتغل على تاب «تطبيقات التوصيل» وعلى كل الأرقام تحته"]</span>
+</div>

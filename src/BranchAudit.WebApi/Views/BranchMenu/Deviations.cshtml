@@ -1,0 +1,73 @@
+@model PriceDeviationsViewModel
+@{
+    ViewData["Title"] = L["أسعار مختلفة عن الرئيس"].Value;
+    var warnText = Model.Settings.Options.BranchPriceWarnPercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["منيو الفرع"] ‹ @L["أسعار مختلفة عن الرئيس"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["أسعار مختلفة عن الرئيس"]</h1>
+            <p class="inv-subtitle">@L["الفروع اللي سعرها مختلف عن سعر الشركة، والمنتجات المخفية في كل فرع."]</p>
+        </div>
+        <a class="inv-btn" asp-action="Index">@L["منيو الفرع"]</a>
+    </div>
+
+    <section class="inv-kpis">
+        <div class="inv-kpi"><div class="label">@L["أسعار مختلفة"]</div><div class="value">@Model.Rows.Count</div><div class="hint">@L["في {0} فروع", Model.BranchCount]</div></div>
+        <div class="inv-kpi @(Model.Rows.Any(r => r.OutsideBand) ? "is-alert" : "")"><div class="label">@L["بعيدة بأكتر من ±{0}%", warnText]</div><div class="value">@Model.Rows.Count(r => r.OutsideBand)</div></div>
+        <div class="inv-kpi"><div class="label">@L["منتجات مخفية في الفروع"]</div><div class="value">@Model.Hidden.Sum(h => h.Hidden)</div><div class="hint">@L["في {0} فروع", Model.Hidden.Count]</div></div>
+    </section>
+
+    <section class="inv-card is-flush">
+        <div class="inv-card-head"><h2 class="inv-card-title">@L["الأسعار"]</h2></div>
+        @if (Model.Rows.Count == 0)
+        {
+            <div class="inv-empty">@L["كل الفروع بتبيع بسعر الشركة."]</div>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead><tr><th>@L["الفرع"]</th><th>@L["المنتج"]</th><th>@L["الحجم"]</th><th>@L["سعر الشركة"]</th><th>@L["سعر الفرع"]</th><th>@L["الفرق"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Rows)
+                        {
+                            <tr class="@(r.OutsideBand ? "is-low" : "")" data-deviation="@r.BranchId-@r.ProductId">
+                                <td class="strong"><a asp-action="Index" asp-route-branchId="@r.BranchId">@r.Branch</a></td>
+                                <td>@r.Product</td>
+                                <td>@r.Size</td>
+                                <td class="num">@MenuText.Amount(r.HqPrice)</td>
+                                <td class="num strong">@MenuText.Amount(r.BranchPrice)</td>
+                                <td><span class="inv-pill @(r.OutsideBand ? "inv-tone-danger" : "inv-tone-muted")" dir="ltr">@MenuText.SignedPercent(r.DeviationPercent)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    @if (Model.Hidden.Count > 0)
+    {
+        <section class="inv-card is-flush">
+            <div class="inv-card-head"><h2 class="inv-card-title">@L["منتجات مخفية"]</h2></div>
+            <table class="inv-table">
+                <thead><tr><th>@L["الفرع"]</th><th>@L["عدد المنتجات المخفية"]</th></tr></thead>
+                <tbody>
+                    @foreach (var h in Model.Hidden)
+                    {
+                        <tr><td class="strong"><a asp-action="Index" asp-route-branchId="@h.BranchId" asp-route-filter="hidden">@h.Branch</a></td><td class="num">@h.Hidden</td></tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</div>

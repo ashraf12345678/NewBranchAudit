@@ -1,0 +1,142 @@
+@model PosOrderDetailsViewModel
+@using System.Globalization
+@using BranchAudit.WebApi.Services.Pos
+@using BranchAudit.Domain.Pos
+@{
+    var o = Model.Order;
+    ViewData["Title"] = L["الطلب #{0}", o.Number].Value;
+    // 2026-12-01: one POS order — lines (snapshots), payments, audit (void / refunds), and the void (VoidPosOrders, same open
+    // shift) / refund (RefundPosOrders) forms. The rules are PosOrderService's; what is shown here is only a hint.
+    var cur = MoneyText.Currency(Model.Money);
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["نقطة البيع"] ‹ @L["طلبات نقطة البيع"] ‹ #@o.Number</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["الطلب #{0}", o.Number] <span class="inv-pill @PosText.StatusInvTone(o.Status, o.IsRefund)">@PosText.Status(o.Status, o.IsRefund)</span></h1>
+            <p class="inv-subtitle">@o.BranchName · <span dir="ltr">@o.When</span> · @o.ShiftName · @o.CashierName · @o.Channel</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @if (Model.CanPrint)
+            {
+                <a class="inv-btn" asp-controller="Pos" asp-action="Receipt" asp-route-id="@o.Id" asp-route-copy="true" asp-route-print="true" target="_blank" rel="noopener"><i data-lucide="printer" class="w-4 h-4"></i> @L["طباعة الإيصال"]</a>
+            }
+            <a class="inv-btn" href="@Model.BackUrl">@L["رجوع"]</a>
+        </div>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0) { <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul> }
+    @if (o.IsRefund)
+    {
+        <div class="inv-note" role="status"><i data-lucide="undo-2" class="w-4 h-4"></i>
+            <p>@L["مرتجع للطلب"] <a class="inv-link" asp-action="Details" asp-route-id="@o.RefundOfOrderId">#@o.RefundOfNumber</a> — @L["السبب: {0}", o.Reason ?? "—"]</p></div>
+    }
+    @if (o.Status == PosOrderStatus.Voided)
+    {
+        <div class="inv-note is-warning" role="status"><i data-lucide="ban" class="w-4 h-4"></i>
+            <p>@L["اتلغى {0} بواسطة {1} — السبب: {2}", o.VoidedAt ?? "", o.VoidedBy ?? "", o.VoidReason ?? ""]</p></div>
+    }
+
+    <div class="inv-card is-flush">
+        <table class="inv-table">
+            <thead><tr><th>@L["المنتج"]</th><th>@L["الحجم"]</th><th class="num">@L["الكمية"]</th><th class="num">@L["سعر الوحدة"]</th><th class="num">@L["الإجمالي"]</th></tr></thead>
+            <tbody>
+                @foreach (var l in o.Lines)
+                {
+                    <tr>
+                        <td class="strong">@l.Name @if (!string.IsNullOrEmpty(l.Note)) { <div class="text-xs inv-faint">@l.Note</div> }</td>
+                        <td>@l.Size</td>
+                        <td class="num"><span dir="ltr">@l.Quantity</span></td>
+                        <td class="num"><span dir="ltr">@PosText.Amount(l.UnitPrice)</span></td>
+                        <td class="num"><span dir="ltr">@PosText.Signed(l.LineTotal)</span></td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr><td colspan="4">@L["المجموع قبل الضريبة"]</td><td class="num"><span dir="ltr">@PosText.Signed(o.Subtotal)</span></td></tr>
+                <tr><td colspan="4">@L["ضريبة القيمة المضافة {0}%", o.VatRatePercent.ToString("0.##", CultureInfo.InvariantCulture)]</td><td class="num"><span dir="ltr">@PosText.Signed(o.Vat)</span></td></tr>
+                <tr class="strong"><td colspan="4">@L["الإجمالي"] (@cur)</td><td class="num"><span dir="ltr">@PosText.Signed(o.Total)</span></td></tr>
+                @foreach (var p in o.Payments)
+                {
+                    <tr><td colspan="4">@p.Method @if (p.Tendered is decimal t) { <span class="inv-faint">(@L["المستلم {0} · الباقي {1}", PosText.Amount(t), PosText.Amount(p.Change ?? 0)])</span> }</td><td class="num"><span dir="ltr">@PosText.Signed(p.Amount)</span></td></tr>
+                }
+            </tfoot>
+        </table>
+    </div>
+
+    @if (o.Refunds.Count > 0)
+    {
+        <div class="inv-card">
+            <h2 class="inv-card-title">@L["المرتجعات"]</h2>
+            <ul class="mt-2 flex flex-col gap-1">
+                @foreach (var r in o.Refunds)
+                {
+                    <li><a class="inv-link" asp-action="Details" asp-route-id="@r.Id">#@r.Number</a> · <span dir="ltr">@r.When</span> · <span dir="ltr">@PosText.Signed(r.Total)</span> · @r.Reason</li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (Model.CanVoid)
+    {
+        <form method="post" asp-action="Void" class="inv-card flex flex-col gap-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@o.Id" />
+            <input type="hidden" name="returnUrl" value="@Model.BackUrl" />
+            <h2 class="inv-card-title">@L["إلغاء الطلب"]</h2>
+            <p class="inv-field-hint">@L["الإلغاء بيشيل الطلب من مبيعات الشيفت ومن خصم المكونات. مسموح بس في نفس الشيفت قبل ما يتقفل."]</p>
+            <label class="flex flex-col gap-1"><span class="inv-label">@L["سبب الإلغاء (مطلوب)"]</span><input class="inv-input" name="reason" maxlength="300" required /></label>
+            <button type="submit" class="inv-btn inv-btn-danger self-start"><i data-lucide="ban" class="w-4 h-4"></i> @L["إلغاء الطلب #{0}", o.Number]</button>
+        </form>
+    }
+    else if (Model.VoidBlockedReason is not null)
+    {
+        <div class="inv-note" role="status"><i data-lucide="info" class="w-4 h-4"></i><p>@Model.VoidBlockedReason</p></div>
+    }
+
+    @if (Model.CanRefund)
+    {
+        <form method="post" asp-action="Refund" class="inv-card flex flex-col gap-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="OrderId" value="@o.Id" />
+            <input type="hidden" name="returnUrl" value="@Model.BackUrl" />
+            <h2 class="inv-card-title">@L["مرتجع"]</h2>
+            <p class="inv-field-hint">@L["المرتجع طلب جديد بكميات بالسالب على شيفت نقطة بيع مفتوح في الفرع، وبيقلّل المكونات المحسوبة لليوم (الأكل المرتجع مش بيرجع المخزن لوحده — سجّله هالك لو اترمى)."]</p>
+            <table class="inv-table">
+                <thead><tr><th>@L["المنتج"]</th><th class="num">@L["الباقي للمرتجع"]</th><th class="num">@L["كمية المرتجع"]</th></tr></thead>
+                <tbody>
+                    @{ var i = 0; }
+                    @foreach (var l in o.Lines.Where(l => l.RefundableQty > 0))
+                    {
+                        <tr>
+                            <td>@l.Name · @l.Size</td>
+                            <td class="num">@l.RefundableQty</td>
+                            <td class="num">
+                                <input type="hidden" name="Lines[@i].LineId" value="@l.Id" />
+                                <input class="inv-input" style="max-width: 6rem" type="number" min="0" max="@l.RefundableQty" step="1" name="Lines[@i].Quantity" value="0" inputmode="numeric" />
+                            </td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+            @if (!Model.IsAppOrder)
+            {
+                <label class="flex flex-col gap-1">
+                    <span class="inv-label">@L["طريقة رد المبلغ"]</span>
+                    <select class="inv-select" name="Method">
+                        @foreach (var m in Model.RefundMethods) { <option value="@m">@PosText.Payment(m)</option> }
+                    </select>
+                </label>
+            }
+            <label class="flex flex-col gap-1"><span class="inv-label">@L["سبب المرتجع (مطلوب)"]</span><input class="inv-input" name="Reason" maxlength="300" required /></label>
+            <button type="submit" class="inv-btn inv-btn-primary self-start"><i data-lucide="undo-2" class="w-4 h-4"></i> @L["تسجيل المرتجع"]</button>
+        </form>
+    }
+    else if (Model.RefundBlockedReason is not null)
+    {
+        <div class="inv-note" role="status"><i data-lucide="info" class="w-4 h-4"></i><p>@Model.RefundBlockedReason</p></div>
+    }
+</div>

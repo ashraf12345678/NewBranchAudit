@@ -1,0 +1,367 @@
+@model BranchInventorySheetViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["جرد اليوم"].Value;
+    // 2026-11-28: Inventory phase 2 — «جرد اليوم» (one branch × one business day), the columns of the branch daily inventory
+    // workbook. While the day is open each row saves itself (branch-inventory.js → BranchInventory/SaveEntry, JSON +
+    // antiforgery header) and the page keeps the session alive (Account/KeepAlive) with the expired-session banner of
+    // Audits/Create. Opening / Order / Received are read-only (auto-fed by phase 1). Every number is recomputed on the
+    // server (Application/Inventory/BranchInventoryFormula); the JS only mirrors Closing / Variance for the live row.
+    var inv = CultureInfo.InvariantCulture;
+    var iso = Model.Date.ToString("yyyy-MM-dd", inv);
+    var closed = Model.Status == BranchInventoryDayStatus.Closed;
+    var edit = Model.CanEdit;
+    string Q(decimal v) => InventoryText.QtyInput(v == 0 ? null : v);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["جرد اليوم"]</span>
+}
+
+<script type="application/json" id="bi-config">
+    @Json.Serialize(new
+    {
+        saveUrl = Url.Action("SaveEntry"),
+        keepAliveUrl = Url.Action("KeepAlive", "Account"),
+        branchId = Model.BranchId,
+        date = iso,
+        text = new
+        {
+            saving = L["بيتحفظ…"].Value,
+            saved = L["اتحفظ {0}"].Value,
+            failed = L["ماتحفظش — هنحاول تاني"].Value,
+            sessionExpired = L["الجلسة انتهت — سجّل الدخول في تبويب جديد وارجع هنا، اللي كتبته لسه في الصفحة."].Value,
+            forbidden = L["مش مسموح لحسابك يحفظ هنا دلوقتي."].Value,
+            unreachable = L["مفيش اتصال بالسيرفر — اللي كتبته لسه في الصفحة وهيتحفظ لما الاتصال يرجع."].Value,
+            uncounted = L["فيه {0} صنف ليهم حركة ماتجردوش."].Value
+        }
+    })
+</script>
+
+<div class="inv-page" data-bi-sheet>
+    @Html.AntiForgeryToken()
+
+    <div id="bi-session-banner" class="hidden sticky top-0 z-30" role="alert" aria-live="assertive">
+        <div class="alert-box alert-danger flex-wrap shadow-lg backdrop-blur">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <div class="flex-1 space-y-1">
+                <div data-session-text></div>
+                <a href="@Url.Action("Login", "Account")" target="_blank" rel="noopener" class="underline font-bold text-[11px]" data-session-login>@L["تسجيل الدخول في تبويب جديد"]</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["جرد اليوم"] · @Model.BranchName</h1>
+            <p class="inv-subtitle">@InventoryText.LongDate(Model.Date)
+                @if (Model.Date == Model.BusinessToday) { <text> · @L["اليوم التجاري الحالي"]</text> }
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="inv-pill @InventoryText.DayStatusTone(Model.Status)">@InventoryText.DayStatus(Model.Status)</span>
+            <a class="inv-btn inv-btn-sm" asp-action="History" asp-route-branchId="@Model.BranchId">
+                <i data-lucide="history" class="w-4 h-4"></i> @L["سجل الجرد"]
+            </a>
+        </div>
+    </div>
+
+    @if (Model.Branches.Count > 1)
+    {
+        <nav class="inv-chips" aria-label="@L["الفرع"]">
+            @foreach (var b in Model.Branches)
+            {
+                <a class="inv-chip @(b.Id == Model.BranchId ? "is-on" : "")" asp-action="Index" asp-route-branchId="@b.Id" asp-route-date="@iso">@b.Label</a>
+            }
+        </nav>
+    }
+
+    <form method="get" asp-action="Index" class="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="branchId" value="@Model.BranchId" />
+        <a class="inv-btn inv-btn-sm" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd", inv)" aria-label="@L["اليوم اللي قبله"]">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </a>
+        <label class="flex flex-col">
+            <span class="inv-label">@L["اليوم"]</span>
+            <input type="date" name="date" value="@iso" max="@Model.BusinessToday.ToString("yyyy-MM-dd", inv)" class="inv-input" onchange="this.form.submit()" />
+        </label>
+        @if (Model.Date < Model.BusinessToday)
+        {
+            <a class="inv-btn inv-btn-sm" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd", inv)" aria-label="@L["اليوم اللي بعده"]">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </a>
+        }
+        <noscript><button type="submit" class="inv-btn inv-btn-sm">@L["عرض"]</button></noscript>
+    </form>
+
+    @if (Model.OpenPastDays.Count > 0)
+    {
+        <div class="inv-note is-warning" role="status">
+            <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+            <p>
+                <strong>@L["أيام مفتوحة"] (@Model.OpenPastDays.Count):</strong>
+                @L["الأيام بتتقفل بالترتيب — قفّل الأقدم الأول."]
+                @foreach (var d in Model.OpenPastDays.Take(10))
+                {
+                    <a class="inv-link ms-1" asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-date="@d.ToString("yyyy-MM-dd", inv)">@InventoryText.Date(d)</a>
+                }
+                @if (Model.OpenPastDays.Count > 10) { <span>…</span> }
+            </p>
+        </div>
+    }
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    @* 2026-12-01 (phase 4): recipe-based sales from the POS *@
+    @if (Model.RecipeNotComputed.Count > 0)
+    {
+        <div class="inv-note is-warning" role="status">
+            <i data-lucide="triangle-alert" class="w-4 h-4"></i>
+            <div>
+                <p><strong>@L["مكونات «غير محسوب»"] (@Model.RecipeNotComputed.Count):</strong> @L["مبيعات نقطة البيع محتاجاها بس مش هتتخصم لحد ما تتظبط على صفحة الصنف."]</p>
+                <ul class="list-disc ps-5 mt-1">
+                    @foreach (var p in Model.RecipeNotComputed)
+                    {
+                        <li>«@p.Item» — @p.Problem · @L["محتاجه: {0}", p.Products]</li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+    @if (!closed && Model.PosWithoutRecipeSales)
+    {
+        <div class="inv-note is-warning" role="status">
+            <i data-lucide="chef-hat" class="w-4 h-4"></i>
+            <p>@L["فيه {0} سطر مبيعات من نقطة البيع النهارده بس مفيش مكونات محسوبة — المنتجات مالهاش وصفات أو وحدات وصفة مؤكدة.", Model.PosSoldLines]</p>
+        </div>
+    }
+    @if (Model.UsedCurrentRecipe)
+    {
+        <div class="inv-note" role="status">
+            <i data-lucide="info" class="w-4 h-4"></i>
+            <p>@L["* بعض المبيعات حصلت قبل ما يتسجل أي نسخة للوصفة — اتحسبت بالوصفة الحالية."]</p>
+        </div>
+    }
+
+    @if (closed)
+    {
+        <div class="inv-note" role="status">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+            <p>@L["اليوم متقفل — للعرض بس."] @if (Model.ClosedByName is not null) { <text>@L["قفله {0} {1}.", Model.ClosedByName, InventoryText.When(Model.ClosedAt)]</text> }</p>
+        </div>
+    }
+    else if (!edit)
+    {
+        <div class="inv-note" role="status">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+            <p>@L["عرض بس — الأرقام الحالية لحد ما الفرع يقفل اليوم."]</p>
+        </div>
+    }
+
+    <div class="inv-kpis">
+        <div class="inv-kpi"><div class="label">@L["أصناف ليها حركة"]</div><div class="value">@Model.Rows.Count(r => r.HasActivity)</div></div>
+        <div class="inv-kpi"><div class="label">@L["اتجردت"]</div><div class="value" data-bi-kpi-counted>@Model.CountedItems</div></div>
+        <div class="inv-kpi @(Model.VarianceItems > 0 ? "is-alert" : "")"><div class="label">@L["فيها فرق"]</div><div class="value" data-bi-kpi-variance>@Model.VarianceItems</div></div>
+        <div class="inv-kpi"><div class="label">@L["إجمالي الهالك"]</div><div class="value" dir="ltr">@InventoryText.Qty(Model.TotalWastage)</div></div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <label class="inv-search flex-1 min-w-[14rem]">
+            <i data-lucide="search"></i>
+            <input type="search" class="inv-input" placeholder="@L["ابحث بالاسم أو كود ERP..."]" data-bi-search aria-label="@L["ابحث بالاسم أو كود ERP..."]" />
+        </label>
+        <label class="inv-check"><input type="checkbox" data-bi-active /> @L["له حركة / رصيد"]</label>
+    </div>
+    <div class="inv-chips" role="tablist" aria-label="@L["الأقسام"]">
+        <button type="button" class="inv-chip is-on" data-bi-section="all">@L["الكل"] <span class="count">@Model.Rows.Count</span></button>
+        @foreach (var s in Model.Sections)
+        {
+            <button type="button" class="inv-chip" data-bi-section="@s.Id">@s.Label <span class="count">@Model.Rows.Count(r => r.SectionId == s.Id)</span></button>
+        }
+    </div>
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll bi-scroll">
+            <table class="inv-table bi-table">
+                <thead>
+                    <tr>
+                        <th class="bi-sticky" rowspan="2">@L["الصنف"]</th>
+                        <th rowspan="2">@L["الوحدة"]</th>
+                        <th class="num" rowspan="2">@L["افتتاحي"]</th>
+                        <th class="num" rowspan="2">@L["الطلب"]</th>
+                        <th class="num" rowspan="2">@L["المستلم"]</th>
+                        <th class="num" rowspan="2" title="@L["الأصناف اللي بتتباع زي ما هي من غير وصفة"]">@L["مبيعات مباشرة (بدون وصفة)"]</th>
+                        <th class="num" rowspan="2" title="@L["محسوبة من طلبات نقطة البيع × الوصفات — للقراءة بس"]">@L["مبيعات الوصفات"]</th>
+                        <th class="text-center" colspan="4">@L["الهالك"]</th>
+                        <th class="num" rowspan="2">@L["تحويل"]</th>
+                        <th rowspan="2">@L["الفرع المستلم"]</th>
+                        <th class="num" rowspan="2">@L["الجرد الفعلي"]</th>
+                        <th class="num" rowspan="2">@L["الفرق"]</th>
+                        <th class="num" rowspan="2">@L["الختامي"]</th>
+                        <th rowspan="2">@L["سبب الهالك"]</th>
+                        <th rowspan="2">@L["ملاحظات"]</th>
+                        @if (edit) { <th rowspan="2"><span class="sr-only">@L["حالة الحفظ"]</span></th> }
+                    </tr>
+                    <tr>
+                        <th class="num">@L["زيادة مخزون"]</th>
+                        <th class="num">@L["زيادة إنتاج"]</th>
+                        <th class="num">@L["تلف خارجي"]</th>
+                        <th class="num">@L["تلف داخلي"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var g in Model.Rows.GroupBy(r => r.SectionId))
+                    {
+                        <tr class="inv-section-row" data-bi-section-row="@g.Key"><td class="bi-sticky" colspan="@(edit ? 20 : 19)">@g.First().SectionName</td></tr>
+                        @foreach (var r in g)
+                        {
+                            var hasVar = r.Variance is decimal v && v != 0;
+                            <tr data-bi-row data-item="@r.ItemId" data-section="@r.SectionId" data-active="@(r.HasActivity ? "1" : "0")"
+                                data-opening="@InventoryText.QtyInput(r.Opening)" data-received="@InventoryText.QtyInput(r.Received)" data-recipe="@InventoryText.QtyInput(r.SalesFromRecipes)"
+                                data-search="@($"{r.Name} {r.ErpCode}".ToLowerInvariant())" class="@(hasVar ? "is-low" : "")">
+                                <td class="bi-sticky">
+                                    <div class="strong">@r.Name</div>
+                                    @if (r.ErpCode is not null) { <div class="text-xs inv-faint"><span class="inv-ltr">@r.ErpCode</span></div> }
+                                </td>
+                                <td class="inv-muted"><span class="inv-ltr">@r.UomText</span></td>
+                                <td class="num">@InventoryText.Qty(r.Opening)</td>
+                                <td class="num inv-muted">@InventoryText.Qty(r.Ordered)</td>
+                                <td class="num" title="@(r.TransferIn > 0 ? L["منه {0} تحويل من فروع", InventoryText.Qty(r.TransferIn)].Value : "")">@InventoryText.Qty(r.Received)</td>
+                                @if (edit)
+                                {
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="Sales" value="@Q(r.Sales)" aria-label="@L["مبيعات مباشرة (بدون وصفة)"] — @r.Name" /></td>
+                                    <partial name="_RecipeSalesCell" model="r" />
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="WastageOverStock" value="@Q(r.WastageOverStock)" aria-label="@L["زيادة مخزون"] — @r.Name" /></td>
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="WastageOverProduction" value="@Q(r.WastageOverProduction)" aria-label="@L["زيادة إنتاج"] — @r.Name" /></td>
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="ExternalDamage" value="@Q(r.ExternalDamage)" aria-label="@L["تلف خارجي"] — @r.Name" /></td>
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="InternalDamage" value="@Q(r.InternalDamage)" aria-label="@L["تلف داخلي"] — @r.Name" /></td>
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="TransferQty" value="@Q(r.TransferQty)" aria-label="@L["تحويل"] — @r.Name" /></td>
+                                    <td>
+                                        <select class="inv-select bi-select" data-f="TransferToBranchId" aria-label="@L["الفرع المستلم"] — @r.Name">
+                                            <option value="">—</option>
+                                            @foreach (var t in Model.TransferTargets)
+                                            {
+                                                <option value="@t.Id" selected="@(r.TransferToBranchId == t.Id)">@t.Label</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td><input class="inv-input bi-num" type="number" min="0" step="any" inputmode="decimal" data-f="CountedQty" value="@InventoryText.QtyInput(r.Counted)" placeholder="—" aria-label="@L["الجرد الفعلي"] — @r.Name" /></td>
+                                }
+                                else
+                                {
+                                    <td class="num">@InventoryText.Qty(r.Sales)</td>
+                                    <partial name="_RecipeSalesCell" model="r" />
+                                    <td class="num">@InventoryText.Qty(r.WastageOverStock)</td>
+                                    <td class="num">@InventoryText.Qty(r.WastageOverProduction)</td>
+                                    <td class="num">@InventoryText.Qty(r.ExternalDamage)</td>
+                                    <td class="num">@InventoryText.Qty(r.InternalDamage)</td>
+                                    <td class="num">@InventoryText.Qty(r.TransferQty)</td>
+                                    <td>@(r.TransferToBranchName ?? "—")</td>
+                                    <td class="num">@(r.Counted is decimal c ? InventoryText.Qty(c) : "—")</td>
+                                }
+                                <td class="num strong @(hasVar ? "inv-danger-text" : "")" data-bi-variance><span dir="ltr">@(r.Variance is decimal vv ? InventoryText.SignedQty(vv) : "—")</span></td>
+                                <td class="num strong @(r.Closing < 0 ? "inv-danger-text" : "")" data-bi-closing><span dir="ltr">@InventoryText.Qty(r.Closing)</span></td>
+                                @if (edit)
+                                {
+                                    <td><input class="inv-input bi-text" type="text" maxlength="300" data-f="WastageReason" value="@r.WastageReason" aria-label="@L["سبب الهالك"] — @r.Name" /></td>
+                                    <td>
+                                        <input class="inv-input bi-text" type="text" maxlength="500" data-f="Note" value="@r.Note" aria-label="@L["ملاحظات"] — @r.Name" />
+                                        <label class="inv-check mt-1 @(r.Closing < 0 ? "" : "hidden")" data-bi-negative>
+                                            <input type="checkbox" data-f="NegativeConfirmed" checked="@r.NegativeConfirmed" /> @L["تأكيد الرصيد السالب"]
+                                        </label>
+                                    </td>
+                                    <td class="bi-state" data-bi-state aria-live="polite"></td>
+                                }
+                                else
+                                {
+                                    <td>@(r.WastageReason ?? "")</td>
+                                    <td>@(r.Note ?? "")</td>
+                                }
+                            </tr>
+                            @if (edit)
+                            {
+                                <tr class="bi-warn-row" data-bi-warn="@r.ItemId" hidden><td class="bi-sticky" colspan="20"><span class="inv-warning-text text-xs" data-bi-warn-text></span></td></tr>
+                            }
+                        }
+                    }
+                </tbody>
+            </table>
+            <p class="inv-empty" data-bi-noresults hidden>@L["مفيش أصناف مطابقة."]</p>
+        </div>
+    </div>
+
+    @if (edit)
+    {
+        <form asp-action="Close" method="post" class="inv-card flex flex-col gap-3" data-bi-close>
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="branchId" value="@Model.BranchId" />
+            <input type="hidden" name="date" value="@iso" />
+            <h2 class="inv-card-title">@L["تقفيل اليوم"]</h2>
+            <p class="inv-field-hint">@L["التقفيل بيسجّل المبيعات والهالك والتحويلات في رصيد الفرع، وبيخلّي رصيد بكرة الافتتاحي = الجرد الفعلي. بعد التقفيل اليوم بيبقى للعرض بس."]</p>
+            @if (Model.CloseBlockedReason is not null)
+            {
+                <div class="inv-note is-warning"><i data-lucide="lock" class="w-4 h-4"></i><p>@Model.CloseBlockedReason</p></div>
+            }
+            else
+            {
+                <label class="inv-check" data-bi-uncounted-wrap @(Model.UncountedWithActivity == 0 ? "hidden" : "")>
+                    <input type="checkbox" name="confirmUncounted" value="true" />
+                    <span data-bi-uncounted-text>@L["فيه {0} صنف ليهم حركة ماتجردوش.", Model.UncountedWithActivity]</span>
+                    <strong>@L["تأكيد التقفيل"]</strong>
+                </label>
+                @if (Model.RecipeNotComputed.Count > 0)
+                {
+                    <label class="inv-check">
+                        <input type="checkbox" name="confirmNotComputed" value="true" />
+                        <span>@L["فيه {0} مكوّن «غير محسوب» من مبيعات نقطة البيع ومش هيتخصم.", Model.RecipeNotComputed.Count]</span>
+                        <strong>@L["تأكيد المكونات غير المحسوبة"]</strong>
+                    </label>
+                }
+                <button type="submit" class="inv-btn inv-btn-primary inv-btn-lg self-start">
+                    <i data-lucide="lock" class="w-4 h-4"></i> @L["تقفيل جرد يوم {0}", InventoryText.Date(Model.Date)]
+                </button>
+            }
+        </form>
+    }
+
+    @if (closed && (Model.CanReopen || Model.ReopenBlockedReason is not null))
+    {
+        <form asp-action="Reopen" method="post" class="inv-card flex flex-col gap-3">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="branchId" value="@Model.BranchId" />
+            <input type="hidden" name="date" value="@iso" />
+            <h2 class="inv-card-title">@L["فتح اليوم للتعديل"]</h2>
+            @if (Model.CanReopen)
+            {
+                <p class="inv-field-hint">@L["حركات اليوم هتتلغي بحركات عكسية مربوطة بيها، والتحويلات اللي لسه ماتستلمتش هتتسحب لحد ما اليوم يتقفل تاني."]</p>
+                <label class="inv-label" for="bi-reason">@L["السبب (مطلوب)"]</label>
+                <input id="bi-reason" name="reason" required maxlength="300" class="inv-input" />
+                <button type="submit" class="inv-btn inv-btn-danger self-start"><i data-lucide="lock-open" class="w-4 h-4"></i> @L["فتح اليوم"]</button>
+            }
+            else
+            {
+                <p class="inv-muted text-sm">@Model.ReopenBlockedReason</p>
+            }
+        </form>
+    }
+
+    @if (Model.Reopens.Count > 0)
+    {
+        <div class="inv-card">
+            <h2 class="inv-card-title mb-2">@L["سجل فتح اليوم"]</h2>
+            <ul class="text-sm flex flex-col gap-1">
+                @foreach (var r in Model.Reopens) { <li><strong>@r.By</strong> · @r.When — @r.Reason</li> }
+            </ul>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/branch-inventory.js" asp-append-version="true"></script>
+}

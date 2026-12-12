@@ -43,14 +43,12 @@ public class MaintenanceSettingsService : IMaintenanceSettingsService
 public static class MaintenanceText
 {
     /// <summary>Currency as shown in the current UI language: «ر.س» in Arabic, "SAR" in English.</summary>
-    public static string Currency(MaintenanceSettings s) => UiLanguage.IsEnglish ? s.CurrencyCodeEn : s.CurrencySymbolAr;
+    // 2026-10-21: delegates to the shared MoneyText (same output).
+    public static string Currency(MaintenanceSettings s) => MoneyText.Currency(MoneySettings.From(s));
 
-    /// <summary>«3,200 ر.س» / "SAR 3,200" — digits always Latin, decimals only when there are any.</summary>
-    public static string Money(decimal amount, MaintenanceSettings s)
-    {
-        var number = amount.ToString("#,0.##", CultureInfo.InvariantCulture);
-        return UiLanguage.IsEnglish ? $"{s.CurrencyCodeEn} {number}" : $"{number} {s.CurrencySymbolAr}";
-    }
+    /// <summary>«3,200 ر.س» / "SAR 3,200" — digits always Latin, decimals only when there are any.
+    /// 2026-10-21: delegates to the shared MoneyText (same output).</summary>
+    public static string Money(decimal amount, MaintenanceSettings s) => MoneyText.Money(amount, MoneySettings.From(s));
 
     public static string Percent(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 

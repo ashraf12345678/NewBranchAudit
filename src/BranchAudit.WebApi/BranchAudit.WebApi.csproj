@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <!-- JWT لسه موجود عشان لو حبينا API منفصل لاحقًا لـ Angular، مش مستخدم دلوقتي مع Razor Pages -->
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.8" />
     <PackageReference Include="QuestPDF" Version="2026.9.0" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />

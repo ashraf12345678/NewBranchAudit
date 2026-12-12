@@ -1,0 +1,95 @@
+@model PosReceiptViewModel
+@using System.Globalization
+@{
+    Layout = null;
+    // 2026-12-01: the 80 mm receipt (docs/design/pos/pos-4-receipt.png) — browser print with a clean print stylesheet.
+    // Always the light paper (no theme script). Numbers are the stored order (snapshots), never recomputed. «نسخة» on a
+    // reprint. The dashed block is the placeholder for the future e-invoice QR (ZATCA — not built in this phase).
+    var o = Model.Order;
+    var inv = CultureInfo.InvariantCulture;
+    string A(decimal v) => BranchAudit.WebApi.Services.Pos.PosText.Signed(v);
+}
+<!DOCTYPE html>
+<html lang="@UiLanguage.Lang" dir="@UiLanguage.Dir">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>@L["إيصال"] #@o.Number</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        @@page { size: 80mm auto; margin: 3mm; }
+        html, body { background: rgb(var(--rgb-seg-on-text)); color: rgb(var(--rgb-text-heading)); }
+        body { margin: 0; font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; font-size: 12px; }
+        .rc { width: 74mm; margin: 0 auto; padding: 4mm 0; }
+        .c { text-align: center; }
+        .logo { width: 14mm; height: 14mm; object-fit: contain; display: block; margin: 0 auto 2mm; }
+        .co { font-size: 16px; font-weight: 700; }
+        .mut { color: rgb(var(--rgb-text-muted)); }
+        hr { border: 0; border-top: 1px dashed rgb(var(--rgb-text-subtle)); margin: 3mm 0; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: .6mm 0; vertical-align: top; }
+        td.n { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        td.q { text-align: center; width: 9mm; }
+        .b { font-weight: 700; }
+        .copy { display: inline-block; border: 1px solid rgb(var(--rgb-text-heading)); padding: 0 2mm; font-weight: 700; margin-top: 1mm; }
+        .qr { border: 1px dashed rgb(var(--rgb-text-subtle)); border-radius: 2mm; padding: 5mm 2mm; margin-top: 2mm; }
+        .note { font-size: 10.5px; }
+        @@media print { .no-print { display: none !important; } }
+        .no-print { margin: 4mm auto; width: 74mm; display: flex; gap: 2mm; }
+        .no-print button { flex: 1; padding: 2mm; border-radius: 2mm; border: 1px solid rgb(var(--rgb-border-strong)); background: rgb(var(--rgb-surface-2)); font: inherit; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="rc">
+        <div class="c">
+            @if (!string.IsNullOrEmpty(Model.LogoUrl)) { <img class="logo" src="@Model.LogoUrl" alt="" /> }
+            <div class="co">@Model.CompanyName</div>
+            <div class="mut">@o.BranchName @if (!string.IsNullOrEmpty(o.BranchCity)) { <text>· @o.BranchCity</text> }</div>
+            @if (!string.IsNullOrEmpty(Model.TaxNumber)) { <div class="mut">@L["الرقم الضريبي: {0}", Model.TaxNumber]</div> }
+            @if (!string.IsNullOrEmpty(Model.Header)) { <div class="note">@Model.Header</div> }
+            @if (Model.IsCopy) { <div class="copy">@L["نسخة"]</div> }
+            @if (o.IsRefund) { <div class="copy">@L["مرتجع للطلب #{0}", o.RefundOfNumber?.ToString(inv) ?? ""]</div> }
+            @if (o.Status == BranchAudit.Domain.Pos.PosOrderStatus.Voided) { <div class="copy">@L["ملغي"]</div> }
+        </div>
+        <hr />
+        <table>
+            <tr><td>@L["رقم الطلب"]</td><td class="n b">@o.Number</td></tr>
+            <tr><td>@L["التاريخ"]</td><td class="n" dir="ltr">@o.When</td></tr>
+            <tr><td>@L["الكاشير"]</td><td class="n">@o.CashierName</td></tr>
+            <tr><td>@L["نوع الطلب"]</td><td class="n">@o.Channel</td></tr>
+        </table>
+        <hr />
+        <table>
+            @foreach (var l in o.Lines)
+            {
+                <tr>
+                    <td>@l.Name @if (l.Size.Length > 0) { <text>(@l.Size)</text> } @if (!string.IsNullOrEmpty(l.Note)) { <div class="mut note">@l.Note</div> }</td>
+                    <td class="q" dir="ltr">@l.Quantity</td>
+                    <td class="n" dir="ltr">@A(l.LineTotal)</td>
+                </tr>
+            }
+        </table>
+        <hr />
+        <table>
+            <tr><td>@L["المجموع قبل الضريبة"]</td><td class="n" dir="ltr">@A(o.Subtotal)</td></tr>
+            <tr><td>@L["ضريبة القيمة المضافة {0}%", o.VatRatePercent.ToString("0.##", inv)]</td><td class="n" dir="ltr">@A(o.Vat)</td></tr>
+            <tr class="b"><td>@L["الإجمالي"]</td><td class="n" dir="ltr">@A(o.Total) @MoneyText.Currency(Model.Money)</td></tr>
+            @foreach (var p in o.Payments)
+            {
+                <tr><td>@p.Method</td><td class="n" dir="ltr">@A(p.Tendered ?? p.Amount)</td></tr>
+                @if (p.Change is decimal ch && ch > 0) { <tr><td>@L["الباقي"]</td><td class="n" dir="ltr">@A(ch)</td></tr> }
+            }
+        </table>
+        <hr />
+        <div class="qr c mut">@L["مكان رمز الفاتورة الإلكترونية"]<br />@L["(يُضاف لاحقًا)"]</div>
+        <p class="c" style="margin-top: 3mm">@(string.IsNullOrEmpty(Model.Footer) ? L["شكرًا لزيارتكم"].Value : Model.Footer)</p>
+    </div>
+    <div class="no-print"><button type="button" onclick="window.print()">@L["طباعة"]</button></div>
+    @if (Model.AutoPrint)
+    {
+        <script>window.addEventListener('load', function () { setTimeout(function () { try { window.print(); } catch (e) { } }, 250); });</script>
+    }
+</body>
+</html>

@@ -28,6 +28,10 @@ public static class EntityLinks
         NotificationEntityType.VisitGroup => url.Action("Details", "VisitGroups", new { id })!,
         // 2026-10-10 (positions plan, phase 4): an escalated missed visit, for a manager (the admin «تفاصيل الزيارة»).
         NotificationEntityType.VisitInfo => url.Action("Info", "Visits", new { id })!,
+        // 2026-11-22: a branch order — StockRequests/Open sends each reader to the page they may open (inbox / receipt / details).
+        NotificationEntityType.StockRequest => url.Action("Open", "StockRequests", new { id })!,
+        // 2026-11-28: a transfer between branches — StockTransfers/Open (the receipt / details page the reader may open).
+        NotificationEntityType.StockTransfer => url.Action("Open", "StockTransfers", new { id })!,
         _ => url.Action("Details", "Visits", new { id })!
     };
 }

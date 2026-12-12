@@ -1,0 +1,385 @@
+@model ProductEditViewModel
+@using BranchAudit.Application.Menu
+@{
+    var i = Model.Input;
+    ViewData["Title"] = Model.IsNew ? L["منتج جديد"].Value : L["وصفة المنتج"].Value;
+    var currency = MoneyText.Currency(Model.Settings.Money);
+    var o = Model.Settings.Options;
+    var costs = Model.CanSeeCosts;
+    var items = Model.Items.ToDictionary(x => x.Id);
+    var saved = Model.Saved;
+    var savedBase = saved?.Base;
+    var categoryName = Model.Categories.FirstOrDefault(c => c.Id == i.CategoryId)?.Label;
+    // the base size = the first with factor 1.000, else the first (same rule as MenuMetricsService / recipe-editor.js)
+    var baseIndex = Math.Max(0, i.Sizes.FindIndex(s => s.Factor == 1m));
+    var vat = Model.Settings.Money.VatRatePercent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var editorData = new
+    {
+        items = Model.Items.Select(x => new { id = x.Id, name = x.Name, erp = x.Erp, uom = x.Uom, unit = x.UnitLabel, bridged = x.Bridged, cost = x.UnitCost, url = x.EditUrl }),
+        costs,
+        vat = Model.Settings.Money.VatRatePercent,
+        includeVat = o.PricesIncludeVat,
+        target = o.TargetCostPercent,
+        high = o.HighCostPercent,
+        maxLines = MenuRules.MaxRecipeLines,
+        maxSizes = MenuRules.MaxSizes,
+        text = new
+        {
+            incomplete = L["غير مكتمل"].Value,
+            completeUnit = L["أكمل بيانات الوحدة للصنف"].Value,
+            noMatch = L["مفيش صنف بالاسم ده"].Value,
+            unsaved = L["فيه تعديلات مش محفوظة — هتضيع لو خرجت."].Value,
+            maxLines = L["أقصى عدد مكونات {0}.", MenuRules.MaxRecipeLines].Value,
+            maxSizes = L["أقصى عدد أحجام {0}.", MenuRules.MaxSizes].Value,
+            baseOf = L["أساسي"].Value,
+            totalFor = L["الإجمالي (الحجم {0})"].Value,
+            costOf = L["تكلفة الحجم {0} (الأساسي)"].Value,
+            basis = L["الوصفة الأساسية للحجم {0}"].Value
+        }
+    };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/menu.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنتجات"] ‹ @L["المنيو"] ‹ @(Model.IsNew ? L["منتج جديد"].Value : i.Name)</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@(Model.IsNew ? L["منتج جديد"] : L["وصفة المنتج"])</h1>
+            <p class="inv-subtitle">@L["المنتجات"] ‹ @L["المنيو"] ‹ @(Model.IsNew ? L["منتج جديد"].Value : i.Name)</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @if (i.Id is int pid)
+            {
+                <form asp-action="Copy" asp-route-id="@pid" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="inv-btn" data-mn-leave><i data-lucide="copy" class="w-4 h-4"></i>@L["نسخ المنتج"]</button>
+                </form>
+                <form asp-action="ToggleActive" asp-route-id="@pid" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="inv-btn @(Model.IsActive ? "inv-btn-danger" : "")" data-mn-leave>
+                        <i data-lucide="@(Model.IsActive ? "eye-off" : "eye")" class="w-4 h-4"></i>@(Model.IsActive ? L["إيقاف المنتج"] : L["تفعيل المنتج"])
+                    </button>
+                </form>
+            }
+            <a asp-action="Index" class="inv-btn" data-mn-leave>@L["إلغاء"]</a>
+            <button type="submit" form="product-form" class="inv-btn inv-btn-primary"><i data-lucide="save" class="w-4 h-4"></i>@L["حفظ الوصفة"]</button>
+        </div>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+    @if (!Model.IsActive)
+    {
+        <div class="inv-note is-warning"><i data-lucide="eye-off" class="w-4 h-4"></i><span>@L["المنتج موقوف — مش ظاهر في منيو أي فرع لحد ما تفعّله."]</span></div>
+    }
+
+    <form id="product-form" asp-action="Save" method="post" enctype="multipart/form-data" novalidate data-mn-editor>
+        @Html.AntiForgeryToken()
+        @if (i.Id is int id) { <input type="hidden" name="Id" value="@id" /> }
+
+        <div class="inv-split is-wide-side">
+            @* ───────────── main column: product + ingredients *@
+            <div class="flex flex-col gap-5 min-w-0">
+                <section class="inv-card">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div class="mn-product-head">
+                            <div class="mn-thumb">
+                                @if (Model.HasImage && i.Id is int imgId)
+                                {
+                                    <img src="@Url.Action("ProductImage", "Menu", new { id = imgId })" alt="@i.Name" data-lightbox="product" />
+                                }
+                                else
+                                {
+                                    <i data-lucide="coffee" aria-hidden="true"></i>
+                                }
+                            </div>
+                            <div class="min-w-0">
+                                <div class="mn-product-name" data-mn-title>@(string.IsNullOrEmpty(i.Name) ? L["منتج جديد"].Value : i.Name)</div>
+                                <div class="inv-muted text-sm">
+                                    @(categoryName ?? "—")@if (!string.IsNullOrEmpty(i.Code)) { <span> · @L["كود"] <span dir="ltr" class="inline-block">@i.Code</span></span> }
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-start">
+                            <div class="inv-muted text-sm mb-1">@L["أساس الحساب"]</div>
+                            <span class="mn-basis" data-mn-basis>@L["الوصفة الأساسية للحجم {0}", i.Sizes.ElementAtOrDefault(baseIndex)?.Name ?? "—"]</span>
+                        </div>
+                    </div>
+
+                    <details class="mt-4" @(Model.IsNew || Model.ErrorMessages.Count > 0 ? "open" : "")>
+                        <summary class="inv-link cursor-pointer text-sm font-semibold">@L["بيانات المنتج (الاسم، التصنيف، الكود، الصورة)"]</summary>
+                        <div class="grid gap-4 md:grid-cols-2 mt-4">
+                            <div>
+                                <label class="inv-label" for="p-name">@L["اسم المنتج"]</label>
+                                <input id="p-name" name="Name" value="@i.Name" maxlength="@MenuRules.MaxNameLength" class="inv-input" required data-mn-name />
+                            </div>
+                            <div>
+                                <label class="inv-label" for="p-name-en">@L["الاسم بالإنجليزي (اختياري)"]</label>
+                                <input id="p-name-en" name="NameEn" value="@i.NameEn" maxlength="@MenuRules.MaxNameLength" class="inv-input" dir="ltr" />
+                            </div>
+                            <div>
+                                <label class="inv-label" for="p-cat">@L["التصنيف"]</label>
+                                <select id="p-cat" name="CategoryId" class="inv-select" required>
+                                    <option value="">@L["اختار التصنيف…"]</option>
+                                    @foreach (var c in Model.Categories) { <option value="@c.Id" selected="@(i.CategoryId == c.Id)">@c.Label</option> }
+                                </select>
+                            </div>
+                            <div>
+                                <label class="inv-label" for="p-code">@L["الكود (اختياري)"]</label>
+                                <input id="p-code" name="Code" value="@i.Code" maxlength="@MenuRules.MaxCodeLength" class="inv-input" dir="ltr" placeholder="LAT-01" />
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="inv-label" for="p-desc">@L["الوصف (اختياري)"]</label>
+                                <textarea id="p-desc" name="Description" maxlength="@MenuRules.MaxDescriptionLength" rows="2" class="inv-textarea">@i.Description</textarea>
+                            </div>
+                            <div>
+                                <label class="inv-label" for="p-image">@L["الصورة (اختياري)"]</label>
+                                <input id="p-image" type="file" name="image" accept=".jpg,.jpeg,.png,.webp" class="inv-input" />
+                                @if (Model.HasImage)
+                                {
+                                    <label class="inv-check mt-2"><input type="checkbox" name="RemoveImage" value="true" /> @L["شيل الصورة الحالية"]</label>
+                                }
+                            </div>
+                            <div>
+                                <label class="inv-label" for="p-order">@L["الترتيب"]</label>
+                                <input id="p-order" type="number" name="SortOrder" value="@i.SortOrder" class="inv-input" />
+                            </div>
+                        </div>
+                    </details>
+                </section>
+
+                <section class="inv-card is-flush">
+                    <div class="inv-card-head">
+                        <h2 class="inv-card-title">@L["المكونات"]</h2>
+                        <button type="button" class="inv-btn inv-btn-navy" data-mn-add-line><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة مكوّن"]</button>
+                    </div>
+                    <div class="inv-scroll">
+                        <table class="inv-table mn-table">
+                            <thead>
+                                <tr>
+                                    <th>@L["المكوّن (من أصناف المخزن)"]</th>
+                                    <th>@L["الكمية"]</th>
+                                    <th>@L["الوحدة"]</th>
+                                    <th>@L["يتأثر بالحجم"]</th>
+                                    @if (costs) { <th>@L["تكلفة الوحدة"]</th><th>@L["التكلفة"]</th> }
+                                    <th><span class="sr-only">@L["حذف"]</span></th>
+                                </tr>
+                            </thead>
+                            <tbody data-mn-lines>
+                                @for (var n = 0; n < i.Lines.Count; n++)
+                                {
+                                    var line = i.Lines[n];
+                                    var it = line.ItemId is int lid ? items.GetValueOrDefault(lid) : null;
+                                    var lineCost = savedBase?.Cost.Lines.FirstOrDefault(x => x.ItemId == line.ItemId);
+                                    <tr data-mn-line>
+                                        <td class="mn-item-cell">
+                                            <div class="mn-picker">
+                                                <input type="hidden" name="Lines[@n].ItemId" value="@line.ItemId" data-mn-item-id />
+                                                <input type="text" class="inv-input" value="@(it?.Name)" placeholder="@L["ابحث باسم الصنف أو كود ERP"]" autocomplete="off" data-mn-item-search aria-label="@L["المكوّن"]" />
+                                            </div>
+                                            @if (it is not null && !it.Bridged)
+                                            {
+                                                <span class="mn-unbridged" data-mn-unbridged>@L["أكمل بيانات الوحدة للصنف"] — <a href="@it.EditUrl" target="_blank" rel="noopener">@L["صفحة الصنف"]</a></span>
+                                            }
+                                            <details class="mt-1" @(i.Overrides.Any(x => x.ItemId == line.ItemId) ? "open" : "")>
+                                                <summary class="inv-faint text-xs cursor-pointer">@L["كمية مختلفة لحجم معيّن (اختياري)"]</summary>
+                                                <div class="mn-overrides" data-mn-overrides>
+                                                    @for (var si = 0; si < i.Sizes.Count; si++)
+                                                    {
+                                                        var ov = i.Overrides.FirstOrDefault(x => x.SizeIndex == si && x.ItemId == line.ItemId);
+                                                        <label>@i.Sizes[si].Name <input type="number" min="0" step="any" class="inv-input mn-num-input" value="@MenuText.Qty(ov?.Quantity)" data-mn-override="@si" /></label>
+                                                    }
+                                                </div>
+                                            </details>
+                                        </td>
+                                        <td><input type="number" name="Lines[@n].Quantity" min="0" step="any" class="inv-input mn-num-input" value="@MenuText.Qty(line.Quantity)" data-mn-qty /></td>
+                                        <td data-mn-unit>@(it?.UnitLabel ?? "—")</td>
+                                        <td class="text-center">
+                                            <input type="checkbox" name="Lines[@n].Scales" value="true" class="mn-check" checked="@line.Scales" data-mn-scales aria-label="@L["يتأثر بالحجم"]" />
+                                            <input type="hidden" name="Lines[@n].Scales" value="false" />
+                                        </td>
+                                        @if (costs)
+                                        {
+                                            <td class="num inv-muted" data-mn-unit-cost>@MenuText.UnitCost(it?.UnitCost)</td>
+                                            <td class="num strong" data-mn-line-cost>@(lineCost?.Cost is decimal lc ? MenuText.Amount(lc) : (lineCost is null ? "—" : L["غير مكتمل"].Value))</td>
+                                        }
+                                        <td>
+                                            <input type="hidden" name="Lines[@n].Note" value="@line.Note" />
+                                            <button type="button" class="mn-icon-btn" data-mn-remove-line aria-label="@L["حذف"]"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            @if (costs)
+                            {
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" data-mn-total-label>@L["الإجمالي (الحجم {0})", savedBase?.Name ?? i.Sizes.ElementAtOrDefault(baseIndex)?.Name ?? "—"]</td>
+                                        <td class="num" data-mn-total>@(savedBase is null ? "—" : savedBase.Cost.Total is decimal t ? MenuText.Amount(t) : L["غير مكتمل"].Value)</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            }
+                        </table>
+                    </div>
+                    <div class="inv-empty @(i.Lines.Count > 0 ? "hidden" : "")" data-mn-no-lines>@L["لسه مفيش مكونات — دوس «إضافة مكوّن»."]</div>
+                    <p class="inv-field-hint px-5 pb-4" data-mn-missing-wrap hidden>
+                        <span class="mn-missing">@L["تكلفة غير مكتملة"]:</span> @L["المكونات دي مالهاش تكلفة:"] <span data-mn-missing></span>
+                    </p>
+                    @if (saved is not null && saved.MissingItems.Count > 0)
+                    {
+                        <p class="inv-field-hint px-5 pb-4" data-mn-missing-server>
+                            <span class="mn-missing">@L["تكلفة غير مكتملة"]:</span> @L["المكونات دي مالهاش تكلفة:"] @string.Join("، ", saved.MissingItems)
+                        </p>
+                    }
+                </section>
+
+                <div class="inv-note is-warning">
+                    <i data-lucide="triangle-alert" class="w-4 h-4"></i>
+                    <span>@L["لو سعر مكوّن في المخزن اتغيّر أو كمية في الوصفة اتعدلت، تكلفة المنتج والهامش بيتحدثوا فورًا. والأحجام التانية بتتحسب أوتوماتيك من الوصفة الأساسية × المعامل."]</span>
+                </div>
+            </div>
+
+            @* ───────────── side column: cost card, sizes, history *@
+            <aside class="flex flex-col gap-5 min-w-0 inv-side-sticky">
+                @if (costs)
+                {
+                    var basePrice = savedBase?.Price ?? i.Sizes.ElementAtOrDefault(baseIndex)?.Price;
+                    <section class="mn-hero" data-mn-hero>
+                        <div class="label" data-mn-hero-label>@L["تكلفة الحجم {0} (الأساسي)", savedBase?.Name ?? i.Sizes.ElementAtOrDefault(baseIndex)?.Name ?? "—"]</div>
+                        <div class="big"><span data-mn-hero-cost>@(savedBase is null ? "—" : savedBase.Cost.Total is decimal hc ? MenuText.Amount(hc) : L["غير مكتمل"].Value)</span> <small>@currency</small></div>
+                        <div class="mn-hero-tiles">
+                            <div class="mn-hero-tile"><div class="t">@L["سعر البيع"]</div><div class="v" data-mn-hero-price>@MenuText.Amount(basePrice)</div></div>
+                            <div class="mn-hero-tile"><div class="t">@L["هامش الربح"]</div><div class="v is-good" data-mn-hero-margin>@MenuText.Percent(savedBase?.MarginPercent)</div></div>
+                        </div>
+                    </section>
+                }
+
+                <section class="inv-card is-flush">
+                    <div class="inv-card-head">
+                        <div>
+                            <h2 class="inv-card-title">@L["الأحجام والأسعار"]</h2>
+                            <p class="inv-card-sub">@L["الكميات المعلّمة «يتأثر بالحجم» تُضرب في المعامل، والباقي ثابت"]</p>
+                        </div>
+                        <button type="button" class="inv-btn inv-btn-sm" data-mn-add-size><i data-lucide="plus" class="w-4 h-4"></i>@L["حجم"]</button>
+                    </div>
+                    <div class="inv-scroll">
+                        <table class="inv-table mn-table">
+                            <thead>
+                                <tr>
+                                    <th>@L["الحجم"]</th>
+                                    <th>@L["المعامل"]</th>
+                                    <th>@L["السعر"]</th>
+                                    @if (costs) { <th>@L["التكلفة"]</th><th>@L["نسبة التكلفة"]</th> }
+                                    <th><span class="sr-only">@L["حذف"]</span></th>
+                                </tr>
+                            </thead>
+                            <tbody data-mn-sizes>
+                                @for (var n = 0; n < i.Sizes.Count; n++)
+                                {
+                                    var s = i.Sizes[n];
+                                    var sc = saved?.Sizes.FirstOrDefault(x => x.SizeId == s.Id);
+                                    <tr data-mn-size class="@(n == baseIndex ? "is-base" : "")">
+                                        <td>
+                                            @if (s.Id is int sid) { <input type="hidden" name="Sizes[@n].Id" value="@sid" data-mn-size-id /> }
+                                            <input name="Sizes[@n].Name" value="@s.Name" maxlength="50" class="inv-input mn-num-input is-wide" aria-label="@L["الحجم"]" data-mn-size-name />
+                                            <input name="Sizes[@n].NameEn" value="@s.NameEn" maxlength="50" class="inv-input mn-num-input is-wide mt-1 text-xs" dir="ltr" placeholder="English" aria-label="@L["الاسم بالإنجليزي"]" />
+                                            <div class="inv-faint text-xs mt-1" data-mn-base-tag @(n == baseIndex ? "" : "hidden")>@L["أساسي"]</div>
+                                        </td>
+                                        <td><input type="number" name="Sizes[@n].Factor" min="0" step="0.001" class="inv-input mn-num-input" value="@(s.Factor is decimal f ? MenuText.Factor(f) : "")" data-mn-factor /></td>
+                                        <td><input type="number" name="Sizes[@n].Price" min="0" step="0.01" class="inv-input mn-num-input" value="@(s.Price is decimal pr ? MenuText.Amount(pr).Replace(",", "") : "")" data-mn-price /></td>
+                                        @if (costs)
+                                        {
+                                            <td class="num" data-mn-size-cost>@(sc is null ? "—" : sc.Cost.Total is decimal stc ? MenuText.Amount(stc) : L["غير مكتمل"].Value)</td>
+                                            <td data-mn-size-pct><span class="inv-pill inv-tone-@(MenuText.CostTone(sc?.CostPercent, o) switch { "good" => "success", "warn" => "warning", "bad" => "danger", _ => "muted" })">@MenuText.Percent(sc?.CostPercent)</span></td>
+                                        }
+                                        <td><button type="button" class="mn-icon-btn" data-mn-remove-size aria-label="@L["حذف"]"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="inv-field-hint px-5 pb-4">
+                        @if (o.PricesIncludeVat) { @L["الأسعار شاملة الضريبة ({0}%) — الهامش محسوب على السعر بعد خصم الضريبة.", vat] }
+                        else { @L["الأسعار من غير الضريبة ({0}%) — الضريبة بتتضاف على العميل.", vat] }
+                    </p>
+                </section>
+
+                @if (!Model.IsNew)
+                {
+                    <section class="inv-card">
+                        <h2 class="inv-card-title"><i data-lucide="history" class="w-4 h-4"></i>@L["سجل التعديلات"]</h2>
+                        @if (Model.Versions.Count == 0)
+                        {
+                            <p class="inv-muted text-sm mt-2">@L["مفيش تعديلات مسجلة."]</p>
+                        }
+                        else
+                        {
+                            <ul class="mt-3 flex flex-col gap-2 text-sm">
+                                @foreach (var v in Model.Versions)
+                                {
+                                    <li class="flex justify-between gap-2">
+                                        <span>@v.UserName</span>
+                                        <span class="inv-muted"><span dir="ltr" class="inline-block">@AppClock.ToBusinessTime(v.ChangedAt).ToString("dd/MM/yyyy HH:mm")</span> · @L["{0} مكوّن", v.LineCount]</span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                }
+            </aside>
+        </div>
+    </form>
+</div>
+
+<template id="mn-line-template">
+    <tr data-mn-line>
+        <td class="mn-item-cell">
+            <div class="mn-picker">
+                <input type="hidden" data-mn-item-id data-name="ItemId" />
+                <input type="text" class="inv-input" placeholder="@L["ابحث باسم الصنف أو كود ERP"]" autocomplete="off" data-mn-item-search aria-label="@L["المكوّن"]" />
+            </div>
+            <details class="mt-1">
+                <summary class="inv-faint text-xs cursor-pointer">@L["كمية مختلفة لحجم معيّن (اختياري)"]</summary>
+                <div class="mn-overrides" data-mn-overrides></div>
+            </details>
+        </td>
+        <td><input type="number" min="0" step="any" class="inv-input mn-num-input" data-mn-qty data-name="Quantity" /></td>
+        <td data-mn-unit>—</td>
+        <td class="text-center">
+            <input type="checkbox" value="true" class="mn-check" checked data-mn-scales data-name="Scales" aria-label="@L["يتأثر بالحجم"]" />
+            <input type="hidden" value="false" data-name="Scales" />
+        </td>
+        @if (costs) { <td class="num inv-muted" data-mn-unit-cost>—</td><td class="num strong" data-mn-line-cost>—</td> }
+        <td>
+            <input type="hidden" data-name="Note" />
+            <button type="button" class="mn-icon-btn" data-mn-remove-line aria-label="@L["حذف"]"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </td>
+    </tr>
+</template>
+<template id="mn-size-template">
+    <tr data-mn-size>
+        <td>
+            <input maxlength="50" class="inv-input mn-num-input is-wide" aria-label="@L["الحجم"]" data-mn-size-name data-name="Name" />
+            <input maxlength="50" class="inv-input mn-num-input is-wide mt-1 text-xs" dir="ltr" placeholder="English" aria-label="@L["الاسم بالإنجليزي"]" data-name="NameEn" />
+            <div class="inv-faint text-xs mt-1" data-mn-base-tag hidden>@L["أساسي"]</div>
+        </td>
+        <td><input type="number" min="0" step="0.001" class="inv-input mn-num-input" value="1" data-mn-factor data-name="Factor" /></td>
+        <td><input type="number" min="0" step="0.01" class="inv-input mn-num-input" data-mn-price data-name="Price" /></td>
+        @if (costs) { <td class="num" data-mn-size-cost>—</td><td data-mn-size-pct>—</td> }
+        <td><button type="button" class="mn-icon-btn" data-mn-remove-size aria-label="@L["حذف"]"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+    </tr>
+</template>
+
+<script type="application/json" id="mn-data">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(editorData, new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Default }))</script>
+
+@section Scripts {
+    <script src="~/js/recipe-editor.js" asp-append-version="true"></script>
+}

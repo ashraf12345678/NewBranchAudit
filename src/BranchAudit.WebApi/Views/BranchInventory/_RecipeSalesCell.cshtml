@@ -1,0 +1,34 @@
+@model BranchInventoryRow
+@*
+    2026-12-01 (phase 4): «مبيعات الوصفات» cell — read-only, computed from the POS orders × recipes
+    (Application/Menu/RecipeConsumption; live while the day is open, the frozen snapshot once closed). «التفصيل» = which
+    products produced it (quantity in the item's recipe unit). A «الوصفة الحالية» mark = sold before any recipe version existed.
+*@
+<td class="num">
+    @if (Model.SalesFromRecipes == 0 && Model.RecipeSources.Count == 0)
+    {
+        <span class="inv-faint">—</span>
+    }
+    else
+    {
+        <details class="bi-recipe">
+            <summary title="@L["التفصيل"]"><span dir="ltr">@InventoryText.Qty(Model.SalesFromRecipes)</span> <i data-lucide="info" class="w-3 h-3"></i></summary>
+            <div class="bi-recipe-pop" role="dialog" aria-label="@L["التفصيل"] — @Model.Name">
+                <div class="strong mb-1">@L["التفصيل"]</div>
+                <table>
+                    <thead><tr><th>@L["المنتج"]</th><th class="num">@L["المباع"]</th><th class="num">@L["الكمية"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in Model.RecipeSources)
+                        {
+                            <tr>
+                                <td>@s.Product · @s.Size @if (s.CurrentRecipe) { <span class="inv-warning-text" title="@L["مفيش نسخة وصفة وقت البيع — اتحسبت بالوصفة الحالية"]">*</span> }</td>
+                                <td class="num"><span dir="ltr">@s.Sold</span></td>
+                                <td class="num"><span dir="ltr">@s.RecipeQty</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    }
+</td>

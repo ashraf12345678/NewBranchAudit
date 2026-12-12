@@ -1,0 +1,13 @@
+@model List<TimelineStep>
+@* 2026-11-22: the steps of a branch order (mockup 6): أرسل الطلب → اعتمده المخزن → تم الشحن → استلام الفرع.
+   State: done ✓ / current ● / todo / bad ✕ (rejected, cancelled, received with differences). *@
+<ol class="inv-timeline" aria-label="@L["مراحل الطلب"]">
+    @foreach (var s in Model)
+    {
+        <li class="inv-step is-@s.State">
+            <span class="dot" aria-hidden="true">@(s.State switch { "done" => "✓", "bad" => "!", "current" => "●", _ => "" })</span>
+            <div class="name">@s.Label</div>
+            <div class="when">@(s.When ?? "—")@if (!string.IsNullOrEmpty(s.Who)) { <text> · @s.Who</text> }</div>
+        </li>
+    }
+</ol>

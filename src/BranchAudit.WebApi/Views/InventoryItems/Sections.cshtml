@@ -1,0 +1,73 @@
+@model SectionsViewModel
+@{
+    ViewData["Title"] = L["الأقسام"].Value;
+    // 2026-11-22: item sections — name (Arabic + English), order, on/off. «من الشيت» = the sheet header a re-import
+    // matches on (renaming here never breaks the import).
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["الأصناف"] ‹ @L["الأقسام"]</span>
+}
+
+<div class="inv-page max-w-4xl">
+    <div class="inv-head">
+        <h1 class="inv-title">@L["الأقسام"]</h1>
+        <a asp-action="Index" class="inv-btn">@L["الأصناف"]</a>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll">
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>@L["الاسم"]</th>
+                        <th>@L["الاسم بالإنجليزي"]</th>
+                        <th>@L["الترتيب"]</th>
+                        <th>@L["الأصناف"]</th>
+                        <th>@L["من الشيت"]</th>
+                        <th><span class="sr-only">@L["إجراء"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Sections)
+                    {
+                        <tr class="@(s.IsActive ? "" : "is-off")">
+                            <td colspan="3">
+                                <form asp-action="SaveSection" method="post" class="flex flex-wrap gap-2 items-center">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@s.Id" />
+                                    <input name="name" value="@s.Name" maxlength="100" class="inv-input !w-48" aria-label="@L["الاسم"]" />
+                                    <input name="nameEn" value="@s.NameEn" maxlength="100" class="inv-input !w-48" dir="ltr" aria-label="@L["الاسم بالإنجليزي"]" />
+                                    <input name="sortOrder" type="number" value="@s.SortOrder" class="inv-input !w-24" aria-label="@L["الترتيب"]" />
+                                    <button class="inv-btn inv-btn-sm">@L["حفظ"]</button>
+                                </form>
+                            </td>
+                            <td class="num">@s.ItemCount</td>
+                            <td class="inv-muted"><span class="inv-ltr">@(s.SourceKey ?? "—")</span></td>
+                            <td>
+                                <form asp-action="ToggleSection" asp-route-id="@s.Id" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <button class="inv-link @(s.IsActive ? "inv-danger-text" : "")">@(s.IsActive ? L["إيقاف"] : L["تفعيل"])</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <form asp-action="SaveSection" method="post" class="inv-card flex flex-wrap gap-3 items-end">
+        @Html.AntiForgeryToken()
+        <div><label class="inv-label" for="sec-name">@L["قسم جديد"]</label><input id="sec-name" name="name" maxlength="100" class="inv-input" required /></div>
+        <div><label class="inv-label" for="sec-name-en">@L["الاسم بالإنجليزي"]</label><input id="sec-name-en" name="nameEn" maxlength="100" class="inv-input" dir="ltr" /></div>
+        <button class="inv-btn inv-btn-primary">@L["إضافة"]</button>
+    </form>
+</div>

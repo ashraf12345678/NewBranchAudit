@@ -1,0 +1,302 @@
+@model PosScreenViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@using BranchAudit.WebApi.Controllers
+@{
+    Layout = "_PosLayout";
+    ViewData["Title"] = L["نقطة البيع"].Value;
+    // 2026-12-01: «نقطة البيع» — the cashier screen (docs/design/pos/pos-1-main.png, pos-2-size.png, pos-3-payment.png,
+    // pos-4-receipt.png, pos-6-phone.png). No open shift → the free-shift picker («افتح الشيفت أولًا», the «تسجيل الشيفت»
+    // rules). Every rule is on the server (PosOrderService / Application/Pos/PosOrderRules); wwwroot/js/pos.js only mirrors the
+    // totals for the live cart, keeps the cart in the browser so a failed payment / a reload never loses it, and talks JSON +
+    // the antiforgery header. Online only (no offline mode in this phase).
+    var cur = MoneyText.Currency(Model.Money);
+    var inv = CultureInfo.InvariantCulture;
+    var shift = Model.Shift;
+    var returned = shift?.IsReturned == true;
+    var top = new PosTopBarModel(Model.BranchId, Model.BranchName, Model.Branches, Model.CashierName,
+        shift is null ? null : (returned ? L["{0} · راجع من مدير الفرع", Model.ShiftName!].Value : L["{0} · مفتوح منذ {1}", Model.ShiftName!, Model.OpenedAt!].Value),
+        Model.Stats.Sales, Model.Stats.Orders, cur, shift is not null, returned);
+}
+
+<partial name="_PosTopBar" model="top" />
+<div id="pos-session-banner" class="pos-session hidden" role="alert">
+    <span data-session-text></span>
+    <a data-session-login href="@Url.Action("Login", "Account")" target="_blank" rel="noopener">@L["تسجيل الدخول"]</a>
+</div>
+
+@if (shift is null)
+{
+    @* ------------------------------------------------------------ «افتح الشيفت أولًا» *@
+    <main class="pos-center">
+        <div class="pos-panel">
+            <h1>@L["افتح الشيفت أولًا"]</h1>
+            <p class="mt-1 text-sm" style="color: rgb(var(--rgb-text-muted))">
+                @L["{0} — اليوم التجاري {1}. اختار شيفت فاضي يتسجّل باسمك (كاشير واحد لكل شيفت).", Model.BranchName, Model.BusinessDay.ToString("yyyy-MM-dd", inv)]
+            </p>
+            <div class="pos-shifts">
+                @foreach (var c in Model.Chips)
+                {
+                    <form method="post" asp-action="OpenShift">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="branchId" value="@Model.BranchId" />
+                        <input type="hidden" name="shift" value="@c.Shift" />
+                        <button type="submit" class="pos-shift" disabled="@(!c.IsFree)">
+                            <span>@c.Name</span>
+                            <small>
+                                @if (c.IsFree) { @L["فاضي — افتحه"] }
+                                else if (c.IsMine) { @L["بتاعك (متقفل)"] }
+                                else { @L["مع {0}", c.Taken ?? "—"] }
+                            </small>
+                        </button>
+                    </form>
+                }
+            </div>
+            <div class="flex flex-wrap gap-2 mt-5">
+                <a class="pos-btn" asp-controller="PosOrders" asp-action="Index" asp-route-branchId="@Model.BranchId"><i data-lucide="list" class="w-4 h-4"></i> @L["طلبات نقطة البيع"]</a>
+                <a class="pos-btn" asp-controller="Home" asp-action="Start"><i data-lucide="house" class="w-4 h-4"></i> @L["الرئيسية"]</a>
+            </div>
+        </div>
+    </main>
+    return;
+}
+
+<script type="application/json" id="pos-config">
+    @Json.Serialize(new
+    {
+        branchId = Model.BranchId,
+        shiftId = shift.ShiftEntryId,
+        returned,
+        currency = cur,
+        vat = Model.Money.VatRatePercent,
+        inclVat = Model.PricesIncludeVat,
+        catalog = PosController.CatalogJson(Model.Catalog),
+        apps = Model.Apps.Select(a => new { id = a.Id, name = UiLanguage.Pick(a.Name, a.NameEn) }),
+        methods = Model.Methods.Select(m => new { key = m.ToString(), name = BranchAudit.WebApi.Services.Pos.PosText.Payment(m) }),
+        held = Model.Stats.Held,
+        urls = new
+        {
+            submit = Url.Action("Submit"),
+            resume = Url.Action("Resume"),
+            cancelHeld = Url.Action("CancelHeld"),
+            stats = Url.Action("Stats", new { branchId = Model.BranchId }),
+            held = Url.Action("Held", new { branchId = Model.BranchId }),
+            catalog = Url.Action("Catalog", new { branchId = Model.BranchId }),
+            image = Url.Action("ProductImage"),
+            receipt = Url.Action("Receipt"),
+            reprint = Url.Action("Reprint"),
+            keepAlive = Url.Action("KeepAlive", "Account")
+        },
+        text = new
+        {
+            from = L["من {0}"].Value,
+            unavailable = L["غير متاح"].Value,
+            emptyCart = L["الطلب فاضي — اختار منتج من القايمة."].Value,
+            newOrder = L["طلب جديد"].Value,
+            order = L["الطلب #{0}"].Value,
+            items = L["{0} أصناف"].Value,
+            vatLine = L["ضريبة القيمة المضافة {0}%"].Value,
+            pay = L["دفع"].Value,
+            confirmPay = L["تأكيد الدفع وطباعة الإيصال"].Value,
+            addPart = L["إضافة دفعة جزئية"].Value,
+            payApp = L["تأكيد الطلب (الدفع عبر التطبيق)"].Value,
+            remaining = L["الباقي على العميل"].Value,
+            change = L["الباقي للعميل"].Value,
+            paid = L["المدفوع"].Value,
+            saving = L["بيتحفظ…"].Value,
+            held = L["اتعلّق الطلب #{0}."].Value,
+            heldNone = L["مفيش طلبات معلّقة."].Value,
+            resume = L["استكمال"].Value,
+            cancel = L["شيل"].Value,
+            cancelAsk = L["تشيل الطلب المعلّق #{0}؟"].Value,
+            clearAsk = L["تمسح الطلب الحالي؟"].Value,
+            pickApp = L["اختار تطبيق التوصيل."].Value,
+            online = L["متصل"].Value,
+            offline = L["غير متصل"].Value,
+            offlinePay = L["مفيش اتصال — الدفع محتاج اتصال، الطلب لسه في الشاشة."].Value,
+            failed = L["تعذّر الحفظ — الطلب لسه في الشاشة، جرّب تاني."].Value,
+            sessionExpired = L["الجلسة انتهت — سجّل الدخول في تبويب جديد وارجع هنا، الطلب لسه في الشاشة."].Value,
+            forbidden = L["مش مسموح لحسابك يعمل ده دلوقتي."].Value,
+            unreachable = L["مفيش اتصال بالسيرفر — الطلب لسه في الشاشة."].Value,
+            orderNo = L["الطلب #{0} · الإجمالي {1}"].Value,
+            pricesChanged = L["الأسعار اتغيّرت — راجع الإجمالي الجديد."].Value,
+            direct = L["مباشر"].Value,
+            noChange = L["مفيش باقي"].Value
+        }
+    })
+</script>
+
+@Html.AntiForgeryToken()
+<main class="pos-main" data-pos>
+    <section class="pos-catalog" aria-label="@L["المنتجات"]">
+        @if (returned)
+        {
+            <div class="pos-notice" role="status">
+                <i data-lucide="undo-2" class="w-4 h-4 mt-0.5"></i>
+                <div>
+                    <strong>@Model.Problem</strong>
+                    @if (!string.IsNullOrEmpty(shift.ReturnNote)) { <div>@L["ملاحظة مدير الفرع: {0}", shift.ReturnNote]</div> }
+                </div>
+            </div>
+        }
+        <div class="pos-toolbar">
+            <div class="pos-tabs" role="tablist" aria-label="@L["التصنيفات"]" data-pos-tabs>
+                <button type="button" class="pos-tab is-on" data-cat="all" role="tab" aria-selected="true">@L["كل المنتجات"]</button>
+                @foreach (var c in Model.Catalog.Categories.Where(c => Model.Catalog.Products.Any(p => p.CategoryId == c.Id)))
+                {
+                    <button type="button" class="pos-tab" data-cat="@c.Id" role="tab" aria-selected="false">@UiLanguage.Pick(c.Name, c.NameEn)</button>
+                }
+            </div>
+            <label class="pos-search">
+                <i data-lucide="search"></i>
+                <input type="search" placeholder="@L["ابحث عن منتج..."]" aria-label="@L["ابحث عن منتج..."]" data-pos-search />
+            </label>
+        </div>
+        <div class="pos-grid" data-pos-grid aria-live="polite"></div>
+    </section>
+
+    <aside class="pos-cart" data-pos-cart aria-label="@L["الطلب"]">
+        <div class="pos-cart-head">
+            <button type="button" class="pos-x pos-cart-close" data-pos-cart-close aria-label="@L["رجوع للمنتجات"]"><i data-lucide="chevron-down" class="w-5 h-5"></i></button>
+            <h2 data-pos-order-title>@L["طلب جديد"]</h2>
+            <span class="pos-pill" data-pos-channel-pill>@L["داخل الفرع"]</span>
+        </div>
+        <div class="pos-seg" role="radiogroup" aria-label="@L["نوع الطلب"]">
+            <button type="button" class="is-on" data-channel="DineIn" role="radio" aria-checked="true"><i data-lucide="coffee" class="w-4 h-4"></i> @L["داخل الفرع"]</button>
+            <button type="button" data-channel="Takeaway" role="radio" aria-checked="false"><i data-lucide="shopping-bag" class="w-4 h-4"></i> @L["سفري"]</button>
+            <button type="button" data-channel="Delivery" role="radio" aria-checked="false"><i data-lucide="bike" class="w-4 h-4"></i> @L["توصيل"]</button>
+        </div>
+        <div class="pos-apps" data-pos-apps hidden>
+            <button type="button" data-app="" class="is-on">@L["مباشر"]</button>
+            @foreach (var a in Model.Apps)
+            {
+                <button type="button" data-app="@a.Id">@UiLanguage.Pick(a.Name, a.NameEn)</button>
+            }
+        </div>
+        <div class="pos-lines" data-pos-lines></div>
+        <div class="pos-totals">
+            <div class="r"><span>@L["المجموع قبل الضريبة"]</span><span dir="ltr" data-pos-subtotal>0.00</span></div>
+            <div class="r"><span data-pos-vat-label>@L["ضريبة القيمة المضافة {0}%", Model.Money.VatRatePercent.ToString("0.##", inv)]</span><span dir="ltr" data-pos-vat>0.00</span></div>
+            <div class="r grand"><span class="l">@L["الإجمالي"]</span><span class="v"><span dir="ltr" data-pos-total>0.00</span> <small>@cur</small></span></div>
+            <div class="pos-actions">
+                <button type="button" class="pos-btn" data-pos-hold disabled="@returned"><i data-lucide="pause" class="w-4 h-4"></i> @L["تعليق"]</button>
+                <button type="button" class="pos-btn is-danger" data-pos-clear><i data-lucide="trash-2" class="w-4 h-4"></i> @L["مسح"]</button>
+            </div>
+            <button type="button" class="pos-btn is-primary is-block" data-pos-pay disabled="@returned">@L["دفع"] <span dir="ltr" data-pos-pay-total>0.00</span> @cur</button>
+        </div>
+    </aside>
+
+    <nav class="pos-bottom" aria-label="@L["الشيفت"]">
+        <a class="pos-btn" asp-controller="PosOrders" asp-action="Index" asp-route-branchId="@Model.BranchId"><i data-lucide="list" class="w-4 h-4"></i> @L["طلبات الشيفت"]</a>
+        <button type="button" class="pos-btn" data-pos-held-open><i data-lucide="pause" class="w-4 h-4"></i> @L["المعلّقة"] <span class="pos-count" data-pos-held-count>@Model.Stats.Held</span></button>
+        <span class="spacer"></span>
+        <a class="pos-btn is-navy" asp-action="Close" asp-route-branchId="@Model.BranchId"><i data-lucide="lock" class="w-4 h-4"></i> @L["إقفال الشيفت"]</a>
+    </nav>
+</main>
+
+@* phone: the order bar (pos-6-phone.png) → the cart sheet *@
+<button type="button" class="pos-orderbar" data-pos-orderbar hidden>
+    <span data-pos-orderbar-text>@L["الطلب"]</span>
+    <span><span dir="ltr" data-pos-orderbar-total>0.00</span> @cur</span>
+</button>
+
+@* ------------------------------------------------------------ size picker (pos-2) *@
+<div class="pos-modal" data-pos-size-modal hidden role="dialog" aria-modal="true" aria-labelledby="pos-size-title">
+    <div class="pos-dialog is-sm">
+        <div class="pos-dialog-head">
+            <div>
+                <h3 id="pos-size-title" data-pos-size-name></h3>
+                <div class="text-sm" style="color: rgb(var(--rgb-text-muted))">@L["اختر الحجم"]</div>
+            </div>
+            <button type="button" class="pos-x" data-pos-close aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="pos-dialog-body">
+            <div class="pos-sizes" data-pos-sizes role="radiogroup"></div>
+            <div class="flex items-center justify-between gap-3 mt-4">
+                <span class="pos-label">@L["الكمية"]</span>
+                <div class="pos-qty">
+                    <button type="button" data-pos-size-minus aria-label="@L["أقل"]">−</button>
+                    <span data-pos-size-qty>1</span>
+                    <button type="button" data-pos-size-plus aria-label="@L["أكتر"]">+</button>
+                </div>
+            </div>
+            <div class="pos-field">
+                <label for="pos-size-note">@L["ملاحظة للتحضير (اختياري)"]</label>
+                <input id="pos-size-note" class="pos-input" maxlength="200" data-pos-size-note />
+            </div>
+            <button type="button" class="pos-btn is-primary is-block" data-pos-size-add>@L["أضف إلى الطلب"] · <span dir="ltr" data-pos-size-total>0.00</span> @cur</button>
+        </div>
+    </div>
+</div>
+
+@* ------------------------------------------------------------ payment sheet (pos-3) *@
+<div class="pos-modal" data-pos-pay-modal hidden role="dialog" aria-modal="true" aria-labelledby="pos-pay-title">
+    <div class="pos-dialog">
+        <div class="pos-dialog-head">
+            <h3 id="pos-pay-title">@L["الدفع"] · <span data-pos-pay-title></span></h3>
+            <button type="button" class="pos-x" data-pos-close aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="pos-pay">
+            <div class="pos-dialog-body">
+                <div class="pos-methods" data-pos-methods></div>
+                <div data-pos-amount-wrap>
+                    <div class="pos-label mt-4">@L["المبلغ المستلم"]</div>
+                    <div class="pos-amount mt-1"><span dir="ltr" data-pos-amount>0.00</span><span class="cur">@cur</span></div>
+                    <div class="pos-quick" data-pos-quick></div>
+                    <div class="pos-keypad" data-pos-keypad dir="ltr">
+                        @foreach (var k in new[] { "7", "8", "9", "4", "5", "6", "1", "2", "3", "0", ".", "back" })
+                        {
+                            <button type="button" data-key="@k" aria-label="@(k == "back" ? L["مسح رقم"].Value : k)">@if (k == "back") { <i data-lucide="delete" class="w-6 h-6 mx-auto"></i> } else { @k }</button>
+                        }
+                    </div>
+                </div>
+                <div class="pos-error" data-pos-pay-error hidden role="alert"></div>
+                <button type="button" class="pos-btn is-success is-block" data-pos-pay-confirm><i data-lucide="check" class="w-5 h-5"></i> <span data-pos-pay-confirm-text></span></button>
+            </div>
+            <div class="pos-pay-side">
+                <div class="pos-label">@L["المطلوب"]</div>
+                <div class="due" dir="ltr" data-pos-due>0.00</div>
+                <div class="text-sm" style="color: rgb(var(--rgb-text-muted))">@cur · @(Model.PricesIncludeVat ? L["شامل الضريبة"] : L["شامل الضريبة المضافة"])</div>
+                <div class="r mt-3"><span>@L["المجموع"]</span><span dir="ltr" data-pos-due-net></span></div>
+                <div class="r"><span>@L["الضريبة {0}%", Model.Money.VatRatePercent.ToString("0.##", inv)]</span><span dir="ltr" data-pos-due-vat></span></div>
+                <hr style="border-color: rgb(var(--rgb-border-strong)); border-style: dashed;" class="my-2" />
+                <div class="pos-paid-list" data-pos-paid-list></div>
+                <div class="r"><span>@L["المدفوع"]</span><span dir="ltr" data-pos-paid>0.00</span></div>
+                <div class="r remain" data-pos-remain-row hidden><span>@L["الباقي على العميل"]</span><span dir="ltr" data-pos-remain></span></div>
+                <div class="r change" data-pos-change-row hidden><span>@L["الباقي للعميل"]</span><span dir="ltr" data-pos-change></span></div>
+                <p class="mt-auto text-xs" style="color: rgb(var(--rgb-text-muted))">@L["دفع مقسّم؟ اختر طريقة أخرى لباقي المبلغ."]</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ------------------------------------------------------------ held orders *@
+<div class="pos-modal" data-pos-held-modal hidden role="dialog" aria-modal="true" aria-labelledby="pos-held-title">
+    <div class="pos-dialog is-sm">
+        <div class="pos-dialog-head">
+            <h3 id="pos-held-title">@L["الطلبات المعلّقة"]</h3>
+            <button type="button" class="pos-x" data-pos-close aria-label="@L["إغلاق"]"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="pos-dialog-body" data-pos-held-list></div>
+    </div>
+</div>
+
+@* ------------------------------------------------------------ success + receipt (pos-4) *@
+<section class="pos-success" data-pos-success hidden aria-live="assertive">
+    <iframe class="paper" data-pos-receipt title="@L["الإيصال"]"></iframe>
+    <div class="done">
+        <div class="check"><i data-lucide="check"></i></div>
+        <h2>@L["تم الدفع"]</h2>
+        <div style="color: rgb(var(--rgb-text-muted))" data-pos-success-line></div>
+        <div class="changebox" data-pos-success-changebox>
+            <div class="text-sm" style="color: rgb(var(--rgb-success-text))">@L["الباقي للعميل"]</div>
+            <div class="v" dir="ltr" data-pos-success-change>0.00</div>
+        </div>
+        <button type="button" class="pos-btn is-primary is-block" data-pos-new>@L["طلب جديد"]</button>
+        <button type="button" class="pos-btn is-block" data-pos-reprint><i data-lucide="printer" class="w-4 h-4"></i> @L["إعادة طباعة الإيصال"]</button>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/pos.js" asp-append-version="true"></script>
+}

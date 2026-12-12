@@ -11,7 +11,7 @@ namespace BranchAudit.WebApi.Services;
 // Labels are the Arabic resource keys (localized with L[] in the partial).
 
 /// <summary>Which SidebarData count an item shows as its badge.</summary>
-public enum SidebarBadge { None, OpenTickets, MyWork, GradingQueue, MaintenanceApprovals }
+public enum SidebarBadge { None, OpenTickets, MyWork, GradingQueue, MaintenanceApprovals, NewStockRequests, StockAwaitingReceipt, OpenInventoryDays, IncomingTransfers }
 
 /// <summary>Active-match rule: this controller, and (when given) one of these actions. No actions = any action.</summary>
 public sealed record NavMatch(string Controller, params string[] Actions);
@@ -73,6 +73,56 @@ public static class SidebarNavigation
         new("coffee", "معايرة القهوة", "coffee", new NavItemDef[]
         {
             new("calibrations", "معايرة القهوة", "coffee", "Calibrations", "Index", M(C("Calibrations")), Policies.ViewCalibrations),
+        }),
+        // 2026-10-21: Sales («المبيعات») — shift entry (cashier, 2026-10-24), daily + summary (ViewSales), settings (QM + Ops).
+        new("sales", "المبيعات", "chart-line", new NavItemDef[]
+        {
+            new("sales-entry", "تسجيل الشيفت", "square-pen", "SalesEntry", "Index", M(C("SalesEntry")), Policies.EnterSales),
+            new("sales-daily", "المبيعات اليومية", "calendar-days", "SalesDaily", "Index", M(C("SalesDaily")), Policies.ViewSales),
+            new("sales-summary", "ملخص المبيعات", "chart-column-big", "SalesSummary", "Index", M(C("SalesSummary")), Policies.ViewSales),
+            new("sales-settings", "إعدادات المبيعات", "sliders-horizontal", "SalesSettings", "Index", M(C("SalesSettings")), Policies.ManageSalesSettings),
+        }),
+        // 2026-11-22: Inventory («المخزن»), phase 1 — the branch side (order + list/receipt), the warehouse side (inbox,
+        // balances) and the item catalog. Badges: new orders for the warehouse; shipped-awaiting-receipt for the branch.
+        new("inventory", "المخزن", "package", new NavItemDef[]
+        {
+            new("stock-request-new", "طلب بضاعة", "package-plus", "StockRequests", "Create", M(C("StockRequests", "Create", "Edit")), Policies.CreateStockRequests),
+            new("stock-requests", "طلبات البضاعة", "clipboard-list", "StockRequests", "Index", M(C("StockRequests", "Index", "Details", "Receive")),
+                Badge: SidebarBadge.StockAwaitingReceipt,
+                AlsoAnyOf: new[] { Policies.CreateStockRequests, Policies.ConfirmStockReceipt, Policies.ViewAllStockRequests }),
+            new("stock-inbox", "طلبات الفروع", "truck", "StockInbox", "Index", M(C("StockInbox")), Policies.FulfillStockRequests, Badge: SidebarBadge.NewStockRequests),
+            new("warehouse", "رصيد المخزن", "warehouse", "Warehouse", "Index", M(C("Warehouse")), Policies.ViewWarehouse),
+            // 2026-11-28: phase 2 — branch daily inventory, transfers, reports, opening balances, branch minimums.
+            new("branch-inventory", "جرد اليوم", "clipboard-check", "BranchInventory", "Index", M(C("BranchInventory", "Index")),
+                Badge: SidebarBadge.OpenInventoryDays, AlsoAnyOf: new[] { Policies.EnterBranchInventory, Policies.ViewBranchInventory }),
+            new("branch-inventory-history", "سجل الجرد", "history", "BranchInventory", "History", M(C("BranchInventory", "History")),
+                AlsoAnyOf: new[] { Policies.EnterBranchInventory, Policies.ViewBranchInventory }),
+            new("stock-transfers", "تحويلات واردة", "arrow-left-right", "StockTransfers", "Index", M(C("StockTransfers")),
+                Badge: SidebarBadge.IncomingTransfers, AlsoAnyOf: new[] { Policies.ConfirmStockTransfer, Policies.ViewBranchInventory, Policies.EnterBranchInventory }),
+            new("inventory-monthly", "ملخص الشهر", "sheet", "InventoryReports", "Monthly", M(C("InventoryReports", "Monthly")), Policies.ViewBranchInventory),
+            new("inventory-orders-report", "تقرير الطلبات والاستلام", "clipboard-list", "InventoryReports", "Orders", M(C("InventoryReports", "Orders")), Policies.ViewBranchInventory),
+            new("opening-balances", "الرصيد الافتتاحي", "file-up", "OpeningBalances", "Index", M(C("OpeningBalances")), Policies.ManageOpeningBalances),
+            new("inventory-items", "الأصناف", "boxes", "InventoryItems", "Index", M(C("InventoryItems")), Policies.ManageInventoryItems),
+            new("branch-minimums", "حدود الفروع", "gauge", "InventoryItems", "BranchMinimums", M(C("InventoryItems", "BranchMinimums")), Policies.ManageInventoryItems),
+        }),
+        // 2026-11-28: menu & recipes (inventory phase 3) — HQ menu, branch menu control, products + recipes, categories, costs.
+        new("menu", "المنيو والوصفات", "cup-soda", new NavItemDef[]
+        {
+            new("menu-hq", "المنيو", "cup-soda", "Menu", "Index", M(C("Menu", "Index")), Policies.ViewMenu),
+            new("branch-menu", "منيو الفرع", "store", "BranchMenu", "Index", M(C("BranchMenu")), Policies.ManageBranchMenu),
+            new("products", "المنتجات والوصفات", "chef-hat", "Products", "Index", M(C("Products")), Policies.ManageProducts),
+            new("product-categories", "تصنيفات المنيو", "tags", "ProductCategories", "Index", M(C("ProductCategories")), Policies.ManageProducts),
+            new("menu-costs", "تكلفة المنتجات", "receipt", "MenuReports", "Costs", M(C("MenuReports")),
+                AlsoAnyOf: new[] { Policies.ViewMenuCosts, Policies.ManageProducts }),
+        }),
+        // 2026-12-01: built-in POS («نقطة البيع», inventory phase 4) — the cashier screen (own full-screen layout), the orders list
+        // (a cashier sees only his own shift there; ViewPosOrders every shift of its branches) and the settings.
+        new("pos", "نقطة البيع", "monitor-smartphone", new NavItemDef[]
+        {
+            new("pos-screen", "نقطة البيع", "monitor-smartphone", "Pos", "Index", M(C("Pos")), Policies.UsePos),
+            new("pos-orders", "طلبات نقطة البيع", "receipt", "PosOrders", "Index", M(C("PosOrders")),
+                AlsoAnyOf: new[] { Policies.ViewPosOrders, Policies.UsePos }),
+            new("pos-settings", "إعدادات نقطة البيع", "sliders-horizontal", "PosSettings", "Index", M(C("PosSettings")), Policies.ManagePosSettings),
         }),
         new("maintenance", "الصيانة", "wrench", new NavItemDef[]
         {
@@ -212,6 +262,10 @@ public class SidebarNavigationService : ISidebarNavigationService
         SidebarBadge.MyWork => data?.MyWork,
         SidebarBadge.GradingQueue => data?.AssessmentGradingQueue,
         SidebarBadge.MaintenanceApprovals => data?.PendingMaintenanceApprovals,
+        SidebarBadge.NewStockRequests => data?.NewStockRequests,
+        SidebarBadge.StockAwaitingReceipt => data?.StockAwaitingReceipt,
+        SidebarBadge.OpenInventoryDays => data?.OpenInventoryDays is > 0 ? data.OpenInventoryDays : null,
+        SidebarBadge.IncomingTransfers => data?.IncomingTransfers,
         _ => null
     };
 }

@@ -1,0 +1,83 @@
+@model InventoryOrdersViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = L["تقرير الطلبات والاستلام"].Value;
+    // 2026-11-28: «تقرير الطلبات والاستلام» — replaces the workbook's «receipt confirmation» tab: per item per order
+    // ordered / sent / received / variance (received − sent) + totals (IInventoryReportService).
+    var m = Model.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    var rep = Model.Report;
+    string Q(decimal? v) => v is decimal d ? InventoryText.Qty(d) : "";
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["تقرير الطلبات والاستلام"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["تقرير الطلبات والاستلام"] · @rep.BranchName</h1>
+            <p class="inv-subtitle">@InventoryText.Month(Model.Month) · @L["{0} طلب", rep.Orders.Count]</p>
+        </div>
+        <a class="inv-btn" asp-action="OrdersExport" asp-route-branchId="@Model.BranchId" asp-route-month="@m"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i> @L["تصدير Excel"]</a>
+    </div>
+
+    <form method="get" class="inv-card flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["الفرع"]</span>
+            <select name="branchId" class="inv-select">@foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Label</option> }</select>
+        </label>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["الشهر"]</span><input type="month" name="month" value="@m" class="inv-input" /></label>
+        <button class="inv-btn inv-btn-primary">@L["عرض"]</button>
+    </form>
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll bi-scroll">
+            <table class="inv-table inv-report-table bi-table">
+                <thead>
+                    <tr>
+                        <th class="bi-sticky" rowspan="2">@L["الصنف"]</th>
+                        <th rowspan="2">@L["الوحدة"]</th>
+                        @foreach (var o in rep.Orders)
+                        {
+                            <th class="text-center" colspan="4"><a class="inv-link" asp-controller="StockRequests" asp-action="Details" asp-route-id="@o.RequestId"><span class="inv-ltr">@o.Number</span></a> · @InventoryText.Date(o.Day)</th>
+                        }
+                        <th class="text-center" colspan="4">@L["الإجمالي"]</th>
+                    </tr>
+                    <tr>
+                        @for (var i = 0; i <= rep.Orders.Count; i++)
+                        {
+                            <th class="num">@L["الطلب"]</th><th class="num">@L["المشحون"]</th><th class="num">@L["المستلم"]</th><th class="num">@L["الفرق"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (rep.Rows.Count == 0) { <tr><td colspan="@(2 + 4 * (rep.Orders.Count + 1))" class="inv-empty">@L["مفيش طلبات في الشهر ده."]</td></tr> }
+                    @{ string? curSection = null; }
+                    @foreach (var r in rep.Rows)
+                    {
+                        if (r.SectionName != curSection)
+                        {
+                            curSection = r.SectionName;
+                            <tr class="inv-section-row"><td colspan="@(2 + 4 * (rep.Orders.Count + 1))">@curSection</td></tr>
+                        }
+                        <tr class="@(r.TotalVariance != 0 ? "is-low" : "")">
+                            <td class="bi-sticky"><div class="strong">@r.Name</div>@if (r.ErpCode is not null) { <div class="text-xs inv-faint"><span class="inv-ltr">@r.ErpCode</span></div> }</td>
+                            <td class="inv-muted"><span class="inv-ltr">@r.UomText</span></td>
+                            @foreach (var o in rep.Orders)
+                            {
+                                r.Cells.TryGetValue(o.RequestId, out var c);
+                                <td class="num">@(c is null ? "" : Q(c.Ordered))</td>
+                                <td class="num">@Q(c?.Sent)</td>
+                                <td class="num">@Q(c?.Received)</td>
+                                <td class="num @(c?.Variance is decimal v && v != 0 ? "inv-danger-text strong" : "")"><span dir="ltr">@(c?.Variance is decimal vv ? InventoryText.SignedQty(vv) : "")</span></td>
+                            }
+                            <td class="num strong">@InventoryText.Qty(r.TotalOrdered)</td>
+                            <td class="num strong">@InventoryText.Qty(r.TotalSent)</td>
+                            <td class="num strong">@InventoryText.Qty(r.TotalReceived)</td>
+                            <td class="num strong @(r.TotalVariance != 0 ? "inv-danger-text" : "")"><span dir="ltr">@InventoryText.SignedQty(r.TotalVariance)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="inv-field-hint">@L["الفرق = المستلم − المشحون (زي شيت «receipt confirmation»). الطلبات المسودة والملغية والمرفوضة مش داخلة."]</p>
+</div>

@@ -323,6 +323,8 @@ else
             }
             @* 2026-10-13: «معايرة القهوة اليوم» — renders nothing without ViewCalibrations. *@
             @await Component.InvokeAsync("CoffeeCalibrationToday", new { branchId = Model.BranchId })
+            @* 2026-11-28: «جرد اليوم» — renders nothing without ViewBranchInventory / EnterBranchInventory on the branch. *@
+            @await Component.InvokeAsync("BranchInventoryToday", new { branchId = Model.BranchId })
             <section class="bh-card bh-cats" aria-labelledby="bh-cats-title">
                 <div class="bh-card-head">
                     <h2 id="bh-cats-title" class="bh-card-title">

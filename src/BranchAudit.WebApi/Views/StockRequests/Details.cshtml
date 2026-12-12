@@ -1,0 +1,114 @@
+@model StockRequestDetailsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = Model.Number;
+    // 2026-11-22: one branch order, read-only for everyone who may view it; the buttons follow StockRequestAccess.
+    var received = Model.Status is StockRequestStatus.Received or StockRequestStatus.ReceivedWithDifferences;
+    var shippedOrLater = Model.Status is StockRequestStatus.Shipped || received;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["طلبات البضاعة"] ‹ <span class="inv-ltr">@Model.Number</span></span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title"><span class="inv-ltr">@Model.Number</span> · @Model.BranchName</h1>
+            <p class="inv-subtitle">
+                @InventoryText.Kind(Model.Kind)
+                @if (Model.Priority == StockRequestPriority.Urgent) { <text> · </text><span class="inv-danger-text font-bold">@L["عاجل"]</span> }
+                · @L["مطلوب قبل"]: @InventoryText.RelativeDay(Model.NeededBy)
+                @if (Model.AfterExtraCutoff) { <text> · </text><span class="inv-warning-text">@L["أُرسل بعد موعد الطلب الإضافي"]</span> }
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="inv-pill @InventoryText.StatusTone(Model.Status)">@InventoryText.Status(Model.Status)</span>
+            @if (Model.Access.CanReceive) { <a asp-action="Receive" asp-route-id="@Model.Id" class="inv-btn inv-btn-primary inv-btn-sm">@L["تأكيد الاستلام"]</a> }
+            @if (Model.Access.CanEdit) { <a asp-action="Edit" asp-route-id="@Model.Id" class="inv-btn inv-btn-sm">@L["تعديل المسودة"]</a> }
+            @if (Model.Access.IsWarehouse && Model.Status != StockRequestStatus.Draft)
+            {
+                <a asp-controller="StockInbox" asp-action="Index" asp-route-tab="@BranchAudit.WebApi.Controllers.StockInboxController.TabOf(Model.Status)" asp-route-id="@Model.Id" class="inv-btn inv-btn-sm">@L["فتح في طلبات الفروع"]</a>
+            }
+            @if (Model.Access.CanCancel)
+            {
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="inv-btn inv-btn-danger inv-btn-sm">@L["إلغاء الطلب"]</button>
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <div class="inv-card">@await Html.PartialAsync("_StockTimeline", Model.Timeline)</div>
+
+    @if (Model.RejectReason is not null)
+    {
+        <div class="inv-errors"><strong>@L["سبب الرفض"]:</strong> @Model.RejectReason</div>
+    }
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll">
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>@L["الصنف"]</th>
+                        <th>@L["المطلوب"]</th>
+                        <th>@L["المعتمد"]</th>
+                        <th>@L["المشحون"]</th>
+                        <th>@L["المستلم"]</th>
+                        <th>@L["ملاحظة / تالف"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Model.Lines)
+                    {
+                        var diff = received && BranchAudit.Application.Inventory.StockRequestRules.HasDifference(l.Sent ?? 0, l.Received ?? 0, l.IsDamaged);
+                        <tr>
+                            <td><div class="strong">@l.Name</div><div class="text-xs inv-faint"><span class="inv-ltr">@l.UomText</span></div></td>
+                            <td class="num">@InventoryText.Qty(l.Requested)</td>
+                            <td class="num">@(l.Approved is decimal a ? InventoryText.Qty(a) : "—")</td>
+                            <td class="num">@(shippedOrLater && l.Sent is decimal s ? InventoryText.Qty(s) : "—")</td>
+                            <td class="num @(diff ? "inv-danger-text font-bold" : "")">@(l.Received is decimal r ? InventoryText.Qty(r) : "—")</td>
+                            <td>
+                                @if (l.IsDamaged) { <span class="inv-pill inv-tone-danger">@L["تالف"]</span> }
+                                @(l.Note ?? (l.IsDamaged ? "" : "—"))
+                                @if (l.Pending > 0 && Model.Status is not (StockRequestStatus.Draft or StockRequestStatus.Submitted or StockRequestStatus.Rejected or StockRequestStatus.Cancelled))
+                                {
+                                    <div class="text-xs inv-warning-text">@L["معلّق: {0}", InventoryText.Qty(l.Pending)]</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.Notes is not null || Model.ReceiptNote is not null || Model.Attachments.Count > 0)
+    {
+        <div class="grid gap-4 md:grid-cols-2">
+            @if (Model.Notes is not null)
+            {
+                <div class="inv-card"><h2 class="inv-card-title mb-2">@L["ملاحظة الفرع"]</h2><p class="inv-quote">@Model.Notes</p></div>
+            }
+            @if (Model.ReceiptNote is not null)
+            {
+                <div class="inv-card"><h2 class="inv-card-title mb-2">@L["ملاحظة الاستلام"]</h2><p class="inv-quote">@Model.ReceiptNote</p></div>
+            }
+            @if (Model.Attachments.Count > 0)
+            {
+                <div class="inv-card"><h2 class="inv-card-title mb-2">@L["المرفقات"]</h2><div class="inv-files">@await Html.PartialAsync("_StockFiles", Model.Attachments)</div></div>
+            }
+        </div>
+    }
+
+    <a asp-action="Index" class="inv-link">@L["كل الطلبات"]</a>
+</div>

@@ -1,0 +1,128 @@
+@model PosOrdersViewModel
+@using System.Globalization
+@using BranchAudit.WebApi.Services.Pos
+@{
+    ViewData["Title"] = Model.CashierMode ? L["طلبات الشيفت"].Value : L["طلبات نقطة البيع"].Value;
+    // 2026-12-01: «طلبات الشيفت» / «طلبات نقطة البيع» (no mockup — the list-page style of Raqib, inventory.css). The cashier
+    // (UsePos only) sees HIS current shift's orders; ViewPosOrders sees every shift / day of its branches with filters
+    // (PosQueries.ListAsync decides — the server, never the page). Void / refund live on Details.
+    var inv = CultureInfo.InvariantCulture;
+    var cur = MoneyText.Currency(Model.Money);
+    var here = Context.Request.Path + Context.Request.QueryString;
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["نقطة البيع"] ‹ @ViewData["Title"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@ViewData["Title"]</h1>
+            <p class="inv-subtitle">
+                @if (Model.CashierMode) { @L["طلبات شيفتك المفتوح بس — إعادة طباعة الإيصال واستكمال المعلّق."] }
+                else { @L["كل شيفتات اليوم في فروعك — الإلغاء والمرتجع من صفحة الطلب."] }
+            </p>
+        </div>
+        @if (Model.BranchId is int bid)
+        {
+            <a class="inv-btn inv-btn-primary" asp-controller="Pos" asp-action="Index" asp-route-branchId="@bid"><i data-lucide="monitor-smartphone" class="w-4 h-4"></i> @L["نقطة البيع"]</a>
+        }
+    </div>
+
+    <form method="get" class="inv-card flex flex-wrap items-end gap-3">
+        @if (Model.Branches.Count > 1)
+        {
+            <label class="flex flex-col gap-1">
+                <span class="inv-label">@L["الفرع"]</span>
+                <select class="inv-select" name="branchId" onchange="this.form.submit()">
+                    @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Label</option> }
+                </select>
+            </label>
+        }
+        else if (Model.BranchId is int only)
+        {
+            <input type="hidden" name="branchId" value="@only" />
+        }
+        @if (!Model.CashierMode)
+        {
+            <label class="flex flex-col gap-1">
+                <span class="inv-label">@L["اليوم التجاري"]</span>
+                <input class="inv-input" type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd", inv)" onchange="this.form.submit()" />
+            </label>
+            <label class="flex flex-col gap-1">
+                <span class="inv-label">@L["الشيفت"]</span>
+                <select class="inv-select" name="shiftId" onchange="this.form.submit()">
+                    <option value="">@L["كل الشيفتات"]</option>
+                    @foreach (var s in Model.Shifts) { <option value="@s.Id" selected="@(s.Id == Model.ShiftId)">@s.Label</option> }
+                </select>
+            </label>
+        }
+        <label class="flex flex-col gap-1">
+            <span class="inv-label">@L["الحالة"]</span>
+            <select class="inv-select" name="status" onchange="this.form.submit()">
+                <option value="">@L["الكل"]</option>
+                <option value="paid" selected="@(Model.Status == "paid")">@L["مدفوع"]</option>
+                <option value="held" selected="@(Model.Status == "held")">@L["معلّق"]</option>
+                <option value="refund" selected="@(Model.Status == "refund")">@L["مرتجع"]</option>
+                <option value="voided" selected="@(Model.Status == "voided")">@L["ملغي / اتشال"]</option>
+            </select>
+        </label>
+        <label class="flex flex-col gap-1">
+            <span class="inv-label">@L["رقم الطلب"]</span>
+            <input class="inv-input" type="search" name="q" value="@Model.Q" inputmode="numeric" dir="ltr" />
+        </label>
+        <button type="submit" class="inv-btn">@L["بحث"]</button>
+    </form>
+
+    <div class="inv-kpis">
+        <div class="inv-kpi"><div class="label">@L["طلبات مدفوعة"]</div><div class="value">@Model.PaidCount</div></div>
+        <div class="inv-kpi"><div class="label">@L["صافي المدفوع ({0})", cur]</div><div class="value" dir="ltr">@PosText.Signed(Model.PaidTotal)</div></div>
+    </div>
+
+    @if (Model.CashierMode && Model.ShiftId is null)
+    {
+        <div class="inv-note" role="status"><i data-lucide="info" class="w-4 h-4"></i><p>@L["مفيش شيفت مفتوح باسمك دلوقتي."]</p></div>
+    }
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll">
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th>@L["رقم الطلب"]</th>
+                        <th>@L["الوقت"]</th>
+                        @if (!Model.CashierMode) { <th>@L["الشيفت / الكاشير"]</th> }
+                        <th>@L["نوع الطلب"]</th>
+                        <th class="num">@L["الإجمالي"]</th>
+                        <th>@L["الحالة"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Orders.Count == 0) { <tr><td colspan="7" class="inv-empty">@L["مفيش طلبات هنا."]</td></tr> }
+                    @foreach (var o in Model.Orders)
+                    {
+                        <tr>
+                            <td class="strong"><span class="inv-ltr">#@o.Number</span></td>
+                            <td><span class="inv-ltr">@o.Time</span></td>
+                            @if (!Model.CashierMode) { <td>@o.ShiftName · @o.CashierName</td> }
+                            <td>@o.Channel</td>
+                            <td class="num"><span dir="ltr">@PosText.Signed(o.Total)</span></td>
+                            <td><span class="inv-pill @PosText.StatusInvTone(o.Status, o.IsRefund)">@PosText.Status(o.Status, o.IsRefund)</span></td>
+                            <td class="whitespace-nowrap">
+                                <a class="inv-link" asp-action="Details" asp-route-id="@o.Id" asp-route-returnUrl="@here">@L["عرض"]</a>
+                                @if (o.Status is BranchAudit.Domain.Pos.PosOrderStatus.Paid or BranchAudit.Domain.Pos.PosOrderStatus.Voided)
+                                {
+                                    <text> · </text><a class="inv-link" asp-controller="Pos" asp-action="Receipt" asp-route-id="@o.Id" asp-route-copy="true" asp-route-print="true" target="_blank" rel="noopener">@L["طباعة"]</a>
+                                }
+                                @if (Model.CashierMode && o.Status == BranchAudit.Domain.Pos.PosOrderStatus.Open)
+                                {
+                                    <text> · </text><a class="inv-link" asp-controller="Pos" asp-action="Index" asp-route-branchId="@o.BranchId">@L["استكمال من نقطة البيع"]</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,23 @@
+@model SalesDailyViewModel
+@{
+    ViewData["Title"] = L["المبيعات اليومية"].Value;
+    // 2026-10-21: «المبيعات اليومية» (docs/design/sales/sales-daily.png) — ViewSales. The body is swapped by sales-filters.js.
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/sales.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="sl-crumb">@L["المبيعات"] ‹ @L["المبيعات اليومية"]</span>
+}
+
+<div id="sl-page" data-index-url="@Url.Action("Index")" data-results-url="@Url.Action("Results")">
+    <div id="sl-session" class="sl-errors hidden mb-4" role="alert">@L["انتهت جلستك — سجّل الدخول تاني (في تبويب جديد عشان متضيعش اللي كتبته) وبعدين جرّب."]</div>
+    <div id="sl-error" class="sl-errors hidden mb-4" role="alert">
+        @L["تعذّر تحميل الأرقام."] <button type="button" class="sl-link" data-sl-retry>@L["إعادة المحاولة"]</button>
+    </div>
+    <partial name="_Body" model="Model" />
+</div>
+
+@section Scripts {
+    <script src="~/js/sales-filters.js" asp-append-version="true"></script>
+}

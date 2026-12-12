@@ -1,0 +1,129 @@
+@model ImportViewModel
+@{
+    ViewData["Title"] = L["استيراد الأصناف"].Value;
+    var r = Model.Report;
+    var preview = ViewData["Preview"] as bool? == true;
+    // 2026-11-22: upload «… branch daily inventory sheet ….xlsx» — only sheet «01» is read (InventoryImportService).
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["الأصناف"] ‹ @L["استيراد"]</span>
+}
+
+<div class="inv-page max-w-5xl">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["استيراد الأصناف من شيت الجرد"]</h1>
+            <p class="inv-subtitle">@L["بيتقري شيت «01» بس — الأقسام والأصناف والوحدات. باقي الشيتات (الاستلام، الطلب الإضافي، الملخص، الأيام) مش بتتقري."]</p>
+        </div>
+        <a asp-action="Index" class="inv-btn">@L["الأصناف"]</a>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <form asp-action="Import" method="post" enctype="multipart/form-data" class="inv-card flex flex-col gap-3">
+        @Html.AntiForgeryToken()
+        <div>
+            <label class="inv-label" for="imp-file">@L["ملف Excel (.xlsx)"]</label>
+            <input id="imp-file" type="file" name="file" accept=".xlsx" required class="text-sm" />
+        </div>
+        <label class="inv-check"><input type="checkbox" name="preview" value="true" /> @L["معاينة بس (من غير حفظ)"]</label>
+        <ul class="inv-field-hint list-disc ps-5">
+            <li>@L["الصنف بيتطابق بكود ERP، ولو مفيش كود بالاسم — فتكرار الاستيراد مش بيكرر أصناف."]</li>
+            <li>@L["الاستيراد مش بيغيّر الحد الأدنى ولا الاسم الإنجليزي ولا حالة الصنف، ولا الاسم لو اتعدّل من الشاشة."]</li>
+            <li>@L["الوحدات اللي مش واضحة بتتساب زي ما هي وبتظهر في التقرير — مفيش تخمين."]</li>
+            <li>@L["أعمدة اختيارية في الصف الأول: «Recipe Unit» و«Recipe Units per UOM» و«Cost» — بتملأ جسر الوحدات والتكلفة (لمن يعدّل التكلفة بس)، والخانة الفاضية مش بتمسح قيمة موجودة."]</li>
+        </ul>
+        <div><button class="inv-btn inv-btn-primary"><i data-lucide="upload" class="w-4 h-4"></i> @L["استيراد"]</button></div>
+    </form>
+
+    @if (r is not null)
+    {
+        <section class="inv-card flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="inv-card-title">@L["تقرير الاستيراد"] — <span class="inv-ltr">@r.FileName</span></h2>
+                @if (preview) { <span class="inv-pill inv-tone-warning">@L["معاينة — ماتحفظش حاجة"]</span> }
+                else { <span class="inv-pill inv-tone-success">@L["اتحفظ"]</span> }
+            </div>
+            <div class="inv-stats">
+                <div class="inv-stat"><div class="value">@r.NamedRows</div><div class="label">@L["أصناف بأسماء في الشيت"]</div></div>
+                <div class="inv-stat"><div class="value">@r.Created</div><div class="label">@L["اتضافت"]</div></div>
+                <div class="inv-stat"><div class="value">@r.Updated</div><div class="label">@L["اتحدّثت"]</div></div>
+                <div class="inv-stat"><div class="value">@r.Unchanged</div><div class="label">@L["زي ما هي"]</div></div>
+                <div class="inv-stat"><div class="value">@r.Skipped</div><div class="label">@L["اتسابت"]</div></div>
+                <div class="inv-stat"><div class="value">@r.WithoutErp.Count</div><div class="label">@L["من غير كود ERP"]</div></div>
+                <div class="inv-stat"><div class="value">@r.BlankPlaceholders</div><div class="label">@L["سطور فاضية (اتسابت)"]</div></div>
+                <div class="inv-stat"><div class="value">@r.SectionsCreated</div><div class="label">@L["أقسام جديدة"]</div></div>
+            </div>
+
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead><tr><th>@L["القسم في الشيت"]</th><th>@L["اتضافت"]</th><th>@L["اتحدّثت"]</th><th>@L["زي ما هي"]</th><th>@L["اتسابت"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var s in r.PerSection)
+                        {
+                            <tr><td class="strong"><span class="inv-ltr">@s.Section</span></td><td class="num">@s.Created</td><td class="num">@s.Updated</td><td class="num">@s.Unchanged</td><td class="num">@s.Skipped</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (r.CostColumnsIgnored)
+            {
+                <div class="inv-note is-warning"><i data-lucide="triangle-alert" class="w-4 h-4"></i><span>@L["الملف فيه أعمدة التكلفة / الوحدة، بس حسابك مش بيعدّل التكلفة — اتسابت."]</span></div>
+            }
+            else if (r.HasCostColumns)
+            {
+                <div class="inv-stats">
+                    <div class="inv-stat"><div class="value">@r.BridgesSet</div><div class="label">@L["جسر وحدات اتحدّث"]</div></div>
+                    <div class="inv-stat"><div class="value">@r.CostsSet</div><div class="label">@L["تكلفة اتحدّثت"]</div></div>
+                    <div class="inv-stat"><div class="value">@r.CostNotes.Count</div><div class="label">@L["ملاحظات التكلفة"]</div></div>
+                </div>
+                @if (r.CostNotes.Count > 0)
+                {
+                    <details open>
+                        <summary class="inv-card-title cursor-pointer">@L["ملاحظات التكلفة ({0})", r.CostNotes.Count]</summary>
+                        <ul class="mt-2 text-sm flex flex-col gap-1">
+                            @foreach (var s in r.CostNotes) { <li>@L["سطر {0}", s.Row]: <span class="inv-ltr">@s.Name</span> — @s.Note</li> }
+                        </ul>
+                    </details>
+                }
+            }
+
+            @if (r.SkippedRows.Count > 0)
+            {
+                <details open>
+                    <summary class="inv-card-title cursor-pointer">@L["سطور اتسابت ({0})", r.SkippedRows.Count]</summary>
+                    <ul class="mt-2 text-sm flex flex-col gap-1">
+                        @foreach (var s in r.SkippedRows) { <li>@L["سطر {0}", s.Row]: <span class="inv-ltr">@s.Name</span> — @s.Note</li> }
+                    </ul>
+                </details>
+            }
+
+            <details>
+                <summary class="inv-card-title cursor-pointer">@L["وحدات مش مقروءة بالكامل ({0})", r.UnparsedUoms.Count]</summary>
+                <table class="inv-table mt-2">
+                    <thead><tr><th>@L["الوحدة في الشيت"]</th><th>@L["الناقص"]</th><th>@L["عدد الأصناف"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var u in r.UnparsedUoms)
+                        {
+                            <tr><td><span class="inv-ltr">@u.UomText</span></td><td class="inv-muted"><span class="inv-ltr">@u.Issue</span></td><td class="num">@u.Items</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </details>
+
+            <details>
+                <summary class="inv-card-title cursor-pointer">@L["أصناف من غير كود ERP ({0})", r.WithoutErp.Count]</summary>
+                <ul class="mt-2 text-sm flex flex-col gap-1">
+                    @foreach (var w in r.WithoutErp) { <li>@L["سطر {0}", w.Row]: <span class="inv-ltr">@w.Name</span></li> }
+                </ul>
+            </details>
+        </section>
+    }
+</div>

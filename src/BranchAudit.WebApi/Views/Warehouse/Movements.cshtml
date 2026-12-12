@@ -1,0 +1,84 @@
+@model MovementsViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["حركة المخزن"].Value;
+    // 2026-11-22: the main-warehouse ledger (StockMovements), newest first, the last @Model.Limit rows.
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["رصيد المخزن"] ‹ @L["حركة المخزن"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["حركة المخزن"]</h1>
+            <p class="inv-subtitle">@Model.WarehouseName@if (Model.ItemName is not null) { <text> · @Model.ItemName</text> } · @L["آخر {0} حركة", Model.Limit]</p>
+        </div>
+        <a asp-action="Index" class="inv-btn">@L["رصيد المخزن"]</a>
+    </div>
+
+    <form method="get" asp-action="Movements" class="flex flex-wrap items-end gap-3">
+        <select name="itemId" class="inv-select !w-auto max-w-full" aria-label="@L["الصنف"]">
+            <option value="">@L["كل الأصناف"]</option>
+            @foreach (var g in Model.Picker)
+            {
+                <optgroup label="@g.Name">
+                    @foreach (var i in g.Items) { <option value="@i.ItemId" selected="@(Model.ItemId == i.ItemId)">@i.Name</option> }
+                </optgroup>
+            }
+        </select>
+        <select name="type" class="inv-select !w-auto" aria-label="@L["النوع"]">
+            <option value="">@L["كل الحركات"]</option>
+            @foreach (var t in Enum.GetValues<StockMovementType>()) { <option value="@t" selected="@(Model.Type == t)">@InventoryText.Movement(t)</option> }
+        </select>
+        <button class="inv-btn">@L["عرض"]</button>
+    </form>
+
+    <div class="inv-card is-flush">
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="inv-empty">@L["مفيش حركات لسه."]</p>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["الوقت"]</th>
+                            <th>@L["الصنف"]</th>
+                            <th>@L["الحركة"]</th>
+                            <th>@L["الكمية"]</th>
+                            <th>@L["الرصيد بعدها"]</th>
+                            <th>@L["المرجع"]</th>
+                            <th>@L["ملاحظة"]</th>
+                            <th>@L["بواسطة"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model.Rows)
+                        {
+                            <tr>
+                                <td class="inv-muted whitespace-nowrap">@InventoryText.When(m.CreatedAt)</td>
+                                <td class="strong">@m.ItemName <span class="text-xs inv-faint inv-ltr">@m.UomText</span></td>
+                                <td>@InventoryText.Movement(m.Type)</td>
+                                <td class="num font-bold @(m.Quantity < 0 ? "inv-danger-text" : "inv-success-text")"><span class="inv-ltr">@(m.Quantity > 0 ? "+" : "")@InventoryText.Qty(m.Quantity)</span></td>
+                                <td class="num">@InventoryText.Qty(m.BalanceAfter)</td>
+                                <td>
+                                    @if (m.StockRequestId is int rid) { <a asp-controller="StockRequests" asp-action="Details" asp-route-id="@rid" class="inv-link inv-ltr">@m.RequestNumber</a> }
+                                    else if (m.Reference is not null) { <span class="inv-ltr">@m.Reference</span> }
+                                    else { <text>—</text> }
+                                </td>
+                                <td class="inv-muted">@(m.Note ?? "—")</td>
+                                <td class="inv-muted">@m.UserName</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

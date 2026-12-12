@@ -1,0 +1,45 @@
+@model PosSettingsViewModel
+@{
+    ViewData["Title"] = L["إعدادات نقطة البيع"].Value;
+    // 2026-12-01: «إعدادات نقطة البيع» (ManagePosSettings): receipt texts + the per-branch switch «يستخدم نقطة البيع»
+    // (default OFF; a branch that is OFF keeps the manual «تسجيل الشيفت» flow, unchanged).
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["نقطة البيع"] ‹ @L["إعدادات نقطة البيع"]</span> }
+
+<form method="post" asp-action="Save" class="inv-page">
+    @Html.AntiForgeryToken()
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["إعدادات نقطة البيع"]</h1>
+            <p class="inv-subtitle">@L["اسم الشركة واللوجو بيتاخدوا من إعدادات الشركة. العملة والضريبة من «إعدادات الصيانة»."]</p>
+        </div>
+        <button type="submit" class="inv-btn inv-btn-primary"><i data-lucide="save" class="w-4 h-4"></i> @L["حفظ"]</button>
+    </div>
+    @if (Model.ErrorMessages.Count > 0) { <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul> }
+
+    <div class="inv-card flex flex-col gap-3">
+        <h2 class="inv-card-title">@L["الإيصال"]</h2>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["سطر أعلى الإيصال (اختياري)"]</span><input class="inv-input" name="ReceiptHeader" maxlength="300" value="@Model.ReceiptHeader" /></label>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["سطر آخر الإيصال (افتراضي: شكرًا لزيارتكم)"]</span><input class="inv-input" name="ReceiptFooter" maxlength="300" value="@Model.ReceiptFooter" /></label>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["الرقم الضريبي (اختياري)"]</span><input class="inv-input" name="TaxNumber" maxlength="30" dir="ltr" value="@Model.TaxNumber" /></label>
+    </div>
+
+    <div class="inv-card is-flush">
+        <div class="p-4"><h2 class="inv-card-title">@L["الفروع اللي بتستخدم نقطة البيع"]</h2>
+            <p class="inv-field-hint">@L["الفرع المفعّل: الكاشير بيفتح ويقفل الشيفت من نقطة البيع وأرقام «المبيعات» بتتحسب من الطلبات. الفرع غير المفعّل بيكمّل بالتسجيل اليدوي زي ما هو."]</p></div>
+        <table class="inv-table">
+            <thead><tr><th>@L["الفرع"]</th><th>@L["يستخدم نقطة البيع"]</th></tr></thead>
+            <tbody>
+                @if (Model.Branches.Count == 0) { <tr><td colspan="2" class="inv-empty">@L["مفيش فروع."]</td></tr> }
+                @foreach (var b in Model.Branches)
+                {
+                    <tr>
+                        <td class="strong">@b.Name</td>
+                        <td><label class="inv-check"><input type="checkbox" name="PosBranchIds" value="@b.BranchId" checked="@b.UsesPos" /> @L["مفعّل"]</label></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</form>

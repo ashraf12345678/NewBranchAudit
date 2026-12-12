@@ -1,0 +1,73 @@
+@model ProductCategoriesViewModel
+@{
+    ViewData["Title"] = L["تصنيفات المنيو"].Value;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المنيو والوصفات"] ‹ @L["تصنيفات المنيو"]</span>
+}
+
+<div class="inv-page max-w-4xl">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["تصنيفات المنيو"]</h1>
+            <p class="inv-subtitle">@L["إيقاف تصنيف بيخفي منتجاته من منيو كل الفروع (مفيش حذف)."]</p>
+        </div>
+        <a class="inv-btn" asp-controller="Products" asp-action="Index">@L["المنتجات والوصفات"]</a>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <form asp-action="Save" method="post" class="inv-card grid gap-3 md:grid-cols-[1fr_1fr_8rem_auto] items-end">
+        @Html.AntiForgeryToken()
+        <div><label class="inv-label" for="c-name">@L["تصنيف جديد"]</label><input id="c-name" name="name" maxlength="100" class="inv-input" required /></div>
+        <div><label class="inv-label" for="c-name-en">@L["الاسم بالإنجليزي (اختياري)"]</label><input id="c-name-en" name="nameEn" maxlength="100" class="inv-input" dir="ltr" /></div>
+        <div><label class="inv-label" for="c-order">@L["الترتيب"]</label><input id="c-order" name="sortOrder" type="number" class="inv-input" /></div>
+        <button type="submit" class="inv-btn inv-btn-primary"><i data-lucide="plus" class="w-4 h-4"></i>@L["إضافة"]</button>
+    </form>
+
+    <section class="inv-card is-flush">
+        @if (Model.Categories.Count == 0)
+        {
+            <div class="inv-empty">@L["مفيش تصنيفات لسه."]</div>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead><tr><th>@L["الاسم"]</th><th>@L["بالإنجليزي"]</th><th>@L["الترتيب"]</th><th>@L["المنتجات"]</th><th>@L["الحالة"]</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var c in Model.Categories)
+                        {
+                            <tr class="@(c.IsActive ? "" : "is-off")">
+                                <td colspan="3">
+                                    <form asp-action="Save" method="post" class="flex flex-wrap gap-2 items-center">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <input name="name" value="@c.Name" maxlength="100" class="inv-input max-w-[14rem]" aria-label="@L["الاسم"]" />
+                                        <input name="nameEn" value="@c.NameEn" maxlength="100" class="inv-input max-w-[12rem]" dir="ltr" aria-label="@L["بالإنجليزي"]" />
+                                        <input name="sortOrder" type="number" value="@c.SortOrder" class="inv-input max-w-[6rem]" aria-label="@L["الترتيب"]" />
+                                        <button type="submit" class="inv-btn inv-btn-sm">@L["حفظ"]</button>
+                                    </form>
+                                </td>
+                                <td class="num">@c.ProductCount</td>
+                                <td>@if (c.IsActive) { <span class="inv-pill inv-tone-success">@L["نشط"]</span> } else { <span class="inv-pill inv-tone-muted">@L["متوقف"]</span> }</td>
+                                <td>
+                                    <form asp-action="Toggle" asp-route-id="@c.Id" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="inv-btn inv-btn-sm @(c.IsActive ? "inv-btn-danger" : "")">@(c.IsActive ? L["إيقاف"] : L["تفعيل"])</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

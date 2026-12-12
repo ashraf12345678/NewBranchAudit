@@ -1,0 +1,122 @@
+@model StockInboxViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["طلبات الفروع"].Value;
+    // 2026-11-22: «طلبات الفروع» (mockup 2-warehouse-inbox) — the warehouse manager's landing page. Rows are links
+    // (?id=); inventory.js swaps only the side panel (StockInbox/Panel) without a reload. Not built (out of scope):
+    // «تحويل مخزني مباشر», «طباعة قائمة التجهيز».
+    var k = Model.Kpis;
+    var tabs = new (string Key, string Label)[]
+    {
+        ("new", L["جديدة"].Value), ("preparing", L["قيد التجهيز"].Value), ("shipped", L["في الطريق"].Value),
+        ("received", L["تم الاستلام"].Value), ("rejected", L["مرفوضة / ملغاة"].Value)
+    };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["طلبات الفروع"]</span>
+}
+
+<div class="inv-page" data-inv-inbox data-panel-url="@Url.Action("Panel")">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["طلبات الفروع"]</h1>
+            <p class="inv-subtitle">@Model.WarehouseName · @L["مدير المخزن"]</p>
+        </div>
+        <a asp-controller="Warehouse" asp-action="Index" class="inv-btn"><i data-lucide="warehouse" class="w-4 h-4"></i> @L["رصيد المخزن"]</a>
+    </div>
+
+    <section class="inv-kpis" aria-label="@L["ملخص"]">
+        <div class="inv-kpi">
+            <div class="label">@L["طلبات جديدة"]</div>
+            <div class="value">@k.New</div>
+            <div class="hint">@(k.NewUrgent > 0 ? L["{0} منها عاجلة", k.NewUrgent].Value : L["مفيش طلبات عاجلة"].Value)</div>
+        </div>
+        <div class="inv-kpi">
+            <div class="label">@L["قيد التجهيز"]</div>
+            <div class="value">@k.Preparing</div>
+            <div class="hint">@(k.OldestPreparingSince is DateTime since ? L["أقدمها اعتُمد {0}", InventoryText.When(since)].Value : "—")</div>
+        </div>
+        <div class="inv-kpi">
+            <div class="label">@L["شُحنت اليوم"]</div>
+            <div class="value">@k.ShippedToday</div>
+            <div class="hint">@L["عبر {0} فروع", k.ShippedTodayBranches]</div>
+        </div>
+        <a class="inv-kpi @(k.BelowMin > 0 ? "is-alert" : "") no-underline" asp-controller="Warehouse" asp-action="Index" asp-route-low="true">
+            <div class="label">@L["أصناف تحت الحد في المخزن"]</div>
+            <div class="value">@k.BelowMin</div>
+            <div class="hint">@(k.BelowMin > 0 ? L["تحتاج شراء من الموردين"].Value : L["كل الأصناف فوق الحد"].Value)</div>
+        </a>
+    </section>
+
+    <nav class="inv-chips" aria-label="@L["الحالة"]">
+        @foreach (var (key, label) in tabs)
+        {
+            <a class="inv-chip @(Model.Tab == key ? "is-on" : "")" asp-action="Index" asp-route-tab="@key">
+                @label @if (Model.TabCounts.TryGetValue(key, out var c) && c > 0) { <span class="count">@c</span> }
+            </a>
+        }
+    </nav>
+
+    <div class="inv-split is-wide-side">
+        <div class="inv-card is-flush">
+            @if (Model.Rows.Count == 0)
+            {
+                <p class="inv-empty">@L["مفيش طلبات في القائمة دي."]</p>
+            }
+            else
+            {
+                <div class="inv-scroll">
+                    <table class="inv-table">
+                        <thead>
+                            <tr>
+                                <th>@L["رقم الطلب"]</th>
+                                <th>@L["الفرع"]</th>
+                                <th>@L["الأصناف"]</th>
+                                <th>@L["مطلوب قبل"]</th>
+                                <th>@L["الأولوية"]</th>
+                                <th>@L["الحالة"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in Model.Rows)
+                            {
+                                <tr class="is-link @(r.Id == Model.SelectedId ? "is-selected" : "")" data-inv-row="@r.Id">
+                                    <td class="strong">
+                                        <a asp-action="Index" asp-route-tab="@Model.Tab" asp-route-id="@r.Id" class="inv-ltr" data-inv-row-link>@r.Number</a>
+                                        @if (r.Kind != StockRequestKind.Regular) { <div class="text-xs inv-muted font-normal">@InventoryText.Kind(r.Kind)@if (r.AfterExtraCutoff) { <text> · </text><span class="inv-warning-text">@L["بعد الموعد"]</span> }</div> }
+                                    </td>
+                                    <td>@r.BranchName</td>
+                                    <td class="num">@r.Lines</td>
+                                    <td>@InventoryText.RelativeDay(r.NeededBy)</td>
+                                    <td>
+                                        @if (r.Priority == StockRequestPriority.Urgent) { <span class="inv-pill inv-tone-danger">@L["عاجل"]</span> }
+                                        else { <span class="inv-muted">@L["عادي"]</span> }
+                                    </td>
+                                    <td><span class="inv-pill @InventoryText.StatusTone(r.Status)">@InventoryText.Status(r.Status)</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <aside class="inv-side-sticky" id="inv-panel" aria-live="polite">
+            @if (Model.Panel is not null)
+            {
+                @await Html.PartialAsync("_Panel", Model.Panel)
+            }
+            else
+            {
+                <div class="inv-card inv-empty">@L["اختار طلب من الجدول."]</div>
+            }
+        </aside>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/inventory.js" asp-append-version="true"></script>
+}

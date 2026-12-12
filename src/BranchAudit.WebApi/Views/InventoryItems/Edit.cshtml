@@ -1,0 +1,130 @@
+@model ItemEditViewModel
+@inject IMoneySettingsService Money
+@{
+    var isNew = Model.Input.Id is null;
+    ViewData["Title"] = isNew ? L["صنف جديد"].Value : L["تعديل صنف"].Value;
+    var i = Model.Input;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["الأصناف"] ‹ @(isNew ? L["صنف جديد"] : L["تعديل صنف"])</span>
+}
+
+<div class="inv-page max-w-3xl">
+    <div class="inv-head">
+        <h1 class="inv-title">@(isNew ? L["صنف جديد"] : L["تعديل صنف"])</h1>
+        @if (!Model.IsActive) { <span class="inv-pill inv-tone-muted">@L["متوقف"]</span> }
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <form asp-action="Save" method="post" novalidate class="inv-card grid gap-4 md:grid-cols-2">
+        @Html.AntiForgeryToken()
+        @if (i.Id is int id) { <input type="hidden" name="Id" value="@id" /> }
+        <div class="md:col-span-2">
+            <label class="inv-label" for="it-name">@L["اسم الصنف"]</label>
+            <input id="it-name" name="Name" value="@i.Name" maxlength="200" class="inv-input" required />
+        </div>
+        <div class="md:col-span-2">
+            <label class="inv-label" for="it-name-en">@L["الاسم بالإنجليزي (اختياري)"]</label>
+            <input id="it-name-en" name="NameEn" value="@i.NameEn" maxlength="200" class="inv-input" dir="ltr" />
+        </div>
+        <div>
+            <label class="inv-label" for="it-erp">@L["كود ERP (اختياري)"]</label>
+            <input id="it-erp" name="ErpCode" value="@i.ErpCode" maxlength="50" class="inv-input" dir="ltr" />
+        </div>
+        <div>
+            <label class="inv-label" for="it-section">@L["القسم"]</label>
+            <select id="it-section" name="SectionId" class="inv-select" required>
+                <option value="">@L["اختار القسم…"]</option>
+                @foreach (var s in Model.Sections) { <option value="@s.Id" selected="@(i.SectionId == s.Id)">@s.Label</option> }
+            </select>
+        </div>
+        <div>
+            <label class="inv-label" for="it-cat">@L["التصنيف"]</label>
+            <select id="it-cat" name="Category" class="inv-select">
+                @foreach (var c in InventoryText.Categories) { <option value="@c" selected="@(i.Category == c)">@InventoryText.Category(c)</option> }
+            </select>
+        </div>
+        <div>
+            <label class="inv-label" for="it-uom">@L["وحدة القياس (زي الشيت)"]</label>
+            <input id="it-uom" name="UomText" value="@i.UomText" maxlength="50" class="inv-input" dir="ltr" placeholder="1box*1000" required />
+            @if (Model.Uom is { } u)
+            {
+                <p class="inv-field-hint">
+                    @if (u.IsComplete) { <span class="inv-success-text">@L["اتقرت:"]</span> } else { <span class="inv-warning-text">@L["مش مقروءة بالكامل:"]</span> }
+                    <span class="inv-ltr">@(u.PackLabel ?? "—") · @(u.PackSize is decimal ps ? InventoryText.Qty(ps) : "—") · @(u.BaseUnit ?? "—")</span>
+                </p>
+            }
+            <p class="inv-field-hint">@L["الرصيد بيتحسب بالوحدة دي زي ما هي (علبة / جالون / كيس / قطعة)."]</p>
+        </div>
+        <div>
+            <label class="inv-label" for="it-min">@L["الحد الأدنى للمخزن"]</label>
+            <input id="it-min" name="MinWarehouseQty" type="number" min="0" step="any" value="@InventoryText.QtyInput(i.MinWarehouseQty)" class="inv-input" />
+        </div>
+        <div>
+            <label class="inv-label" for="it-bmin">@L["الحد الأدنى للفروع (افتراضي)"]</label>
+            <input id="it-bmin" name="DefaultBranchMinQty" type="number" min="0" step="any" value="@InventoryText.QtyInput(i.DefaultBranchMinQty)" class="inv-input" />
+            <p class="inv-field-hint">@L["كل فرع ممكن يغيّره من «حدود الفروع»."]</p>
+        </div>
+        <div>
+            <label class="inv-label" for="it-order">@L["الترتيب"]</label>
+            <input id="it-order" name="SortOrder" type="number" value="@i.SortOrder" class="inv-input" />
+        </div>
+        @if (Model.CanEditCosts)
+        {
+            @* 2026-11-28 (menu & recipes): the unit bridge + cost — ManageProducts ∪ ViewMenuCosts only (MenuAccess). *@
+            <fieldset class="md:col-span-2 grid gap-4 md:grid-cols-3 border-t pt-4" style="border-color: rgb(var(--rgb-border))">
+                <legend class="inv-card-title px-1">@L["الوصفات والتكلفة"]</legend>
+                <div>
+                    <label class="inv-label" for="it-runit">@L["وحدة الوصفة"]</label>
+                    <select id="it-runit" name="RecipeUnit" class="inv-select">
+                        <option value="">—</option>
+                        @foreach (var (code, ar) in BranchAudit.Application.Menu.MenuRules.RecipeUnits)
+                        {
+                            <option value="@code" selected="@(i.RecipeUnit == code)">@L[ar] (@code)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <label class="inv-label" for="it-rper">@L["كام وحدة وصفة في وحدة المخزن"]</label>
+                    <input id="it-rper" name="RecipeUnitsPerStockUnit" type="number" min="0" step="any" value="@MenuText.Qty(i.RecipeUnitsPerStockUnit)" class="inv-input" />
+                </div>
+                <div>
+                    <label class="inv-label" for="it-cost">@L["تكلفة وحدة المخزن"] (@MoneyText.Currency(await Money.GetAsync()))</label>
+                    <input id="it-cost" name="CostPerStockUnit" type="number" min="0" step="any" value="@MenuText.Qty(i.CostPerStockUnit)" class="inv-input" />
+                </div>
+                <div class="md:col-span-3 flex flex-col gap-1">
+                    <p class="inv-field-hint">@L["مثال: كيس بن 1 كجم = 1000 جم — والصنف مش هيتستخدم في وصفة غير لما الوحدة وعددها يتكتبوا."]</p>
+                    @if (Model.SuggestUnit is not null && i.RecipeUnit is null)
+                    {
+                        <p class="inv-field-hint">
+                            @L["مقترح من وحدة القياس:"] <span class="inv-ltr">@MenuText.Qty(Model.SuggestPerStockUnit) @Model.SuggestUnit</span>
+                            <button type="button" class="inv-link ms-2" data-suggest-unit="@Model.SuggestUnit" data-suggest-per="@MenuText.Qty(Model.SuggestPerStockUnit)"
+                                    onclick="document.getElementById('it-runit').value=this.dataset.suggestUnit;document.getElementById('it-rper').value=this.dataset.suggestPer;">@L["استخدم المقترح"]</button>
+                        </p>
+                    }
+                    @if (Model.CostChangedAt is DateTime cc)
+                    {
+                        <p class="inv-field-hint">@L["آخر تغيير للتكلفة:"] <span dir="ltr" class="inline-block">@AppClock.ToBusinessTime(cc).ToString("dd/MM/yyyy HH:mm")</span></p>
+                    }
+                    @if (i.Id is int itemId)
+                    {
+                        <p class="inv-field-hint">
+                            <a class="inv-link" asp-controller="MenuReports" asp-action="ItemUsage" asp-route-itemId="@itemId">@L["أين يُستخدم الصنف ({0} منتج) وسجل التكلفة", Model.UsedInProducts]</a>
+                        </p>
+                    }
+                </div>
+            </fieldset>
+        }
+        <div class="md:col-span-2 flex flex-wrap gap-2 justify-end">
+            <a asp-action="Index" class="inv-btn">@L["رجوع"]</a>
+            <button type="submit" class="inv-btn inv-btn-primary">@L["حفظ"]</button>
+        </div>
+    </form>
+</div>

@@ -1,0 +1,47 @@
+@model PosTopBarModel
+@*
+    2026-12-01: the POS top bar (pos-1-main.png). «مبيعات شيفتك» / «طلباتك» = the cashier's OWN shift only (PosController.Stats
+    refreshes them); «متصل / غير متصل» = pos.js (navigator.onLine + the keep-alive answer).
+*@
+<header class="pos-top" role="banner">
+    <a class="pos-brand" asp-controller="Home" asp-action="Start" title="@L["رقيب"]">
+        <span class="mark"><i data-lucide="clock" class="w-5 h-5"></i></span>
+        <span>@L["رقيب"]</span>
+    </a>
+    <span class="pos-chip">
+        <i data-lucide="store" class="w-4 h-4"></i>
+        @if (Model.Branches.Count > 1)
+        {
+            <select aria-label="@L["الفرع"]" onchange="location.href='@Url.Action("Index", "Pos")?branchId=' + this.value">
+                @foreach (var b in Model.Branches)
+                {
+                    <option value="@b.Id" selected="@(b.Id == Model.BranchId)">@b.Label</option>
+                }
+            </select>
+        }
+        else
+        {
+            <span>@Model.BranchName</span>
+        }
+    </span>
+    <span class="pos-chip is-hide-sm"><i data-lucide="user" class="w-4 h-4"></i> <strong>@Model.CashierName</strong> · @L["كاشير"]</span>
+    @if (Model.ShiftLabel is not null)
+    {
+        <span class="pos-chip @(Model.Warn ? "is-warn" : "is-shift") is-hide-sm is-hide-md">@Model.ShiftLabel</span>
+    }
+    <span class="spacer"></span>
+    @if (Model.ShowStats)
+    {
+        <div class="pos-stat" title="@L["مبيعات شيفتك بس"]">
+            <span class="k">@L["مبيعات شيفتك"]</span>
+            <span class="v"><span data-pos-stat-sales dir="ltr">@MoneyText.Amount(Model.Sales)</span> <small>@Model.Currency</small></span>
+        </div>
+        <div class="pos-stat is-hide-sm">
+            <span class="k">@L["طلباتك"]</span>
+            <span class="v" data-pos-stat-orders>@Model.Orders</span>
+        </div>
+    }
+    <span class="pos-chip pos-conn" data-pos-conn>
+        <i data-lucide="wifi" class="w-4 h-4"></i> <span data-pos-conn-text>@L["متصل"]</span>
+    </span>
+</header>

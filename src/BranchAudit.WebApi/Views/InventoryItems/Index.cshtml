@@ -1,0 +1,109 @@
+@model ItemsIndexViewModel
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["الأصناف"].Value;
+    // 2026-11-22: the item catalog by section. «الوحدة» = the sheet's UOM text verbatim; «التعبئة» = what UomParser read
+    // (only when unambiguous) — for later recipe conversion; stock is counted in the UOM unit.
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["الأصناف"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["الأصناف"]</h1>
+            <p class="inv-subtitle">@L["{0} صنف — معروض {1} · {2} من غير كود ERP", Model.Total, Model.Shown, Model.WithoutErp]</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a asp-action="Import" class="inv-btn"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i> @L["استيراد من Excel"]</a>
+            <a asp-action="Sections" class="inv-btn"><i data-lucide="folders" class="w-4 h-4"></i> @L["الأقسام"]</a>
+            <a asp-action="Create" asp-route-sectionId="@Model.SectionId" class="inv-btn inv-btn-primary"><i data-lucide="plus" class="w-4 h-4"></i> @L["صنف جديد"]</a>
+        </div>
+    </div>
+
+    <form method="get" asp-action="Index" class="flex flex-wrap items-end gap-3">
+        <label class="inv-search flex-1 min-w-[14rem]">
+            <i data-lucide="search"></i>
+            <input type="search" name="q" value="@Model.Q" class="inv-input" placeholder="@L["ابحث بالاسم أو كود ERP..."]" aria-label="@L["بحث"]" />
+        </label>
+        <select name="sectionId" class="inv-select !w-auto" aria-label="@L["القسم"]">
+            <option value="">@L["كل الأقسام"]</option>
+            @foreach (var s in Model.Sections) { <option value="@s.Id" selected="@(Model.SectionId == s.Id)">@s.Label</option> }
+        </select>
+        <select name="category" class="inv-select !w-auto" aria-label="@L["التصنيف"]">
+            <option value="">@L["كل التصنيفات"]</option>
+            @foreach (var c in InventoryText.Categories) { <option value="@c" selected="@(Model.Category == c)">@InventoryText.Category(c)</option> }
+        </select>
+        <select name="status" class="inv-select !w-auto" aria-label="@L["الحالة"]">
+            <option value="active" selected="@(Model.Status == "active")">@L["النشطة"]</option>
+            <option value="inactive" selected="@(Model.Status == "inactive")">@L["المتوقفة"]</option>
+            <option value="all" selected="@(Model.Status == "all")">@L["الكل"]</option>
+        </select>
+        <label class="inv-check"><input type="checkbox" name="noErp" value="true" checked="@Model.NoErp" /> @L["من غير كود ERP"]</label>
+        <button class="inv-btn">@L["عرض"]</button>
+    </form>
+
+    <div class="inv-card is-flush">
+        @if (Model.Groups.Count == 0)
+        {
+            <p class="inv-empty">
+                @if (Model.Total == 0) { @L["مفيش أصناف لسه — ابدأ باستيراد شيت الجرد."] } else { @L["مفيش أصناف مطابقة."] }
+            </p>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["الصنف"]</th>
+                            <th>@L["كود ERP"]</th>
+                            <th>@L["التصنيف"]</th>
+                            <th>@L["الوحدة"]</th>
+                            <th>@L["التعبئة"]</th>
+                            <th>@L["الحد الأدنى للمخزن"]</th>
+                            <th><span class="sr-only">@L["إجراء"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in Model.Groups)
+                        {
+                            <tr class="inv-section-row"><td colspan="7">@g.Name <span class="inv-faint font-normal">· @g.Items.Count</span></td></tr>
+                            @foreach (var i in g.Items)
+                            {
+                                <tr class="@(i.IsActive ? "" : "is-off")">
+                                    <td class="strong">@i.Name @if (!i.IsActive) { <span class="inv-pill inv-tone-muted ms-1">@L["متوقف"]</span> }</td>
+                                    <td>@if (i.ErpCode is not null) { <span class="inv-ltr">@i.ErpCode</span> } else { <span class="inv-pill inv-tone-warning">@L["بدون كود"]</span> }</td>
+                                    <td>@InventoryText.Category(i.Category)</td>
+                                    <td><span class="inv-ltr">@i.UomText</span></td>
+                                    <td class="inv-muted">
+                                        @if (i.PackSize is decimal ps)
+                                        {
+                                            <span class="inv-ltr">@(i.PackLabel ?? "?") = @InventoryText.Qty(ps) @(i.BaseUnit ?? "?")</span>
+                                        }
+                                        else if (i.BaseUnit is not null) { <span class="inv-ltr">@i.BaseUnit</span> }
+                                        else { <span class="inv-pill inv-tone-warning">@L["غير مقروءة"]</span> }
+                                    </td>
+                                    <td class="num">@(i.MinWarehouseQty > 0 ? InventoryText.Qty(i.MinWarehouseQty) : "—")</td>
+                                    <td class="whitespace-nowrap text-end">
+                                        <a asp-action="Edit" asp-route-id="@i.Id" class="inv-link">@L["تعديل"]</a>
+                                        <form asp-action="ToggleActive" asp-route-id="@i.Id" method="post" class="inline ms-3">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                            <button type="submit" class="inv-link @(i.IsActive ? "inv-danger-text" : "")">@(i.IsActive ? L["إيقاف"] : L["تفعيل"])</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

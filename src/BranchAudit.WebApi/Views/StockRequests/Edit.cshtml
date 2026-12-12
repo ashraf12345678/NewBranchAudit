@@ -1,0 +1,221 @@
+@model StockRequestEditViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@{
+    ViewData["Title"] = L["طلب بضاعة"].Value;
+    // 2026-11-22: «طلب بضاعة من المخزن الرئيسي» (mockup 1-branch-request). The basket is a plain form: Qty[itemId] per item;
+    // inventory.js only adds the steppers, the search / section filter and the live basket summary — the server re-checks all.
+    var inv = CultureInfo.InvariantCulture;
+    var input = Model.Input;
+    decimal? Q(int itemId) => input.Qty.TryGetValue(itemId, out var q) ? q : null;
+    var picked = Model.Sections.SelectMany(s => s.Items).Where(i => (Q(i.ItemId) ?? 0) > 0).ToList();
+    var belowMin = Model.Sections.SelectMany(s => s.Items).Count(i => i.IsBelowMin);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["طلب بضاعة"]</span>
+}
+
+@if (!Model.HasBranch)
+{
+    <div class="inv-page">
+        <h1 class="inv-title">@L["طلب بضاعة من المخزن الرئيسي"]</h1>
+        <div class="inv-card inv-empty">@L["مفيش فرع مربوط بحسابك — كلّم مسؤول النظام."]</div>
+    </div>
+    return;
+}
+
+<script type="application/json" id="inv-text">
+    @Json.Serialize(new
+    {
+        empty = L["السلة فاضية — زوّد كمية أي صنف."].Value,
+        items = L["{0} أصناف"].Value
+    })
+</script>
+
+<form id="inv-basket-form" asp-action="Save" method="post" enctype="multipart/form-data" novalidate class="inv-page" data-inv-basket>
+    @Html.AntiForgeryToken()
+    @if (Model.Id is int id) { <input type="hidden" name="Id" value="@id" /> }
+    <input type="hidden" name="BranchId" value="@Model.BranchId" />
+
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["طلب بضاعة من المخزن الرئيسي"]</h1>
+            <p class="inv-subtitle">@Model.BranchName · @L["أنشئ الطلب وسيصل مباشرة لمدير المخزن"]</p>
+        </div>
+        <span class="inv-pill inv-tone-muted">
+            @if (Model.Number is not null) { <span class="inv-ltr">@Model.Number</span><text> · </text> }
+            @L["مسودة غير مرسلة"]
+        </span>
+    </div>
+
+    @if (Model.Id is null && Model.Branches.Count > 1)
+    {
+        <nav class="inv-chips" aria-label="@L["الفرع"]">
+            @foreach (var b in Model.Branches)
+            {
+                <a class="inv-chip @(b.Id == Model.BranchId ? "is-on" : "")" asp-action="Create" asp-route-branchId="@b.Id">@b.Label</a>
+            }
+        </nav>
+    }
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <div class="inv-split">
+        <div class="flex flex-col gap-4 min-w-0">
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="inv-search flex-1 min-w-[14rem]">
+                    <i data-lucide="search"></i>
+                    <input type="search" class="inv-input" placeholder="@L["ابحث عن صنف..."]" data-inv-search aria-label="@L["ابحث عن صنف..."]" />
+                </label>
+                @* 2026-11-28 (phase 2): one line per item below its branch minimum, qty = enough to reach it (editable). *@
+                <button type="button" class="inv-btn" data-inv-add-below @(belowMin == 0 ? "disabled" : "")>
+                    <i data-lucide="list-plus" class="w-4 h-4"></i> @L["أضف كل الأصناف تحت الحد ({0})", belowMin]
+                </button>
+            </div>
+            <div class="inv-chips" role="tablist" aria-label="@L["الأقسام"]">
+                <button type="button" class="inv-chip is-on" data-inv-section="all">@L["الكل"] <span class="count">@Model.ItemCount</span></button>
+                @foreach (var s in Model.Sections)
+                {
+                    <button type="button" class="inv-chip" data-inv-section="@s.SectionId">@s.Name <span class="count">@s.Items.Count</span></button>
+                }
+            </div>
+
+            <div class="inv-card is-flush">
+                <div class="inv-scroll">
+                    <table class="inv-table">
+                        <thead>
+                            <tr>
+                                <th>@L["الصنف"]</th>
+                                <th>@L["الوحدة"]</th>
+                                <th class="num">@L["رصيد الفرع"]</th>
+                                <th class="num">@L["الحد الأدنى"]</th>
+                                <th>@L["الحالة"]</th>
+                                <th>@L["الكمية المطلوبة"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in Model.Sections)
+                            {
+                                <tr class="inv-section-row" data-inv-section-row="@s.SectionId"><td colspan="6">@s.Name</td></tr>
+                                @foreach (var i in s.Items)
+                                {
+                                    var q = Q(i.ItemId) ?? 0m;
+                                    <tr data-inv-item data-section="@s.SectionId" data-suggest="@InventoryText.QtyInput(i.SuggestedQty)" data-name="@i.Name" data-uom="@i.UomText" data-search="@($"{i.Name} {i.ErpCode}".ToLowerInvariant())" class="@(q > 0 ? "is-picked" : "")">
+                                        <td>
+                                            <div class="strong">@i.Name</div>
+                                            @if (i.ErpCode is not null) { <div class="text-xs inv-faint"><span class="inv-ltr">@i.ErpCode</span></div> }
+                                        </td>
+                                        <td class="inv-muted"><span class="inv-ltr">@i.UomText</span></td>
+                                        <td class="num">@InventoryText.Qty(i.BranchBalance ?? 0)</td>
+                                        <td class="num">@(i.BranchMin is decimal bm ? InventoryText.Qty(bm) : "—")</td>
+                                        <td>
+                                            @if (i.BranchMin is null) { <span class="inv-faint">—</span> }
+                                            else if (i.IsBelowMin) { <span class="inv-pill inv-tone-danger">@L["تحت الحد"]</span> }
+                                            else { <span class="inv-pill inv-tone-success">@L["كافٍ"]</span> }
+                                        </td>
+                                        <td>
+                                            <span class="inv-stepper @(q > 0 ? "is-on" : "")" data-inv-stepper>
+                                                <button type="button" data-step="-1" aria-label="@L["أقل"]">−</button>
+                                                <input type="number" name="Qty[@i.ItemId]" value="@(q > 0 ? InventoryText.QtyInput(q) : "0")" min="0" step="any" inputmode="decimal" aria-label="@L["الكمية المطلوبة"] — @i.Name" />
+                                                <button type="button" data-step="1" aria-label="@L["أكتر"]">+</button>
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                    <p class="inv-empty" data-inv-noresults hidden>@L["مفيش أصناف مطابقة للبحث."]</p>
+                </div>
+            </div>
+        </div>
+
+        <aside class="inv-card inv-basket inv-side-sticky">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="inv-card-title">@L["سلة الطلب"]</h2>
+                <span class="inv-count-badge" data-inv-basket-count>@L["{0} أصناف", picked.Count]</span>
+            </div>
+            <dl class="inv-basket-list" data-inv-basket-list>
+                @if (picked.Count == 0) { <p class="inv-muted text-sm">@L["السلة فاضية — زوّد كمية أي صنف."]</p> }
+                @foreach (var i in picked)
+                {
+                    <div><dt>@i.Name</dt><dd>@InventoryText.Qty(Q(i.ItemId)!.Value) <span class="inv-ltr">@i.UomText</span></dd></div>
+                }
+            </dl>
+            <hr class="border-[rgb(var(--rgb-border))]" />
+
+            <div>
+                <span class="inv-label">@L["نوع الطلب"]</span>
+                <div class="inv-seg" role="radiogroup">
+                    @foreach (var k in InventoryText.Kinds)
+                    {
+                        <label><input type="radio" name="Kind" value="@k" checked="@(input.Kind == k)" data-inv-kind /><span>@InventoryText.Kind(k)</span></label>
+                    }
+                </div>
+                <div class="inv-note is-warning mt-2" data-inv-extra-note @(input.Kind == StockRequestKind.Extra ? "" : "hidden")>
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <p>
+                        @L["طلب إضافي لنفس اليوم — وقت الطلب: {0}.", Model.BusinessNow.ToString("h:mm tt", BranchAudit.WebApi.Models.QmDashboardFormat.DisplayCulture)]
+                        @if (Model.AfterExtraCutoff) { <strong>@L["بعد موعد {0} — ممكن مايتجهزش النهارده.", Model.ExtraCutoff]</strong> }
+                    </p>
+                </div>
+            </div>
+
+            <div>
+                <label class="inv-label" for="inv-needed">@L["مطلوب وصوله قبل"]</label>
+                <input id="inv-needed" type="date" class="inv-input" name="NeededBy" value="@input.NeededBy?.ToString("yyyy-MM-dd", inv)"
+                       min="@AppClock.Today.ToString("yyyy-MM-dd", inv)" data-inv-needed data-today="@AppClock.Today.ToString("yyyy-MM-dd", inv)" />
+            </div>
+
+            <div>
+                <span class="inv-label">@L["الأولوية"]</span>
+                <div class="inv-seg" role="radiogroup">
+                    <label><input type="radio" name="Priority" value="@StockRequestPriority.Normal" checked="@(input.Priority == StockRequestPriority.Normal)" /><span>@L["عادي"]</span></label>
+                    <label><input type="radio" name="Priority" value="@StockRequestPriority.Urgent" checked="@(input.Priority == StockRequestPriority.Urgent)" /><span>@L["عاجل"]</span></label>
+                </div>
+            </div>
+
+            <div>
+                <label class="inv-label" for="inv-notes">@L["ملاحظات للمخزن"]</label>
+                <textarea id="inv-notes" name="Notes" class="inv-textarea" maxlength="1000" placeholder="@L["مثال: نحتاج الحليب قبل الويكند..."]">@input.Notes</textarea>
+            </div>
+
+            <div>
+                <label class="inv-label" for="inv-files">@L["مرفقات (اختياري)"]</label>
+                <input id="inv-files" type="file" name="files" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" class="text-sm" />
+                <p class="inv-field-hint">@L["صور أو PDF — لحد {0} ملفات، 10 م.ب للملف.", StockRequestService.MaxAttachments]</p>
+                @if (Model.Attachments.Count > 0)
+                {
+                    <div class="inv-files mt-2">@await Html.PartialAsync("_StockFiles", Model.Attachments)</div>
+                }
+            </div>
+
+            <div class="flex flex-col gap-2 mt-2">
+                <button type="submit" name="Intent" value="submit" class="inv-btn inv-btn-primary inv-btn-lg inv-btn-block">
+                    <i data-lucide="send" class="w-4 h-4"></i> @L["إرسال الطلب للمخزن الرئيسي"]
+                </button>
+                <button type="submit" name="Intent" value="draft" class="inv-btn inv-btn-block">
+                    <i data-lucide="save" class="w-4 h-4"></i> @L["حفظ كمسودة"]
+                </button>
+            </div>
+        </aside>
+    </div>
+</form>
+
+@if (Model.Id is int draftId)
+{
+    <form asp-action="Cancel" asp-route-id="@draftId" method="post" class="mt-4">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="inv-link inv-danger-text">@L["إلغاء المسودة"]</button>
+    </form>
+}
+
+@section Scripts {
+    <script src="~/js/inventory.js" asp-append-version="true"></script>
+}

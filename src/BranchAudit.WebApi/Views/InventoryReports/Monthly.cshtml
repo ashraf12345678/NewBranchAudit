@@ -1,0 +1,116 @@
+@model InventoryMonthlyViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = L["ملخص الشهر"].Value;
+    // 2026-11-28: «ملخص الشهر» — replaces the workbook's Summary tab. Numbers only from the snapshots of CLOSED days
+    // (IInventoryReportService). Total Variance = the SUM of the daily variances (the workbook reads day 31 only).
+    var f = Model.Filter;
+    var m = f.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    var t = Model.Report.Totals;
+    string Q(decimal v) => v == 0 ? "" : InventoryText.Qty(v);
+}
+@section Styles { <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" /> }
+@section TopBarTitle { <span class="inv-crumb">@L["المخزن"] ‹ @L["ملخص الشهر"]</span> }
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["ملخص الشهر"] · @Model.Report.Scope</h1>
+            <p class="inv-subtitle">@InventoryText.Month(f.Month) · @L["{0} يوم متقفل", Model.Report.ClosedDays] · @L["من الأيام المتقفلة بس"]</p>
+        </div>
+        <a class="inv-btn" asp-action="MonthlyExport" asp-route-branchId="@f.BranchId" asp-route-month="@m" asp-route-sectionId="@f.SectionId" asp-route-q="@f.Q" asp-route-moved="@f.Moved">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> @L["تصدير Excel"]
+        </a>
+    </div>
+
+    <form method="get" class="inv-card flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["الفرع"]</span>
+            <select name="branchId" class="inv-select">
+                @if (Model.CanPickAll) { <option value="0" selected="@(f.BranchId == 0)">@L["كل الفروع"]</option> }
+                @foreach (var b in Model.Branches) { <option value="@b.Id" selected="@(b.Id == f.BranchId)">@b.Label</option> }
+            </select>
+        </label>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["الشهر"]</span><input type="month" name="month" value="@m" class="inv-input" /></label>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["القسم"]</span>
+            <select name="sectionId" class="inv-select">
+                <option value="">@L["الكل"]</option>
+                @foreach (var s in Model.Sections) { <option value="@s.Id" selected="@(s.Id == f.SectionId)">@s.Label</option> }
+            </select>
+        </label>
+        <label class="flex flex-col gap-1"><span class="inv-label">@L["بحث"]</span><input type="search" name="q" value="@f.Q" class="inv-input" placeholder="@L["الاسم أو كود ERP"]" /></label>
+        <label class="inv-check"><input type="checkbox" name="moved" value="true" checked="@f.Moved" /> @L["له حركة"]</label>
+        <button class="inv-btn inv-btn-primary">@L["عرض"]</button>
+    </form>
+
+    <div class="inv-card is-flush">
+        <div class="inv-scroll bi-scroll">
+            <table class="inv-table inv-report-table bi-table">
+                <thead>
+                    <tr>
+                        <th class="num" rowspan="2">#</th>
+                        <th class="bi-sticky" rowspan="2">@L["الصنف"]</th>
+                        <th rowspan="2">@L["الوحدة"]</th>
+                        <th class="num" rowspan="2">@L["إجمالي الطلب"]</th>
+                        <th class="num" rowspan="2">@L["إجمالي المستلم"]</th>
+                        <th class="num" rowspan="2">@L["مبيعات مباشرة (بدون وصفة)"]</th>
+                        <th class="num" rowspan="2">@L["مبيعات الوصفات"]</th>
+                        <th class="text-center" colspan="4">@L["الهالك"]</th>
+                        <th class="num" rowspan="2">@L["تحويل صادر"]</th>
+                        <th class="num" rowspan="2">@L["تحويل وارد"]</th>
+                        <th class="num" rowspan="2">@L["إجمالي الفرق"]</th>
+                        <th class="num" rowspan="2">@L["افتتاحي أول يوم"]</th>
+                        <th class="num" rowspan="2">@L["ختامي آخر يوم"]</th>
+                        <th rowspan="2">@L["ملاحظات"]</th>
+                    </tr>
+                    <tr>
+                        <th class="num">@L["زيادة مخزون"]</th>
+                        <th class="num">@L["زيادة إنتاج"]</th>
+                        <th class="num">@L["تلف خارجي"]</th>
+                        <th class="num">@L["تلف داخلي"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Report.Sections.Count == 0) { <tr><td colspan="18" class="inv-empty">@L["مفيش أصناف مطابقة."]</td></tr> }
+                    @foreach (var s in Model.Report.Sections)
+                    {
+                        <tr class="inv-section-row"><td colspan="18">@s.Name</td></tr>
+                        @foreach (var r in s.Rows)
+                        {
+                            <tr class="@(r.Variance != 0 ? "is-low" : "")">
+                                <td class="num inv-faint">@r.No</td>
+                                <td class="bi-sticky"><div class="strong">@r.Name</div>@if (r.ErpCode is not null) { <div class="text-xs inv-faint"><span class="inv-ltr">@r.ErpCode</span></div> }</td>
+                                <td class="inv-muted"><span class="inv-ltr">@r.UomText</span></td>
+                                <td class="num">@Q(r.Ordered)</td>
+                                <td class="num">@Q(r.Received)</td>
+                                <td class="num">@Q(r.Sales)</td>
+                                <td class="num">@Q(r.SalesFromRecipes)</td>
+                                <td class="num">@Q(r.WastageOverStock)</td>
+                                <td class="num">@Q(r.WastageOverProduction)</td>
+                                <td class="num">@Q(r.ExternalDamage)</td>
+                                <td class="num">@Q(r.InternalDamage)</td>
+                                <td class="num">@Q(r.TransferOut)</td>
+                                <td class="num">@Q(r.TransferIn)</td>
+                                <td class="num strong @(r.Variance != 0 ? "inv-danger-text" : "")"><span dir="ltr">@(r.Variance == 0 ? "" : InventoryText.SignedQty(r.Variance))</span></td>
+                                <td class="num">@Q(r.Opening)</td>
+                                <td class="num">@Q(r.Closing)</td>
+                                <td class="text-xs">@r.Notes</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="strong">
+                        <td></td><td class="bi-sticky">@L["الإجمالي"]</td><td></td>
+                        <td class="num">@InventoryText.Qty(t.Ordered)</td><td class="num">@InventoryText.Qty(t.Received)</td><td class="num">@InventoryText.Qty(t.Sales)</td><td class="num">@InventoryText.Qty(t.SalesFromRecipes)</td>
+                        <td class="num">@InventoryText.Qty(t.WastageOverStock)</td><td class="num">@InventoryText.Qty(t.WastageOverProduction)</td>
+                        <td class="num">@InventoryText.Qty(t.ExternalDamage)</td><td class="num">@InventoryText.Qty(t.InternalDamage)</td>
+                        <td class="num">@InventoryText.Qty(t.TransferOut)</td><td class="num">@InventoryText.Qty(t.TransferIn)</td>
+                        <td class="num"><span dir="ltr">@InventoryText.SignedQty(t.Variance)</span></td>
+                        <td class="num">@InventoryText.Qty(t.Opening)</td><td class="num">@InventoryText.Qty(t.Closing)</td><td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    <p class="inv-field-hint">@L["«إجمالي المستلم» = كل اللي اتستلم (من المخزن + من فروع)، و«تحويل وارد» = جزء منه جه من فروع تانية."]</p>
+</div>

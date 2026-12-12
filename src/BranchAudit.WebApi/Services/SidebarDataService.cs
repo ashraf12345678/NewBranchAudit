@@ -39,6 +39,18 @@ public class SidebarData
 
     /// <summary>2026-10-06: nominated quotations + pending invoices waiting for approval (ApproveMaintenanceSpend: Ops or, since 2026-10-07, QM) — the «اعتماد الصيانة» chip.</summary>
     public int? PendingMaintenanceApprovals { get; set; }
+
+    /// <summary>2026-11-22: branch orders waiting for the warehouse (Submitted) — FulfillStockRequests holders.</summary>
+    public int? NewStockRequests { get; set; }
+
+    /// <summary>2026-11-22: shipped orders of the user's ConfirmStockReceipt branches, waiting for «تأكيد الاستلام».</summary>
+    public int? StockAwaitingReceipt { get; set; }
+
+    /// <summary>2026-11-28: past «جرد اليوم» days still open in the user's EnterBranchInventory branches.</summary>
+    public int? OpenInventoryDays { get; set; }
+
+    /// <summary>2026-11-28: transfers sent to the user's ConfirmStockTransfer branches, waiting for «تأكيد الاستلام».</summary>
+    public int? IncomingTransfers { get; set; }
 }
 
 public class SidebarDataService : ISidebarDataService
@@ -51,11 +63,14 @@ public class SidebarDataService : ISidebarDataService
     private readonly ILogger<SidebarDataService> _logger;
     private readonly IEscalationService _escalations;
     private readonly IOrgScopeService _scope;
+    private readonly BranchAudit.Application.Sales.SalesOptions _salesOptions;
 
     public SidebarDataService(IApplicationDbContext context, UserManager<ApplicationUser> userManager,
         IAuthorizationService authorization, IBranchAccessService branchAccess,
-        IMaintenanceReportNotifier reportNotifier, ILogger<SidebarDataService> logger, IEscalationService escalations, IOrgScopeService scope)
+        IMaintenanceReportNotifier reportNotifier, ILogger<SidebarDataService> logger, IEscalationService escalations, IOrgScopeService scope,
+        Microsoft.Extensions.Options.IOptions<BranchAudit.Application.Sales.SalesOptions> salesOptions)
     {
+        _salesOptions = salesOptions.Value;
         _context = context;
         _userManager = userManager;
         _authorization = authorization;
@@ -125,6 +140,33 @@ public class SidebarDataService : ISidebarDataService
                 q.Status == QuotationStatus.Nominated && q.WorkOrder.Stage == WorkOrderStage.QuoteApproval)
                 // 2026-10-06 (phase 2): + maintenance invoices waiting for approval.
                 + await _context.Invoices.CountAsync(i => i.Status == InvoiceStatus.PendingApproval && i.WorkOrderId != null);
+
+        // 2026-11-22: Inventory badges — the same rows StockInbox / StockRequests list (StockRequestQueries).
+        if ((await _authorization.AuthorizeAsync(principal, Policies.FulfillStockRequests)).Succeeded)
+            data.NewStockRequests = await _context.StockRequests.CountAsync(r => r.Status == StockRequestStatus.Submitted);
+        if ((await _authorization.AuthorizeAsync(principal, Policies.ConfirmStockReceipt)).Succeeded)
+            data.StockAwaitingReceipt = await StockRequestQueries
+                .InScope(_context.StockRequests, await _scope.ScopeAsync(principal, Policies.ConfirmStockReceipt))
+                .CountAsync(r => r.Status == StockRequestStatus.Shipped);
+
+        // 2026-11-28: phase 2 badges — open past days (BranchInventoryQueries, the Sales business day) and incoming transfers.
+        if ((await _authorization.AuthorizeAsync(principal, Policies.EnterBranchInventory)).Succeeded)
+        {
+            var spec = await _scope.ScopeAsync(principal, Policies.EnterBranchInventory);
+            var ids = spec.IsAll ? new List<int>() : spec.BranchIds.ToList(); // «الكل» = a head-office role: no per-branch badge
+            var today = BranchAudit.Application.Sales.SalesBusinessDay.For(BranchAudit.Domain.Common.AppClock.Now, _salesOptions.NightShiftCutoffHour);
+            var open = 0;
+            foreach (var id in ids.Take(20))
+                open += (await BranchInventoryQueries.OpenDaysBeforeAsync(_context, id, today, default)).Count;
+            data.OpenInventoryDays = open;
+        }
+        if ((await _authorization.AuthorizeAsync(principal, Policies.ConfirmStockTransfer)).Succeeded)
+        {
+            var spec = await _scope.ScopeAsync(principal, Policies.ConfirmStockTransfer);
+            var ids = spec.BranchIds;
+            data.IncomingTransfers = await _context.StockTransfers.CountAsync(t => t.Status == StockTransferStatus.Sent
+                && (spec.IsAll || ids.Contains(t.ToBranchId)));
+        }
 
         return data;
     }

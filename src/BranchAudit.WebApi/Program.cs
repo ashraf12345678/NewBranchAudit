@@ -153,6 +153,47 @@ builder.Services.AddScoped<BranchAudit.Application.Calibrations.ICalibrationEval
     new BranchAudit.Application.Calibrations.CalibrationEvaluator(
         sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<BranchAudit.Application.Calibrations.CoffeeCalibrationOptions>>().Value));
 builder.Services.AddScoped<ICalibrationStatsService, CalibrationStatsService>();
+// 2026-10-21: Sales («المبيعات») — the shared currency/VAT read path, the sales lookups (apps + rates, payment switches,
+// cashiers) and THE metrics service (every sales number; scoped through IBranchAccessService).
+builder.Services.Configure<BranchAudit.Application.Sales.SalesOptions>(builder.Configuration.GetSection(BranchAudit.Application.Sales.SalesOptions.SectionName));
+builder.Services.AddScoped<IMoneySettingsService, MoneySettingsService>();
+builder.Services.AddScoped<ISalesLookupService, SalesLookupService>();
+builder.Services.AddScoped<ISalesExcelService, SalesExcelService>();
+builder.Services.AddScoped<ISalesMetricsService, SalesMetricsService>();
+// 2026-11-22: Inventory («المخزن»), phase 1 — «Inventory» appsettings (ExtraOrderCutoff), THE order service (every status
+// change; Application/Inventory/StockRequestRules) and the sheet-«01» item import. The ledger (IStockLedgerService) is
+// registered by AddInfrastructure.
+builder.Services.Configure<BranchAudit.Application.Inventory.InventoryOptions>(
+    builder.Configuration.GetSection(BranchAudit.Application.Inventory.InventoryOptions.SectionName));
+builder.Services.AddScoped<IStockRequestService, StockRequestService>();
+builder.Services.AddScoped<IStockRequestViewBuilder, StockRequestViewBuilder>();
+builder.Services.AddScoped<IInventoryImportService, InventoryImportService>();
+// 2026-11-28: Inventory phase 2 — «جرد اليوم» (day draft / close / reopen), transfers between branches, opening balances,
+// the monthly reports. Stock still only through IStockLedgerService (AddInfrastructure).
+builder.Services.AddScoped<IBranchInventoryService, BranchInventoryService>();
+builder.Services.AddScoped<IStockTransferService, StockTransferService>();
+builder.Services.AddScoped<IOpeningBalanceService, OpeningBalanceService>();
+builder.Services.AddScoped<IInventoryReportService, InventoryReportService>();
+// 2026-11-28: menu & recipes (inventory phase 3) — costing rule = Application/Menu/RecipeCosting; effective branch price =
+// Services/MenuQueries; numbers = IMenuMetricsService; product / recipe saves = IProductService; branch menu = IBranchMenuService.
+builder.Services.Configure<BranchAudit.Application.Menu.MenuOptions>(builder.Configuration.GetSection(BranchAudit.Application.Menu.MenuOptions.SectionName));
+builder.Services.AddScoped<IMenuMetricsService, MenuMetricsService>();
+builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IBranchMenuService, BranchMenuService>();
+// 2026-12-01: built-in POS («نقطة البيع», inventory phase 4) — a self-contained module. Contracts (Application/Pos/Contracts)
+// and their adapters over Menu / Sales; order rules = Application/Pos/PosOrderRules; every order change = IPosOrderService;
+// shift open / close = IPosShiftService; shift lines = IPosShiftTotals; consumption read by inventory = IPosConsumptionSource.
+builder.Services.AddScoped<BranchAudit.Application.Pos.Contracts.IPosCatalog, BranchAudit.WebApi.Services.Pos.Adapters.PosCatalog>();
+builder.Services.AddScoped<BranchAudit.Application.Pos.Contracts.IPosBranchSwitch, BranchAudit.WebApi.Services.Pos.Adapters.PosBranchSwitch>();
+builder.Services.AddScoped<BranchAudit.Application.Pos.Contracts.IPosShiftGateway, BranchAudit.WebApi.Services.Pos.Adapters.PosShiftGateway>();
+builder.Services.AddScoped<BranchAudit.Application.Pos.Contracts.IPosConsumptionSource, BranchAudit.WebApi.Services.Pos.PosConsumptionSource>();
+builder.Services.AddScoped<BranchAudit.WebApi.Services.Pos.IPosAccess, BranchAudit.WebApi.Services.Pos.PosAccess>();
+builder.Services.AddScoped<BranchAudit.WebApi.Services.Pos.IPosShiftTotals, BranchAudit.WebApi.Services.Pos.PosShiftTotals>();
+builder.Services.AddScoped<BranchAudit.WebApi.Services.Pos.IPosOrderService, BranchAudit.WebApi.Services.Pos.PosOrderService>();
+builder.Services.AddScoped<BranchAudit.WebApi.Services.Pos.IPosShiftService, BranchAudit.WebApi.Services.Pos.PosShiftService>();
+builder.Services.AddScoped<BranchAudit.WebApi.Services.Pos.IPosQueries, BranchAudit.WebApi.Services.Pos.PosQueries>();
+// recipe-based consumption for «جرد اليوم» (rule = Application/Menu/RecipeConsumption; reads the POS only via IPosConsumptionSource)
+builder.Services.AddScoped<IRecipeConsumptionService, RecipeConsumptionService>();
 // 2026-10-02: password onboarding (invite link / temporary password / admin reset / unlock).
 builder.Services.AddScoped<IUserAccessService, UserAccessService>();
 // Identity's error texts in the UI language (registered after AddIdentity's TryAdd, so this one wins).

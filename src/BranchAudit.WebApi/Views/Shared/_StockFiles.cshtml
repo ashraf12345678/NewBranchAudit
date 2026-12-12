@@ -1,0 +1,15 @@
+@model List<AttachmentView>
+@* 2026-11-22: order files — images open in the site lightbox (data-lightbox), PDFs download. *@
+@foreach (var a in Model)
+{
+    if (a.IsImage)
+    {
+        <a href="@a.Url" target="_blank" class="inv-thumb" data-lightbox data-lightbox-type="image" data-lightbox-group="stock-request" data-lightbox-caption="@a.FileName — @a.Uploaded">
+            <img src="@a.Url" alt="@a.FileName" loading="lazy" />
+        </a>
+    }
+    else
+    {
+        <a href="@a.Url" target="_blank" class="inv-thumb" aria-label="@a.FileName" title="@a.FileName"><i data-lucide="file-text" class="w-5 h-5"></i></a>
+    }
+}

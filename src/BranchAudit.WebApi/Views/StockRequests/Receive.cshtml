@@ -1,0 +1,133 @@
+@model StockRequestDetailsViewModel
+@{
+    ViewData["Title"] = L["استلام الطلب"].Value;
+    // 2026-11-22: «استلام الطلب» (mockup 6-branch-receive). «المستلم فعليًا» = the usable quantity (pre-filled with what was
+    // sent). Any difference or damage needs a photo; the server re-checks everything (StockRequestService.ReceiveAsync).
+    // No ticket is opened (out of scope) — the warehouse gets a notification instead.
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["استلام الطلب"]</span>
+}
+
+<script type="application/json" id="inv-text">
+    @Json.Serialize(new
+    {
+        match = L["مطابق"].Value,
+        diff = L["فرق {0}"].Value,
+        damaged = L["تالف"].Value,
+        partial = L["جزئي"].Value,
+        confirm = L["تأكيد الاستلام"].Value,
+        confirmDiff = L["تأكيد الاستلام مع بلاغ عن الفرق"].Value,
+        photoNeeded = L["مطلوبة عند وجود فرق أو تالف"].Value
+    })
+</script>
+
+<form asp-action="Receive" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" novalidate class="inv-page" data-inv-receive>
+    @Html.AntiForgeryToken()
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["استلام الطلب"] <span class="inv-ltr">@Model.Number</span></h1>
+            <p class="inv-subtitle">@Model.BranchName · @L["شحنة من المخزن الرئيسي"]</p>
+        </div>
+        <span class="inv-pill inv-tone-warning">@L["بانتظار تأكيد الاستلام"]</span>
+    </div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    <div class="inv-card">@await Html.PartialAsync("_StockTimeline", Model.Timeline)</div>
+
+    <div class="inv-split">
+        <div class="inv-card is-flush">
+            <div class="inv-card-head">
+                <h2 class="inv-card-title">@L["راجع الكميات اللي وصلتك فعلًا"]</h2>
+                <span class="inv-card-sub">@L["الكمية المستلمة معبّأة مسبقًا بالمشحون"]</span>
+            </div>
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["الصنف"]</th>
+                            <th>@L["المطلوب"]</th>
+                            <th>@L["المشحون"]</th>
+                            <th>@L["المستلم فعليًا"]</th>
+                            <th>@L["الحالة"]</th>
+                            <th>@L["ملاحظة / تالف"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in Model.Lines)
+                        {
+                            var sent = l.Sent ?? 0m;
+                            var got = l.Received ?? sent;
+                            <tr data-inv-recv data-sent="@InventoryText.QtyInput(sent)" data-requested="@InventoryText.QtyInput(l.Requested)">
+                                <td><div class="strong">@l.Name</div><div class="text-xs inv-faint"><span class="inv-ltr">@l.UomText</span></div></td>
+                                <td class="num inv-muted">@InventoryText.Qty(l.Requested)</td>
+                                <td class="num strong">@InventoryText.Qty(sent)</td>
+                                <td>
+                                    <span class="inv-stepper" data-inv-stepper data-max="@InventoryText.QtyInput(sent)">
+                                        <button type="button" data-step="-1" aria-label="@L["أقل"]">−</button>
+                                        <input type="number" name="Received[@l.LineId]" value="@InventoryText.QtyInput(got)" min="0" max="@InventoryText.QtyInput(sent)" step="any" inputmode="decimal" aria-label="@L["المستلم فعليًا"] — @l.Name" />
+                                        <button type="button" data-step="1" aria-label="@L["أكتر"]">+</button>
+                                    </span>
+                                </td>
+                                <td><span class="inv-pill inv-tone-success" data-inv-recv-status>@L["مطابق"]</span></td>
+                                <td class="inv-recv-note">
+                                    <input type="text" name="Note[@l.LineId]" value="@l.Note" maxlength="500" class="inv-input" placeholder="—" aria-label="@L["ملاحظة"] — @l.Name" />
+                                    <label class="inv-check mt-1"><input type="checkbox" name="Damaged[@l.LineId]" value="true" checked="@l.IsDamaged" data-inv-damaged /> @L["تالف"]</label>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 p-4 border-t border-[rgb(var(--rgb-border))]">
+                <label class="inv-btn inv-btn-sm cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i> @L["إرفاق صورة"]
+                    <input type="file" name="photos" multiple accept=".jpg,.jpeg,.png,.webp" class="sr-only" data-inv-photos />
+                </label>
+                <span class="text-sm inv-muted" data-inv-photo-hint>@L["مطلوبة عند وجود فرق أو تالف"]</span>
+                <span class="text-sm strong" data-inv-photo-count></span>
+                @if (Model.Attachments.Count > 0) { <div class="inv-files">@await Html.PartialAsync("_StockFiles", Model.Attachments)</div> }
+            </div>
+        </div>
+
+        <aside class="flex flex-col gap-4 inv-side-sticky">
+            <div class="inv-card">
+                <h2 class="inv-card-title mb-3">@L["ملخص الاستلام"]</h2>
+                <dl class="inv-sum">
+                    <div><dt>@L["أصناف مطابقة"]</dt><dd><span data-inv-sum-match>@Model.MatchingLines</span> @L["من"] @Model.Lines.Count</dd></div>
+                    <div><dt>@L["أصناف بها فرق"]</dt><dd class="inv-danger-text" data-inv-sum-diff>@Model.DifferenceLines</dd></div>
+                    <div>
+                        <dt>@L["بانتظار شحنة لاحقة"]</dt>
+                        <dd class="inv-warning-text">
+                            @if (Model.PendingLines.Count == 0) { <text>—</text> }
+                            @foreach (var p in Model.PendingLines) { <div>@InventoryText.Qty(p.Pending) @p.Name</div> }
+                        </dd>
+                    </div>
+                </dl>
+                <p class="inv-field-hint mt-3">@L["عند التأكيد يزيد رصيد الفرع بالكميات المستلمة فقط، والمتبقي يفضل معلّق عند المخزن."]</p>
+            </div>
+            <div class="inv-note is-warning">
+                <i data-lucide="triangle-alert" class="w-4 h-4"></i>
+                <p>@L["لو فيه فرق أو تالف لازم ترفق صورة، والمخزن هيوصله إشعار بالفرق مع التفاصيل."]</p>
+            </div>
+            <div>
+                <label class="inv-label" for="inv-receipt-note">@L["ملاحظات الاستلام (اختياري)"]</label>
+                <textarea id="inv-receipt-note" name="ReceiptNote" class="inv-textarea" maxlength="1000">@Model.ReceiptNote</textarea>
+            </div>
+            <button type="submit" class="inv-btn inv-btn-primary inv-btn-lg inv-btn-block" data-inv-recv-submit>
+                <i data-lucide="square-check" class="w-4 h-4"></i> <span>@L["تأكيد الاستلام"]</span>
+            </button>
+        </aside>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/inventory.js" asp-append-version="true"></script>
+}

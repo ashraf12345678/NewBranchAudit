@@ -1,0 +1,357 @@
+@model SalesEntryViewModel
+@using System.Globalization
+@using BranchAudit.Domain.Enums
+@using BranchAudit.Application.Sales
+@{
+    ViewData["Title"] = L["تسجيل الشيفت"].Value;
+    // 2026-10-21, reworked 2026-10-24: «تسجيل الشيفت» (docs/design/sales/sales-entry.png without the cashier section) —
+    // EnterSales = the cashier of the shift. Business day only; the numbers are re-checked on the server
+    // (SalesEntryChecks / SalesCommission); sales-entry.js only mirrors them live.
+    var inv = CultureInfo.InvariantCulture;
+    var input = Model.Input;
+    var locked = Model.IsLocked;
+    var cur = MoneyText.Currency(Model.Money);
+    string Amt(decimal? v) => v is decimal d ? d.ToString("0.00", inv) : "";
+    string Cnt(int? v) => v is int i ? i.ToString(inv) : "";
+    SalesAmountInput? Ch(SalesChannel c) => input.Channels.FirstOrDefault(x => x.Key == c.ToString());
+    SalesAmountInput? Pay(SalesPaymentMethod m) => input.Payments.FirstOrDefault(x => x.Key == m.ToString());
+    SalesAppInput? AppRow(int id) => input.Apps.FirstOrDefault(x => x.SalesAppId == id);
+    var typedPayments = Model.PaymentMethods.Where(m => m != SalesPaymentMethod.ViaApp).ToList();
+    var allPass = Model.Checks.Count > 0 && SalesEntryChecks.AllPass(Model.Checks);
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/sales.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="sl-crumb">@L["المبيعات"] ‹ @L["تسجيل الشيفت"]</span>
+}
+
+@if (!Model.HasBranch)
+{
+    <div class="sl-page">
+        <h1 class="sl-title">@L["تسجيل الشيفت"]</h1>
+        <div class="sl-card sl-empty">@L["مفيش فرع مربوط بحسابك — كلّم مسؤول النظام."]</div>
+    </div>
+    return;
+}
+
+<script type="application/json" id="sl-entry-text">
+    @Json.Serialize(new
+    {
+        commission = L["عمولة"].Value,
+        missing = L["ناقص {0}"].Value,
+        extra = L["زيادة {0}"].Value,
+        excelDone = L["اتملت الخانات من الملف — راجعها وبعدين احفظ أو قفّل الشيفت."].Value,
+        excelErrors = L["الملف فيه أخطاء — الخانات السليمة بس اتملت:"].Value,
+        uploadError = L["تعذّر رفع الملف — جرّب تاني."].Value,
+        session = L["انتهت جلستك — سجّل الدخول تاني (في تبويب جديد عشان متضيعش اللي كتبته) وبعدين جرّب."].Value,
+        noRate = L["مالوش نسبة سارية"].Value
+    })
+</script>
+
+<form id="sl-entry" asp-action="Save" method="post" novalidate class="sl-page" data-locked="@(locked ? "true" : "false")"
+      data-parse-url="@Url.Action("ParseExcel", new { branchId = Model.BranchId })"
+      data-upload-url="@Url.Action("UploadAttachments", new { branchId = Model.BranchId, shift = Model.Shift })"
+      data-delete-url="@Url.Action("DeleteAttachment")">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="BranchId" value="@Model.BranchId" />
+    <input type="hidden" name="Shift" value="@Model.Shift" />
+    <input type="hidden" name="businessDate" value="@Model.BusinessDay.ToString("yyyy-MM-dd", inv)" />
+    <input type="hidden" name="Source" value="@input.Source" data-sl-source />
+    @if (Model.UsesPos)
+    {
+        @* 2026-12-01 (POS): the branch sells on «نقطة البيع» — shifts are opened / closed there and their lines come from the orders *@
+        <div class="sl-card flex flex-wrap items-center justify-between gap-3" role="status">
+            <p class="text-sm">
+                <i data-lucide="monitor-smartphone" class="w-4 h-4 inline-block align-middle"></i>
+                @L["الفرع ده بيستخدم نقطة البيع — الشيفت بيتفتح ويتقفل من هناك، وأرقامه جاية من الطلبات (للعرض بس هنا)."]
+            </p>
+            <a class="sl-btn sl-btn-primary" asp-controller="Pos" asp-action="Index" asp-route-branchId="@Model.BranchId">@L["افتح نقطة البيع"]</a>
+        </div>
+    }
+
+    <div class="sl-head">
+        <div>
+            <h1 class="sl-title">@L["تسجيل الشيفت"]</h1>
+            <p class="sl-subtitle">
+                @Model.BranchName @if (!string.IsNullOrEmpty(Model.BranchCode)) { <text>· <span dir="ltr" class="inline-block">@Model.BranchCode</span></text> } — @SalesText.LongDate(Model.BusinessDay)
+                · @L["الكاشير: {0}", Model.CashierName]
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @if (Model.DayApproved)
+            {
+                <span class="sl-pill sl-tone-success"><i data-lucide="lock" class="w-3.5 h-3.5"></i> @L["اليوم معتمد"]</span>
+            }
+            else if (Model.Shift is not null)
+            {
+                <span class="sl-pill @(Model.ShiftStatus == SalesShiftStatus.Closed ? "sl-tone-success" : "sl-tone-warning")">@SalesText.ShiftStatus(Model.ShiftStatus)</span>
+            }
+            <span class="sl-btn sl-btn-sm !cursor-default"><i data-lucide="lock" class="w-3.5 h-3.5"></i> @L["شيفتك بس"]</span>
+        </div>
+    </div>
+
+    @* the day's three shifts — pick yours (cashier or branch manager); a shift taken by someone else is disabled *@
+    <p class="sl-label !mb-0">@L["اختار الشيفت اللي هتسجّله:"]</p>
+    <nav class="sl-shifts" aria-label="@L["الشيفت"]">
+        @foreach (var c in Model.ShiftChips)
+        {
+            var taken = c.Status is not null && !c.IsMine;
+            var on = c.Shift == Model.Shift;
+            var state = c.Status is null ? L["فاضي"].Value
+                : c.IsMine ? SalesText.ShiftStatus(c.Status.Value)
+                : L["{0} · {1}", c.CashierName ?? "—", SalesText.ShiftStatus(c.Status.Value)].Value;
+            if (taken)
+            {
+                <span class="sl-shift is-taken" aria-disabled="true"><strong>@SalesText.Shift(c.Shift)</strong><small>@state</small></span>
+            }
+            else
+            {
+                <a asp-action="Index" asp-route-branchId="@Model.BranchId" asp-route-shift="@c.Shift" class="sl-shift @(on ? "on" : null) @(c.Status == SalesShiftStatus.Closed ? "is-closed" : null)" aria-current="@(on ? "true" : null)">
+                    <strong>@SalesText.Shift(c.Shift)</strong><small>@state</small>
+                </a>
+            }
+        }
+        @if (Model.Branches.Count > 1)
+        {
+            <span class="ms-auto flex flex-wrap gap-1">
+                @foreach (var b in Model.Branches)
+                {
+                    <a asp-action="Index" asp-route-branchId="@b.Id" class="sl-chip @(b.Id == Model.BranchId ? "on" : null)">@b.Name</a>
+                }
+            </span>
+        }
+    </nav>
+
+    <div id="sl-session" class="sl-errors hidden" role="alert">@L["انتهت جلستك — سجّل الدخول تاني (في تبويب جديد عشان متضيعش اللي كتبته) وبعدين جرّب."]</div>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="sl-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    @if (Model.Shift is null)
+    {
+        <div class="sl-note"><i data-lucide="info" class="w-4 h-4"></i><p>@L["شيفتات النهارده كلها متسجلة بحسابات تانية — لو ده غلط كلّم مدير الفرع."]</p></div>
+    }
+    else if (Model.DayApproved)
+    {
+        <div class="sl-note"><i data-lucide="lock" class="w-4 h-4"></i><p><strong>@L["اليوم معتمد ومقفول للتعديل."]</strong> @L["لو محتاج تعديل، اطلب من مدير الجودة يفتحه."]</p></div>
+    }
+    else if (Model.ShiftStatus == SalesShiftStatus.Closed)
+    {
+        <div class="sl-note">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+            <p>
+                <strong>@L["الشيفت ده اتقفل."]</strong>
+                @if (Model.ClosedAt is DateTime at) { @L["اتقفل الساعة {0}.", AppClock.ToBusinessTime(at).ToString("HH:mm", inv)] }
+                @L["مدير الفرع هيراجعه — لو فيه غلط هيرجّعهولك تعدّله."]
+            </p>
+        </div>
+    }
+    else if (!string.IsNullOrEmpty(Model.ReturnNote))
+    {
+        <div class="sl-errors" role="status">
+            <strong>@L["مدير الفرع رجّع الشيفت ده ليك:"]</strong> @Model.ReturnNote
+            @if (Model.ReturnedByName is not null) { <span class="text-xs">— @Model.ReturnedByName</span> }
+        </div>
+    }
+
+    @if (!locked)
+    {
+        <section class="sl-excel">
+            <div class="flex items-start gap-3 min-w-0">
+                <span class="sl-excel-icon"><i data-lucide="file" class="w-5 h-5"></i></span>
+                <div class="min-w-0">
+                    <h2 class="font-bold text-[rgb(var(--rgb-text-heading))]">@L["عندك ملف Excel لمبيعات الشيفت؟"]</h2>
+                    <p class="text-xs sl-muted mt-0.5">@L["ارفعه وهنملأ الخانات تحت تلقائيًا، وتراجعها وتعدّل قبل التقفيل"]</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a asp-action="Template" asp-route-branchId="@Model.BranchId" asp-route-shift="@Model.Shift" class="sl-btn"><i data-lucide="download" class="w-4 h-4"></i> @L["تحميل النموذج"]</a>
+                <label class="sl-btn sl-btn-primary">
+                    <i data-lucide="upload" class="w-4 h-4"></i> @L["رفع ملف Excel"]
+                    <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr-only" data-sl-excel />
+                </label>
+            </div>
+            <div class="sl-excel-result hidden w-full" data-sl-excel-result aria-live="polite"></div>
+        </section>
+    }
+
+    <div class="sl-entry-grid">
+        <fieldset class="flex flex-col gap-5 min-w-0" @(locked ? "disabled" : null)>
+            @* 1 — shift summary *@
+            <section class="sl-card">
+                <h2 class="sl-card-title mb-4"><span class="sl-step">1</span> @L["ملخص الشيفت"]</h2>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="sl-label" for="sl-gross">@L["إجمالي المبيعات (شامل الضريبة)"]</label>
+                        <div class="sl-field"><input id="sl-gross" name="Gross" inputmode="decimal" value="@Amt(input.Gross)" data-sl-num="money" data-sl-gross /><span class="unit">@cur</span></div>
+                    </div>
+                    <div>
+                        <label class="sl-label" for="sl-tax">@L["الضريبة"]</label>
+                        <div class="sl-field"><input id="sl-tax" name="Tax" inputmode="decimal" value="@Amt(input.Tax)" data-sl-num="money" /><span class="unit">@cur</span></div>
+                    </div>
+                    <div>
+                        <label class="sl-label" for="sl-orders">@L["عدد الطلبات"]</label>
+                        <div class="sl-field"><input id="sl-orders" name="Orders" inputmode="numeric" value="@Cnt(input.Orders)" data-sl-num="int" /><span class="unit">@L["طلب"]</span></div>
+                    </div>
+                    <div>
+                        <label class="sl-label" for="sl-disc">@L["الخصومات"]</label>
+                        <div class="sl-field"><input id="sl-disc" name="Discounts" inputmode="decimal" value="@Amt(input.Discounts)" data-sl-num="money" /><span class="unit">@cur</span></div>
+                    </div>
+                    <div>
+                        <label class="sl-label" for="sl-vcount">@L["طلبات ملغية — العدد"]</label>
+                        <div class="sl-field"><input id="sl-vcount" name="VoidCount" inputmode="numeric" value="@Cnt(input.VoidCount)" data-sl-num="int" /><span class="unit">@L["طلب"]</span></div>
+                    </div>
+                    <div>
+                        <label class="sl-label" for="sl-vamount">@L["طلبات ملغية — القيمة"]</label>
+                        <div class="sl-field"><input id="sl-vamount" name="VoidAmount" inputmode="decimal" value="@Amt(input.VoidAmount)" data-sl-num="money" /><span class="unit">@cur</span></div>
+                    </div>
+                </div>
+            </section>
+
+            @* 2 — channels (apps nested) *@
+            <section class="sl-card">
+                <h2 class="sl-card-title mb-4"><span class="sl-step">2</span> @L["المبيعات حسب القناة"]</h2>
+                <div class="sl-lines">
+                    <div class="sl-lines-head"><span>@L["القناة"]</span><span>@L["المبلغ"]</span><span>@L["عدد الطلبات"]</span><span></span></div>
+                    @{ var ci = 0; }
+                    @foreach (var c in SalesText.TypedChannels)
+                    {
+                        var row = Ch(c);
+                        <div class="sl-line">
+                            <span class="sl-line-name"><span class="sl-dot" style="--tone: var(@SalesText.ChannelTone(c))"></span> @SalesText.Channel(c)</span>
+                            <input type="hidden" name="Channels[@ci].Key" value="@c" />
+                            <div class="sl-field"><input name="Channels[@ci].Amount" inputmode="decimal" value="@Amt(row?.Amount)" data-sl-num="money" data-sl-channel aria-label="@SalesText.Channel(c) — @L["المبلغ"]" /><span class="unit">@cur</span></div>
+                            <div class="sl-field"><input name="Channels[@ci].Orders" inputmode="numeric" value="@Cnt(row?.Orders)" data-sl-num="int" aria-label="@SalesText.Channel(c) — @L["عدد الطلبات"]" /><span class="unit">@L["طلب"]</span></div>
+                            <span></span>
+                        </div>
+                        ci++;
+                    }
+                    <div class="sl-line">
+                        <span class="sl-line-name"><span class="sl-dot" style="--tone: var(@SalesText.ChannelTone(SalesChannel.DeliveryApps))"></span> @SalesText.Channel(SalesChannel.DeliveryApps)</span>
+                        <div class="sl-field is-ro"><input readonly tabindex="-1" data-sl-apps-amount aria-label="@SalesText.Channel(SalesChannel.DeliveryApps)" /><span class="unit">@cur</span></div>
+                        <div class="sl-field is-ro"><input readonly tabindex="-1" data-sl-apps-orders aria-label="@SalesText.Channel(SalesChannel.DeliveryApps) — @L["عدد الطلبات"]" /><span class="unit">@L["طلب"]</span></div>
+                        <span class="sl-line-hint">@L["= مجموع التطبيقات تحت"]</span>
+                    </div>
+                    @{ var ai = 0; }
+                    @foreach (var a in Model.Apps)
+                    {
+                        var row = AppRow(a.Id);
+                        <div class="sl-line is-nested" data-sl-app data-rate="@(a.Rate?.ToString(inv))">
+                            <span class="sl-line-name"><span class="sl-dot" style="--tone: var(@SalesText.AppTone(a.Color))"></span> @a.Name</span>
+                            <input type="hidden" name="Apps[@ai].SalesAppId" value="@a.Id" />
+                            <div class="sl-field"><input name="Apps[@ai].Amount" inputmode="decimal" value="@Amt(row?.Amount)" data-sl-num="money" data-sl-app-amount aria-label="@a.Name — @L["المبلغ"]" /><span class="unit">@cur</span></div>
+                            <div class="sl-field"><input name="Apps[@ai].Orders" inputmode="numeric" value="@Cnt(row?.Orders)" data-sl-num="int" data-sl-app-orders aria-label="@a.Name — @L["عدد الطلبات"]" /><span class="unit">@L["طلب"]</span></div>
+                            <span class="sl-line-hint sl-accent-text font-bold" data-sl-app-commission>
+                                @(a.Rate is decimal r ? $"{L["عمولة"]} {SalesText.Rate(r)}" : L["مالوش نسبة سارية"].Value)
+                            </span>
+                        </div>
+                        ai++;
+                    }
+                    @if (Model.Apps.Count == 0)
+                    {
+                        <p class="text-xs sl-muted ps-6">@L["مفيش تطبيقات توصيل مفعّلة."]</p>
+                    }
+                </div>
+            </section>
+
+            @* 3 — payment methods *@
+            <section class="sl-card">
+                <h2 class="sl-card-title mb-4"><span class="sl-step">3</span> @L["طرق الدفع"]</h2>
+                <div class="sl-lines">
+                    <div class="sl-lines-head"><span>@L["الطريقة"]</span><span>@L["المبلغ"]</span><span>@L["عدد الطلبات"]</span><span></span></div>
+                    @{ var pi = 0; }
+                    @foreach (var m in typedPayments)
+                    {
+                        var row = Pay(m);
+                        <div class="sl-line">
+                            <span class="sl-line-name"><span class="sl-dot" style="--tone: var(@SalesText.PaymentTone(m))"></span> @SalesText.Payment(m)</span>
+                            <input type="hidden" name="Payments[@pi].Key" value="@m" />
+                            <div class="sl-field"><input name="Payments[@pi].Amount" inputmode="decimal" value="@Amt(row?.Amount)" data-sl-num="money" data-sl-payment aria-label="@SalesText.Payment(m) — @L["المبلغ"]" /><span class="unit">@cur</span></div>
+                            <div class="sl-field"><input name="Payments[@pi].Orders" inputmode="numeric" value="@Cnt(row?.Orders)" data-sl-num="int" aria-label="@SalesText.Payment(m) — @L["عدد الطلبات"]" /><span class="unit">@L["طلب"]</span></div>
+                            <span></span>
+                        </div>
+                        pi++;
+                    }
+                    <div class="sl-line">
+                        <span class="sl-line-name"><span class="sl-dot" style="--tone: var(@SalesText.PaymentTone(SalesPaymentMethod.ViaApp))"></span> @SalesText.Payment(SalesPaymentMethod.ViaApp)</span>
+                        <div class="sl-field is-ro"><input readonly tabindex="-1" data-sl-apps-amount aria-label="@SalesText.Payment(SalesPaymentMethod.ViaApp)" /><span class="unit">@cur</span></div>
+                        <div class="sl-field is-ro"><input readonly tabindex="-1" data-sl-apps-orders aria-label="@SalesText.Payment(SalesPaymentMethod.ViaApp) — @L["عدد الطلبات"]" /><span class="unit">@L["طلب"]</span></div>
+                        <span></span>
+                    </div>
+                </div>
+            </section>
+        </fieldset>
+
+        <aside class="flex flex-col gap-5 min-w-0">
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["الصافي بعد العمولة"]</h2>
+                <p class="sl-card-sub">@L["بيتحسب تلقائيًا من نسب «إعدادات المبيعات»"]</p>
+                <dl class="sl-totals mt-4">
+                    <div><dt>@L["الإجمالي"]</dt><dd data-sl-total-gross>0.00</dd></div>
+                    <div class="is-commission"><dt>@L["عمولات التطبيقات"]</dt><dd>– <span data-sl-total-commission>0.00</span></dd></div>
+                    <div class="is-net"><dt>@L["الصافي"]</dt><dd><span data-sl-total-net>0.00</span> <small>@cur</small></dd></div>
+                </dl>
+            </section>
+
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["فحص قبل التقفيل"]</h2>
+                <p class="sl-card-sub">@L["لازم الاتنين يبقوا أخضر"]</p>
+                <ul class="sl-checks mt-3">
+                    @foreach (var check in Model.Checks.Where(c => c.Kind != SalesEntryChecks.Check.AppsEqualAppsChannel))
+                    {
+                        var (ok, bad) = check.Kind == SalesEntryChecks.Check.ChannelsEqualGross
+                            ? (L["مجموع القنوات = إجمالي الشيفت"].Value, L["مجموع القنوات ≠ إجمالي الشيفت"].Value)
+                            : (L["مجموع طرق الدفع = إجمالي الشيفت"].Value, L["مجموع طرق الدفع ≠ إجمالي الشيفت"].Value);
+                        <li class="@(check.Passed ? "is-ok" : "is-bad")" data-sl-check="@check.Kind" data-ok="@ok" data-bad="@bad">
+                            <span class="sl-check-icon" aria-hidden="true"></span>
+                            <div>
+                                <div class="font-bold" data-sl-check-title>@(check.Passed ? ok : bad)</div>
+                                <div class="text-xs sl-muted" dir="ltr" data-sl-check-detail>@SalesText.Amount(check.Actual) = @SalesText.Amount(check.Expected)</div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+
+            <section class="sl-card">
+                <h2 class="sl-card-title">@L["إثبات الفاتورة"] <span class="text-xs sl-muted font-normal">(@L["اختياري"])</span></h2>
+                <p class="sl-card-sub">@L["صورة تقرير الـ POS المطبوع أو PDF — بتتحفظ مع الشيفت"]</p>
+                <div class="sl-atts mt-3" data-sl-atts>
+                    <partial name="_Attachments" model="Model.Attachments" />
+                </div>
+                @if (!locked)
+                {
+                    <label class="sl-drop mt-3" data-sl-drop>
+                        <i data-lucide="upload" class="w-5 h-5"></i>
+                        <span>@L["اسحب صورة أو PDF هنا، أو"] <strong>@L["اختر ملف"]</strong></span>
+                        <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" class="sr-only" data-sl-att-input />
+                    </label>
+                    <p class="text-xs sl-danger-text mt-2 hidden" data-sl-att-error role="alert"></p>
+                }
+            </section>
+
+            <section class="sl-card">
+                <label class="sl-label" for="sl-notes">@L["ملاحظات (اختياري)"]</label>
+                <textarea id="sl-notes" name="Notes" class="sl-textarea" maxlength="1000" placeholder="@L["أي حاجة غير عادية في الشيفت..."]" @(locked ? "disabled" : null)>@input.Notes</textarea>
+            </section>
+
+            @if (!locked)
+            {
+                <div class="flex gap-3">
+                    <button type="submit" name="Intent" value="close" class="sl-btn sl-btn-primary flex-1" data-sl-approve @(allPass ? null : "disabled")>
+                        <i data-lucide="lock" class="w-4 h-4"></i> @L["تقفيل الشيفت"]
+                    </button>
+                    <button type="submit" name="Intent" value="draft" class="sl-btn">@L["حفظ مسودة"]</button>
+                </div>
+                <p class="text-xs sl-muted text-center -mt-2">@L["بعد التقفيل الشيفت بيتقفل عليك، ومدير الفرع بيعتمد اليوم"]</p>
+            }
+        </aside>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/sales-entry.js" asp-append-version="true"></script>
+}

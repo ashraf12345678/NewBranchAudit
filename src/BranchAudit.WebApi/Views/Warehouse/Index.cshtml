@@ -1,0 +1,149 @@
+@model WarehouseViewModel
+@{
+    ViewData["Title"] = L["رصيد المخزن"].Value;
+    // 2026-11-22: «رصيد المخزن» — main-warehouse balances by section (UOM unit as written in the sheet), the minimum,
+    // «تحت الحد», and (ManageWarehouseStock) receive / count adjustment / wastage. Every change = one ledger movement.
+    var act = Model.Action ?? new StockActionInput();
+    async Task Picker(string id, string open)
+    {
+        <select id="@id" name="ItemId" class="inv-select" required>
+            <option value="">@L["اختار الصنف…"]</option>
+            @foreach (var g in Model.Picker)
+            {
+                <optgroup label="@g.Name">
+                    @foreach (var i in g.Items)
+                    {
+                        <option value="@i.ItemId" selected="@(Model.OpenForm == open && act.ItemId == i.ItemId)">@i.Name — @InventoryText.Qty(i.Quantity) @i.UomText</option>
+                    }
+                </optgroup>
+            }
+        </select>
+    }
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+}
+@section TopBarTitle {
+    <span class="inv-crumb">@L["المخزن"] ‹ @L["رصيد المخزن"]</span>
+}
+
+<div class="inv-page">
+    <div class="inv-head">
+        <div>
+            <h1 class="inv-title">@L["رصيد المخزن"]</h1>
+            <p class="inv-subtitle">@Model.WarehouseName · @L["الكميات بوحدة الصنف زي ما هي في شيت الجرد"]</p>
+        </div>
+        <a asp-action="Movements" class="inv-btn"><i data-lucide="history" class="w-4 h-4"></i> @L["حركة المخزن"]</a>
+    </div>
+
+    <section class="inv-kpis">
+        <div class="inv-kpi"><div class="label">@L["أصناف نشطة"]</div><div class="value">@Model.ItemCount</div></div>
+        <div class="inv-kpi"><div class="label">@L["أصناف لها رصيد"]</div><div class="value">@Model.WithStock</div></div>
+        <a class="inv-kpi @(Model.BelowMin > 0 ? "is-alert" : "")" asp-action="Index" asp-route-low="true">
+            <div class="label">@L["تحت الحد"]</div><div class="value">@Model.BelowMin</div>
+        </a>
+    </section>
+
+    @if (Model.ErrorMessages.Count > 0)
+    {
+        <ul class="inv-errors" role="alert">@foreach (var e in Model.ErrorMessages) { <li>@e</li> }</ul>
+    }
+
+    @if (Model.CanManage)
+    {
+        <section class="inv-actions" aria-label="@L["حركات المخزن"]">
+            <details open="@(Model.OpenForm == "receive")">
+                <summary><i data-lucide="package-plus" class="w-4 h-4"></i> @L["استلام من مورد"]</summary>
+                <form asp-action="Receive" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div><label class="inv-label" for="rcv-item">@L["الصنف"]</label>@{ await Picker("rcv-item", "receive"); }</div>
+                    <div><label class="inv-label" for="rcv-qty">@L["الكمية المستلمة"]</label><input id="rcv-qty" name="Quantity" type="number" min="0" step="any" class="inv-input" value="@(Model.OpenForm == "receive" ? InventoryText.QtyInput(act.Quantity) : "")" required /></div>
+                    <div><label class="inv-label" for="rcv-ref">@L["رقم فاتورة المورد (اختياري)"]</label><input id="rcv-ref" name="Reference" maxlength="100" class="inv-input" value="@(Model.OpenForm == "receive" ? act.Reference : "")" /></div>
+                    <div><label class="inv-label" for="rcv-note">@L["ملاحظة (اختياري)"]</label><input id="rcv-note" name="Note" maxlength="500" class="inv-input" value="@(Model.OpenForm == "receive" ? act.Note : "")" /></div>
+                    <button type="submit" class="inv-btn inv-btn-primary">@L["إضافة للرصيد"]</button>
+                </form>
+            </details>
+            <details open="@(Model.OpenForm == "adjust")">
+                <summary><i data-lucide="clipboard-check" class="w-4 h-4"></i> @L["تسوية جرد"]</summary>
+                <form asp-action="Adjust" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div><label class="inv-label" for="adj-item">@L["الصنف"]</label>@{ await Picker("adj-item", "adjust"); }</div>
+                    <div><label class="inv-label" for="adj-qty">@L["الكمية الفعلية بعد الجرد"]</label><input id="adj-qty" name="Counted" type="number" min="0" step="any" class="inv-input" value="@(Model.OpenForm == "adjust" ? InventoryText.QtyInput(act.Counted) : "")" required /></div>
+                    <div><label class="inv-label" for="adj-note">@L["سبب التسوية (مطلوب)"]</label><input id="adj-note" name="Note" maxlength="500" class="inv-input" value="@(Model.OpenForm == "adjust" ? act.Note : "")" required /></div>
+                    <p class="inv-field-hint">@L["الفرق بين الجرد والرصيد بيتسجل حركة تسوية (+ أو −)."]</p>
+                    <button type="submit" class="inv-btn inv-btn-navy">@L["تسجيل التسوية"]</button>
+                </form>
+            </details>
+            <details open="@(Model.OpenForm == "wastage")">
+                <summary><i data-lucide="trash-2" class="w-4 h-4"></i> @L["هالك"]</summary>
+                <form asp-action="Wastage" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div><label class="inv-label" for="wst-item">@L["الصنف"]</label>@{ await Picker("wst-item", "wastage"); }</div>
+                    <div><label class="inv-label" for="wst-qty">@L["كمية الهالك"]</label><input id="wst-qty" name="Quantity" type="number" min="0" step="any" class="inv-input" value="@(Model.OpenForm == "wastage" ? InventoryText.QtyInput(act.Quantity) : "")" required /></div>
+                    <div><label class="inv-label" for="wst-note">@L["السبب (اختياري)"]</label><input id="wst-note" name="Note" maxlength="500" class="inv-input" value="@(Model.OpenForm == "wastage" ? act.Note : "")" /></div>
+                    <button type="submit" class="inv-btn inv-btn-danger">@L["خصم من الرصيد"]</button>
+                </form>
+            </details>
+        </section>
+    }
+
+    <form method="get" asp-action="Index" class="flex flex-wrap items-end gap-3">
+        <label class="inv-search flex-1 min-w-[14rem]">
+            <i data-lucide="search"></i>
+            <input type="search" name="q" value="@Model.Q" class="inv-input" placeholder="@L["ابحث بالاسم أو كود ERP..."]" aria-label="@L["بحث"]" />
+        </label>
+        <select name="sectionId" class="inv-select !w-auto" aria-label="@L["القسم"]">
+            <option value="">@L["كل الأقسام"]</option>
+            @foreach (var s in Model.Sections) { <option value="@s.Id" selected="@(Model.SectionId == s.Id)">@s.Label</option> }
+        </select>
+        <label class="inv-check"><input type="checkbox" name="low" value="true" checked="@Model.LowOnly" /> @L["تحت الحد بس"]</label>
+        <button class="inv-btn">@L["عرض"]</button>
+    </form>
+
+    <div class="inv-card is-flush">
+        @if (Model.Groups.Count == 0)
+        {
+            <p class="inv-empty">@L["مفيش أصناف مطابقة."]</p>
+        }
+        else
+        {
+            <div class="inv-scroll">
+                <table class="inv-table">
+                    <thead>
+                        <tr>
+                            <th>@L["الصنف"]</th>
+                            <th>@L["كود ERP"]</th>
+                            <th>@L["الوحدة"]</th>
+                            <th>@L["الرصيد"]</th>
+                            <th>@L["الحد الأدنى"]</th>
+                            <th>@L["الحالة"]</th>
+                            <th><span class="sr-only">@L["الحركة"]</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in Model.Groups)
+                        {
+                            <tr class="inv-section-row"><td colspan="7">@g.Name</td></tr>
+                            @foreach (var i in g.Items)
+                            {
+                                <tr class="@(i.BelowMin ? "is-low" : "")">
+                                    <td class="strong">@i.Name</td>
+                                    <td class="inv-muted">@if (i.ErpCode is not null) { <span class="inv-ltr">@i.ErpCode</span> } else { <text>—</text> }</td>
+                                    <td class="inv-muted"><span class="inv-ltr">@i.UomText</span></td>
+                                    <td class="num strong">@InventoryText.Qty(i.Quantity)</td>
+                                    <td class="num inv-muted">@(i.Min > 0 ? InventoryText.Qty(i.Min) : "—")</td>
+                                    <td>
+                                        @if (i.BelowMin) { <span class="inv-pill inv-tone-danger">@L["تحت الحد"]</span> }
+                                        else if (i.Min > 0) { <span class="inv-pill inv-tone-success">@L["كافٍ"]</span> }
+                                        else { <span class="inv-faint text-xs">@L["مفيش حد"]</span> }
+                                    </td>
+                                    <td><a asp-action="Movements" asp-route-itemId="@i.ItemId" class="inv-link">@L["الحركة"]</a></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

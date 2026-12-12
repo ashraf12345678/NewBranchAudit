@@ -1,0 +1,25 @@
+@*
+    2026-12-01: «نقطة البيع» — the cashier's own full-screen layout (no admin sidebar; like _ExamLayout): the same <head>
+    essentials (theme before first paint, Tailwind CDN + token config, Lucide, fonts, site.css) + pos.css. The page draws the
+    POS top bar itself (_PosTopBar). RTL / LTR from the UI language.
+*@
+<!DOCTYPE html>
+<html lang="@UiLanguage.Lang" dir="@UiLanguage.Dir" class="h-full">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>@ViewData["Title"] - @L["رقيب"]</title>
+    <link rel="icon" href="~/favicon.ico" sizes="any" asp-append-version="true">
+    <partial name="_ThemeHead" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pos.css" asp-append-version="true" />
+</head>
+<body class="pos-body font-sans antialiased" data-toast-success="@TempData["ToastSuccess"]" data-toast-error="@TempData["ToastError"]">
+    @RenderBody()
+    <div id="toast-container" class="fixed bottom-24 end-5 z-[90] flex flex-col gap-2 pointer-events-none"></div>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
